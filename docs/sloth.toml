@@ -1,14 +1,20 @@
 [versions]
-"0.1.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.2.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.3.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.3.1" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.4.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.5.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.6.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.7.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.8.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.9.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.10.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.11.0" = { created_at = 2025-01-01T00:00:00.000Z }
-"0.12.0" = { created_at = 2025-01-01T00:00:00.000Z }
+"sloth-0.3.0" = { created_at = 2021-11-06T11:31:53.000Z, release_url = "https://github.com/slok/sloth/releases/tag/sloth-0.3.0", prerelease = true }
+"sloth-0.3.1" = { created_at = 2021-11-08T09:31:34.000Z, release_url = "https://github.com/slok/sloth/releases/tag/sloth-0.3.1", prerelease = true }
+"0.1.0" = { created_at = 2021-05-05T05:36:35.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.1.0" }
+"0.2.0" = { created_at = 2021-05-24T10:30:12.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.2.0" }
+"0.3.0" = { created_at = 2021-06-10T05:44:25.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.3.0" }
+"0.3.1" = { created_at = 2021-06-14T05:40:08.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.3.1" }
+"0.4.0" = { created_at = 2021-06-24T09:40:33.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.4.0" }
+"0.5.0" = { created_at = 2021-06-30T06:40:04.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.5.0" }
+"0.6.0" = { created_at = 2021-07-11T09:05:51.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.6.0" }
+"0.7.0" = { created_at = 2021-10-05T07:19:23.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.7.0" }
+"0.8.0" = { created_at = 2021-10-12T07:46:18.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.8.0" }
+"0.9.0" = { created_at = 2021-11-15T18:05:19.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.9.0" }
+"0.10.0" = { created_at = 2022-03-22T05:19:07.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.10.0" }
+"0.11.0" = { created_at = 2022-10-22T09:49:55.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.11.0" }
+"0.12.0" = { created_at = 2025-03-27T07:20:38.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.12.0" }
+"0.13.0" = { created_at = 2025-09-10T18:14:22.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.13.0" }
+"0.14.0" = { created_at = 2025-10-14T18:26:08.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.14.0" }
+"0.15.0" = { created_at = 2025-10-31T08:14:43.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.15.0" }
+"0.16.0" = { created_at = 2026-04-04T08:10:16.000Z, release_url = "https://github.com/slok/sloth/releases/tag/v0.16.0" }
