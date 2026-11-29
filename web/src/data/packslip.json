@@ -21,10 +21,10 @@
   },
   "aubepkg/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.11.0",
-    "publishedAt": "2026-11-23T22:55:20.62539438Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.0",
+    "version": "2.11.1",
+    "publishedAt": "2026-11-28T23:38:45.734231666Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.1",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -119,10 +119,10 @@
   },
   "dagucloud/dagu": {
     "project": "github.com/dagucloud/dagu",
-    "version": "2.27.0",
-    "publishedAt": "2026-11-16T10:23:31.034989885Z",
-    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.27.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.27.0",
+    "version": "2.28.0",
+    "publishedAt": "2026-11-29T09:39:13.180107998Z",
+    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.28.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.28.0",
     "publisher": "dagucloud",
     "capabilities": [
       {
@@ -249,10 +249,10 @@
   },
   "jdx/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.11.0",
-    "publishedAt": "2026-11-23T22:55:20.62539438Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.0",
+    "version": "2.11.1",
+    "publishedAt": "2026-11-28T23:38:45.734231666Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.1",
     "publisher": "aubepkg",
     "capabilities": [
       {
