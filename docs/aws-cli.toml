@@ -3540,3 +3540,4 @@
 "2.42.7" = { created_at = 2026-11-30T07:08:43.350Z, release_url = "https://github.com/aws/aws-cli/releases/tag/2.42.7" }
 "2.43.0-credsd-preview" = { created_at = 2026-11-30T20:08:52.464Z, release_url = "https://github.com/aws/aws-cli/releases/tag/2.43.0-credsd-preview" }
 "2.43.0" = { created_at = 2026-12-01T03:08:52.421Z, release_url = "https://github.com/aws/aws-cli/releases/tag/2.43.0" }
+"2.43.1" = { created_at = 2026-12-01T16:39:06.662Z, release_url = "https://github.com/aws/aws-cli/releases/tag/2.43.1" }
