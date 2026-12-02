@@ -369,6 +369,7 @@
 "1.35.8+k3s1" = { created_at = 2026-08-27T15:06:43.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.35.8+k3s1" }
 "1.35.9+k3s1" = { created_at = 2026-09-30T16:09:21.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.35.9+k3s1" }
 "1.35.10+k3s1" = { created_at = 2026-11-03T17:31:45.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.35.10+k3s1" }
+"1.35.11+k3s1" = { created_at = 2026-12-02T20:29:17.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.35.11+k3s1", prerelease = true }
 "1.36.0+k3s1" = { created_at = 2026-05-06T21:47:42.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.36.0+k3s1" }
 "1.36.1+k3s1" = { created_at = 2026-05-20T11:24:24.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.36.1+k3s1" }
 "1.36.2+k3s1" = { created_at = 2026-06-24T22:57:34.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.36.2+k3s1" }
@@ -376,6 +377,8 @@
 "1.36.4+k3s1" = { created_at = 2026-08-27T15:53:55.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.36.4+k3s1" }
 "1.36.5+k3s1" = { created_at = 2026-09-30T16:10:03.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.36.5+k3s1" }
 "1.36.6+k3s1" = { created_at = 2026-11-03T17:31:32.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.36.6+k3s1" }
+"1.36.7+k3s1" = { created_at = 2026-12-02T20:29:44.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.36.7+k3s1", prerelease = true }
 "1.37.0+k3s1" = { created_at = 2026-09-14T15:50:04.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.37.0+k3s1" }
 "1.37.1+k3s1" = { created_at = 2026-09-30T16:10:38.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.37.1+k3s1" }
 "1.37.2+k3s1" = { created_at = 2026-11-03T17:32:38.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.37.2+k3s1" }
+"1.37.3+k3s1" = { created_at = 2026-12-02T20:32:23.000Z, release_url = "https://github.com/k3s-io/k3s/releases/tag/v1.37.3+k3s1", prerelease = true }
