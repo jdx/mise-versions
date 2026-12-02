@@ -21,10 +21,10 @@
   },
   "aubepkg/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.11.1",
-    "publishedAt": "2026-11-28T23:38:45.734231666Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.1",
+    "version": "2.11.2",
+    "publishedAt": "2026-12-01T23:55:14.266409003Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.2/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.2",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -154,10 +154,10 @@
   },
   "dprint/dprint": {
     "project": "github.com/dprint/dprint",
-    "version": "0.65.0",
-    "publishedAt": "2026-11-16T22:59:00.396418306Z",
-    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.65.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.65.0",
+    "version": "0.66.1",
+    "publishedAt": "2026-12-01T17:50:56.790828893Z",
+    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.66.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.66.1",
     "publisher": "dprint",
     "capabilities": [],
     "platforms": [
@@ -249,10 +249,10 @@
   },
   "jdx/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.11.1",
-    "publishedAt": "2026-11-28T23:38:45.734231666Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.1",
+    "version": "2.11.2",
+    "publishedAt": "2026-12-01T23:55:14.266409003Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.11.2/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.11.2",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -445,10 +445,10 @@
   },
   "jdx/mr-boxington": {
     "project": "github.com/jdx/mr-boxington",
-    "version": "1.31.0",
-    "publishedAt": "2026-11-24T00:44:23.808038493Z",
-    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v1.31.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v1.31.0",
+    "version": "1.32.0",
+    "publishedAt": "2026-12-01T19:08:37.323099866Z",
+    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v1.32.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v1.32.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -479,10 +479,10 @@
   },
   "jdx/pitchfork": {
     "project": "github.com/jdx/pitchfork",
-    "version": "2.36.0",
-    "publishedAt": "2026-11-21T01:58:51.386755986Z",
-    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.36.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.36.0",
+    "version": "2.37.0",
+    "publishedAt": "2026-12-02T00:39:55.874597979Z",
+    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.37.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.37.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -541,10 +541,10 @@
   },
   "jdx/usage": {
     "project": "github.com/jdx/usage",
-    "version": "7.4.1",
-    "publishedAt": "2026-11-23T22:03:33.429265672Z",
-    "manifestUrl": "https://github.com/jdx/usage/releases/download/v7.4.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/usage/releases/tag/v7.4.1",
+    "version": "7.5.0",
+    "publishedAt": "2026-12-01T09:33:28.328160132Z",
+    "manifestUrl": "https://github.com/jdx/usage/releases/download/v7.5.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/usage/releases/tag/v7.5.0",
     "publisher": "jdx",
     "capabilities": [
       {
