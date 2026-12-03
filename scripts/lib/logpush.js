@@ -211,6 +211,11 @@ export class LogpushDayAggregator {
     this.hosts = hosts ? new Set(hosts.map((h) => h.toLowerCase())) : null;
     this.beaconHosts = new Set(beaconHosts.map((h) => h.toLowerCase()));
     this.users = new Set();
+    // Users on mise releases that mark CI in their user agent. The ` ci`
+    // token shipped with the beacon (mise#14441, 2026.10.11), so sendsBeacon
+    // tells them apart. Older releases count their CI machines as users; this
+    // subset is the one CI cannot inflate.
+    this.markedUsers = new Set();
     this.downloads = new Map();
     this.repoTools = repoTools;
     this.lookups = new ToolLookupDay();
@@ -306,6 +311,8 @@ export class LogpushDayAggregator {
     const ipHash = this.hash(record.ClientIP);
     const user = parseInt(ipHash, 16);
     this.users.add(user);
+    const marksCi = sendsBeacon(client.version);
+    if (marksCi) this.markedUsers.add(user);
 
     if (
       (record.ClientRequestMethod || "GET") === "GET" &&
@@ -318,7 +325,7 @@ export class LogpushDayAggregator {
           user,
           tools,
           misePlatform(record.ClientRequestUserAgent),
-          sendsBeacon(client.version),
+          marksCi,
         );
       }
     }
@@ -343,6 +350,11 @@ export class LogpushDayAggregator {
   // Sorted numeric user hashes (48-bit integers, exact in a double).
   userHashes() {
     return Float64Array.from(this.users).sort();
+  }
+
+  // The same for the users on releases that mark CI.
+  markedUserHashes() {
+    return Float64Array.from(this.markedUsers).sort();
   }
 
   // Download rollups shaped like refresh-download-rollups-direct.js's

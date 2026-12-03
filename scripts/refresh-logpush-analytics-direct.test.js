@@ -97,6 +97,7 @@ function config(r2) {
     hosts: null,
     beaconHosts: ["mise-versions.jdx.dev"],
     statePrefix: "rollups/mise-users/v1",
+    markedStatePrefix: "rollups/mise-ci-marked-users/v1",
     repoTools: new Map(),
     dryRun: false,
     r2,
@@ -406,6 +407,90 @@ describe("refresh-logpush-analytics-direct", () => {
     const later = laterMauDates(["2026-09-01"], "2026-12-31");
     assert.equal(later.length, 29);
     assert.equal(later.at(-1), "2026-09-30");
+  });
+
+  it("counts releases that mark CI on their own", async () => {
+    const user = (ip) => parseInt(hashIp(ip, SECRET), 16);
+    const r2 = fakeR2({
+      "http_requests/jdx.dev/20261013/20261013T000000Z_20261013T235959Z_a.log.gz":
+        gzipSync(
+          [
+            line({
+              ClientIP: "198.51.100.1",
+              ClientRequestUserAgent:
+                "mise/2026.11.14 linux-x64 (2026-11-24) bash",
+            }),
+            // CI on a release that marks it: in neither group.
+            line({
+              ClientIP: "198.51.100.2",
+              ClientRequestUserAgent:
+                "mise/2026.11.14 linux-x64 (2026-11-24) ci",
+            }),
+            // A release before the marker: maybe CI, so only in "all".
+            line({ ClientIP: "198.51.100.3" }),
+          ].join("\n"),
+        ),
+      "rollups/mise-ci-marked-users/v1/2026-10-12.bin.gz": encodeUserHashes(
+        Float64Array.from([user("198.51.100.9")]),
+      ),
+    });
+    const writes = fakeD1();
+
+    const result = await refreshDate(config(r2), "2026-10-13", new Map());
+    assert.equal(result.dau, 2);
+    assert.equal(result.markedDau, 1);
+    assert.equal(result.markedMau, 2);
+    assert.equal(result.markedMauDaysCovered, 2);
+    assert.deepEqual(
+      [
+        ...decodeUserHashes(
+          r2.store.get("rollups/mise-ci-marked-users/v1/2026-10-13.bin.gz"),
+        ),
+      ],
+      [user("198.51.100.1")],
+    );
+    const insert = (table) =>
+      writes.find(({ sql }) =>
+        sql.startsWith(`INSERT OR REPLACE INTO ${table} `),
+      ).params;
+    assert.deepEqual(insert("logpush_daily_marked_dau").slice(0, 2), [
+      "2026-10-13",
+      1,
+    ]);
+    assert.deepEqual(insert("logpush_daily_marked_mau").slice(0, 3), [
+      "2026-10-13",
+      2,
+      2,
+    ]);
+    assert.deepEqual(insert("logpush_daily_mau").slice(0, 3), [
+      "2026-10-13",
+      2,
+      1,
+    ]);
+  });
+
+  it("recomputes later MAU of releases that mark CI", async () => {
+    const set = (values) => encodeUserHashes(Float64Array.from(values));
+    const r2 = fakeR2({
+      "rollups/mise-ci-marked-users/v1/2026-10-10.bin.gz": set([1]),
+      "rollups/mise-ci-marked-users/v1/2026-10-11.bin.gz": set([2]),
+    });
+    const writes = fakeD1();
+    const results = await recomputeLaterMau(
+      config(r2),
+      ["2026-10-10"],
+      new Map(),
+      "2026-10-11",
+    );
+    assert.deepEqual(results, [
+      { date: "2026-10-11", group: "marked", mau: 2, mauDaysCovered: 2 },
+    ]);
+    assert.deepEqual(
+      writes
+        .filter(({ sql }) => sql.startsWith("INSERT"))
+        .map(({ sql, params }) => [sql.split(" ")[4], ...params.slice(0, 3)]),
+      [["logpush_daily_marked_mau", "2026-10-11", 2, 2]],
+    );
   });
 
   it("recomputes later MAU from stored user sets after a backfill", async () => {

@@ -262,6 +262,24 @@ async function createLogpushShadowTables(db: AnalyticsDb): Promise<void> {
       updated_at TEXT NOT NULL
     )
   `);
+  // DAU and MAU counting only mise releases that mark CI in their user agent
+  // (2026.10.11 and later), whose CI machines are left out. Older releases
+  // cannot be told apart from CI, so they are not counted here at all.
+  await db.run(sql`
+    CREATE TABLE IF NOT EXISTS logpush_daily_marked_dau (
+      date TEXT PRIMARY KEY,
+      unique_users INTEGER NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+  await db.run(sql`
+    CREATE TABLE IF NOT EXISTS logpush_daily_marked_mau (
+      date TEXT PRIMARY KEY,
+      mau INTEGER NOT NULL,
+      days_covered INTEGER NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
   await db.run(sql`
     CREATE TABLE IF NOT EXISTS logpush_daily_stats (
       date TEXT PRIMARY KEY,
