@@ -384,6 +384,11 @@ const yTicks = Array.from(
               <title>{point.date}: {point.mau.toLocaleString()} MAU; 7-day average {averageByDate.get(point.date) == null ? "unavailable" : Math.round(averageByDate.get(point.date)!).toLocaleString()}{markedByDate.has(point.date) && `; without CI on mise 2026.10.11+ ${markedByDate.get(point.date)!.toLocaleString()}`}</title>
             </circle>
           ))}
+          {marked.map((point) => (
+            <circle cx={xForDate(point.date)} cy={yForValue(point.value)} r="6" fill="transparent">
+              <title>{point.date}: {point.value.toLocaleString()} MAU on mise 2026.10.11 and later without marked CI</title>
+            </circle>
+          ))}
           {latestAverage?.value != null && <circle cx={xForDate(latestAverage.date)} cy={yForValue(latestAverage.value)} r="4" fill="var(--data)" />}
           {forecastPoint && forecast && (
             <g opacity="0.75">
