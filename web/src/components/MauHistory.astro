@@ -469,6 +469,7 @@ const yTicks = Array.from(
                 <th class="py-2 pr-4 font-medium">Month</th>
                 <th class="py-2 px-4 font-medium">Snapshot date</th>
                 <th class="py-2 px-4 font-medium text-right">MAU snapshot</th>
+                {marked.length > 0 && <th class="py-2 px-4 font-medium text-right">Without marked CI</th>}
                 <th class="py-2 pl-4 font-medium text-right">Change vs prior snapshot</th>
               </tr>
             </thead>
@@ -487,6 +488,11 @@ const yTicks = Array.from(
                     <td class="py-2 px-4 text-right text-gray-300" title={`Snapshot from ${point.date}`}>
                       {point.mau.toLocaleString()}
                     </td>
+                    {marked.length > 0 && (
+                      <td class="py-2 px-4 text-right mau-marked-text">
+                        {markedByDate.get(point.date)?.toLocaleString() ?? "—"}
+                      </td>
+                    )}
                     <td class={`py-2 pl-4 text-right ${change === null ? 'text-gray-500' : change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                       {change === null ? "—" : `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`}
                     </td>
@@ -513,6 +519,9 @@ const yTicks = Array.from(
                   </div>
                   <div class="text-right">
                     <div class="font-medium text-gray-200">{point.mau.toLocaleString()}</div>
+                    {markedByDate.has(point.date) && (
+                      <div class="text-xs mau-marked-text">{markedByDate.get(point.date)!.toLocaleString()} without marked CI</div>
+                    )}
                     <div class={`text-xs ${change === null ? 'text-gray-500' : change >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                       {change === null
                         ? "No prior snapshot"
