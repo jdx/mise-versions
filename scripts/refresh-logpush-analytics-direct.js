@@ -8,6 +8,10 @@
  *
  * - logpush_daily_dau: distinct non-CI mise users per UTC day
  * - logpush_daily_mau: distinct non-CI mise users over the trailing 30 days
+ * - logpush_daily_marked_dau / _marked_mau: the same, counting only mise
+ *   releases that mark CI in their user agent (2026.10.11 and later). Older
+ *   releases cannot be told apart from CI, so their CI machines are in the
+ *   two tables above but not in these.
  * - logpush_daily_*stats: install counts from the static `/t` beacon, shaped
  *   like the Analytics Engine daily_* download rollups
  * - logpush_daily_tool_lookups / _tool_lookup_platforms /
@@ -81,6 +85,7 @@ const DEFAULT_BUCKET = "mise-logs";
 const DEFAULT_PREFIX = "http_requests";
 const DEFAULT_ZONES = "jdx.dev";
 const DEFAULT_STATE_PREFIX = "rollups/mise-users/v1";
+const DEFAULT_MARKED_STATE_PREFIX = "rollups/mise-ci-marked-users/v1";
 const MAU_WINDOW_DAYS = 30;
 const DOWNLOAD_CONCURRENCY = 8;
 
@@ -108,6 +113,7 @@ Environment:
   LOGPUSH_HOSTS                 Optional comma list of hosts to count; defaults to all
   LOGPUSH_BEACON_HOSTS          Optional comma list; defaults to ${DEFAULT_BEACON_HOSTS.join(",")}
   LOGPUSH_STATE_PREFIX          Optional; defaults to ${DEFAULT_STATE_PREFIX}
+  LOGPUSH_MARKED_STATE_PREFIX   Optional; defaults to ${DEFAULT_MARKED_STATE_PREFIX}
   LOGPUSH_RELEASE_ZONES         Optional comma list of zones to count mise release
                                 downloads in; defaults to ${DEFAULT_MISE_RELEASE_ZONES.join(",")}
   ANALYTICS_DB_ID               Optional; defaults to production ANALYTICS_DB id
@@ -269,15 +275,43 @@ async function readDay(config, date, objects, releases) {
   };
 }
 
-function userSetKey(config, date) {
-  return `${config.statePrefix}/${date}.bin.gz`;
+// The users a day is counted for. Each group keeps its own daily user sets
+// in R2 and its own DAU and MAU tables.
+// - all: every non-CI mise client. Releases before 2026.10.11 send no CI
+//   marker, so their CI machines are counted here too.
+// - marked: non-CI clients on releases that mark CI (2026.10.11 and later),
+//   which CI cannot inflate.
+export function userGroups(config) {
+  return [
+    {
+      name: "all",
+      prefix: config.statePrefix,
+      // logpush_daily_dau, written by writeD1 with the day's request counts.
+      dauTable: null,
+      mauTable: "logpush_daily_mau",
+      hashes: (aggregator) => aggregator.userHashes(),
+    },
+    {
+      name: "marked",
+      prefix: config.markedStatePrefix,
+      dauTable: "logpush_daily_marked_dau",
+      mauTable: "logpush_daily_marked_mau",
+      hashes: (aggregator) => aggregator.markedUserHashes(),
+    },
+  ];
 }
 
-async function loadUserSet(config, date, cache) {
-  if (cache.has(date)) return cache.get(date);
-  const buffer = await config.r2.getObject(userSetKey(config, date));
+function userSetKey(prefix, date) {
+  return `${prefix}/${date}.bin.gz`;
+}
+
+// `cache` maps R2 keys to decoded sets (null when the object is missing).
+async function loadUserSet(config, prefix, date, cache) {
+  const key = userSetKey(prefix, date);
+  if (cache.has(key)) return cache.get(key);
+  const buffer = await config.r2.getObject(key);
   const set = buffer ? decodeUserHashes(buffer) : null;
-  cache.set(date, set);
+  cache.set(key, set);
   return set;
 }
 
@@ -299,13 +333,19 @@ export async function trailingMau(date, loadSet) {
 // a partial one, so the stored row is kept. Dry runs write nothing and may
 // have no D1 token, so they skip the check too. Returns whether the row was
 // (or, in a dry run, would be) written.
-async function writeMau(config, date, mau, updatedAt) {
+async function writeMau(
+  config,
+  date,
+  mau,
+  updatedAt,
+  table = "logpush_daily_mau",
+) {
   if (config.dryRun) return true;
   const [existing] = await queryD1(
     config,
-    "SELECT days_covered FROM logpush_daily_mau WHERE date = ?",
+    `SELECT days_covered FROM ${table} WHERE date = ?`,
     [date],
-    "logpush_daily_mau read",
+    `${table} read`,
   );
   if (existing && mau.daysCovered < Number(existing.days_covered)) {
     console.warn(
@@ -315,7 +355,7 @@ async function writeMau(config, date, mau, updatedAt) {
   }
   await batchUpsert(
     config,
-    "logpush_daily_mau",
+    table,
     ["date", "mau", "days_covered", "updated_at"],
     [[date, mau.mau, mau.daysCovered, updatedAt]],
   );
@@ -348,13 +388,26 @@ export async function recomputeLaterMau(
 ) {
   const updatedAt = new Date().toISOString();
   const results = [];
-  for (const date of laterMauDates(refreshedDates, lastDate)) {
-    if (!(await loadUserSet(config, date, userSets))) continue;
-    const mau = await trailingMau(date, (day) =>
-      loadUserSet(config, day, userSets),
-    );
-    if (!(await writeMau(config, date, mau, updatedAt))) continue;
-    results.push({ date, mau: mau.mau, mauDaysCovered: mau.daysCovered });
+  for (const group of userGroups(config)) {
+    for (const date of laterMauDates(refreshedDates, lastDate)) {
+      if (!(await loadUserSet(config, group.prefix, date, userSets))) continue;
+      const mau = await trailingMau(date, (day) =>
+        loadUserSet(config, group.prefix, day, userSets),
+      );
+      if (!(await writeMau(config, date, mau, updatedAt, group.mauTable))) {
+        continue;
+      }
+      results.push(
+        group.name === "all"
+          ? { date, mau: mau.mau, mauDaysCovered: mau.daysCovered }
+          : {
+              date,
+              group: group.name,
+              mau: mau.mau,
+              mauDaysCovered: mau.daysCovered,
+            },
+      );
+    }
   }
   if (results.length > 0) {
     console.log(`Recomputed MAU for later days: ${JSON.stringify(results)}`);
@@ -372,7 +425,8 @@ async function replaceDateRows(config, table, columns, date, rows) {
   await batchUpsert(config, table, columns, rows);
 }
 
-async function writeD1(config, date, aggregator, mau, updatedAt) {
+// `usage` is refreshUsage's list of user groups with their hashes and MAU.
+async function writeD1(config, date, aggregator, usage, updatedAt) {
   const { stats } = aggregator;
   const iso = (ms) => (ms === null ? null : new Date(ms).toISOString());
   await batchUpsert(
@@ -391,7 +445,7 @@ async function writeD1(config, date, aggregator, mau, updatedAt) {
     [
       [
         date,
-        aggregator.users.size,
+        usage[0].hashes.length,
         stats.miseRequests,
         stats.ciRequests,
         stats.lines,
@@ -401,7 +455,17 @@ async function writeD1(config, date, aggregator, mau, updatedAt) {
       ],
     ],
   );
-  await writeMau(config, date, mau, updatedAt);
+  for (const { group, hashes, mau } of usage) {
+    if (group.dauTable) {
+      await batchUpsert(
+        config,
+        group.dauTable,
+        ["date", "unique_users", "updated_at"],
+        [[date, hashes.length, updatedAt]],
+      );
+    }
+    await writeMau(config, date, mau, updatedAt, group.mauTable);
+  }
 
   // logpush_daily_stats marks a day's download tables as complete: drop it
   // before rewriting them and write it back only once all are refilled, so a
@@ -576,11 +640,15 @@ async function reportDemand(config, date, aggregator) {
 // The mise usage numbers for a day: the user set, DAU, MAU and beacon
 // installs. Writes nothing in a dry run.
 async function refreshUsage(config, date, aggregator, userSets, started) {
-  const hashes = aggregator.userHashes();
-  userSets.set(date, hashes);
   const { stats } = aggregator;
+  const usage = userGroups(config).map((group) => {
+    const hashes = group.hashes(aggregator);
+    userSets.set(userSetKey(group.prefix, date), hashes);
+    return { group, hashes };
+  });
+  const [all, marked] = usage;
   console.log(
-    `${date}: ${stats.lines} lines, ${stats.inDay} mise requests in day, ${hashes.length} users, ${aggregator.downloads.size} deduped downloads in ${((Date.now() - started) / 1000).toFixed(1)}s`,
+    `${date}: ${stats.lines} lines, ${stats.inDay} mise requests in day, ${all.hashes.length} users (${marked.hashes.length} on releases that mark CI), ${aggregator.downloads.size} deduped downloads in ${((Date.now() - started) / 1000).toFixed(1)}s`,
   );
   if (stats.malformed > 0) {
     console.warn(`${date}: skipped ${stats.malformed} malformed line(s)`);
@@ -592,20 +660,23 @@ async function refreshUsage(config, date, aggregator, userSets, started) {
     console.log(`${date}: mise requests span ${first} to ${last}`);
   }
 
-  if (!config.dryRun) {
-    await config.r2.putObject(
-      userSetKey(config, date),
-      encodeUserHashes(hashes),
-      "application/octet-stream",
+  for (const entry of usage) {
+    const { group, hashes } = entry;
+    if (!config.dryRun) {
+      await config.r2.putObject(
+        userSetKey(group.prefix, date),
+        encodeUserHashes(hashes),
+        "application/octet-stream",
+      );
+    }
+    entry.mau = await trailingMau(date, (day) =>
+      loadUserSet(config, group.prefix, day, userSets),
     );
-  }
-  const mau = await trailingMau(date, (day) =>
-    loadUserSet(config, day, userSets),
-  );
-  if (mau.daysCovered < MAU_WINDOW_DAYS) {
-    console.warn(
-      `${date}: MAU covers ${mau.daysCovered}/${MAU_WINDOW_DAYS} days of Logpush data`,
-    );
+    if (entry.mau.daysCovered < MAU_WINDOW_DAYS) {
+      console.warn(
+        `${date}: ${group.name} MAU covers ${entry.mau.daysCovered}/${MAU_WINDOW_DAYS} days of Logpush data`,
+      );
+    }
   }
 
   // The demand report only feeds the Worker's bake list and never reads D1,
@@ -613,9 +684,12 @@ async function refreshUsage(config, date, aggregator, userSets, started) {
   const demand = reportDemand(config, date, aggregator);
 
   const result = {
-    dau: hashes.length,
-    mau: mau.mau,
-    mauDaysCovered: mau.daysCovered,
+    dau: all.hashes.length,
+    mau: all.mau.mau,
+    mauDaysCovered: all.mau.daysCovered,
+    markedDau: marked.hashes.length,
+    markedMau: marked.mau.mau,
+    markedMauDaysCovered: marked.mau.daysCovered,
     miseRequests: stats.miseRequests,
     ciRequests: stats.ciRequests,
     beaconRequests: stats.beaconRequests,
@@ -643,7 +717,7 @@ async function refreshUsage(config, date, aggregator, userSets, started) {
       }));
   } else {
     const writeStarted = Date.now();
-    await writeD1(config, date, aggregator, mau, new Date().toISOString());
+    await writeD1(config, date, aggregator, usage, new Date().toISOString());
     console.log(
       `${date}: wrote D1 rollups in ${((Date.now() - writeStarted) / 1000).toFixed(1)}s`,
     );
@@ -741,6 +815,9 @@ async function main() {
     repoTools: loadRepoTools(),
     statePrefix: (
       process.env.LOGPUSH_STATE_PREFIX || DEFAULT_STATE_PREFIX
+    ).replace(/\/+$/, ""),
+    markedStatePrefix: (
+      process.env.LOGPUSH_MARKED_STATE_PREFIX || DEFAULT_MARKED_STATE_PREFIX
     ).replace(/\/+$/, ""),
     dryRun: args.dryRun,
     // The Worker's API_SECRET, for reporting GitHub versions demand.

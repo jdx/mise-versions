@@ -101,6 +101,20 @@ export const logpushDailyMau = sqliteTable("logpush_daily_mau", {
   updated_at: text("updated_at").notNull(),
 });
 
+// DAU and MAU of mise releases that mark CI (2026.10.11 and later) only.
+export const logpushDailyMarkedDau = sqliteTable("logpush_daily_marked_dau", {
+  date: text("date").primaryKey(), // YYYY-MM-DD
+  unique_users: integer("unique_users").notNull(),
+  updated_at: text("updated_at").notNull(),
+});
+
+export const logpushDailyMarkedMau = sqliteTable("logpush_daily_marked_mau", {
+  date: text("date").primaryKey(), // YYYY-MM-DD
+  mau: integer("mau").notNull(),
+  days_covered: integer("days_covered").notNull(), // of the 30-day window
+  updated_at: text("updated_at").notNull(),
+});
+
 // Per-tool per-backend daily stats (for top tools by backend queries)
 export const dailyToolBackendStats = sqliteTable(
   "daily_tool_backend_stats",
