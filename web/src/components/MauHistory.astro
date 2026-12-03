@@ -25,7 +25,7 @@ const data = daily.filter(
   (point) => point.mau > 0 && point.date >= reliableHistoryStart,
 );
 const latest = data.at(-1);
-// The lower bound: older releases count their CI machines as users and can't
+// The low end: older releases count their CI machines as users and can't
 // be told apart, so the real MAU lies between this and the MAU above.
 const marked = data.flatMap((point) =>
   point.marked_mau == null ? [] : [{ date: point.date, value: point.marked_mau }],
@@ -294,7 +294,7 @@ const yTicks = Array.from(
     {latestMarked && (
       <p class="text-sm text-gray-400 mb-3">
         Range as of {formatDate(latestMarked.date)}: <strong class="mau-marked-text">{formatCompact(latestMarked.value)}</strong> to <strong>{formatCompact(data.find((point) => point.date === latestMarked.date)?.mau ?? latest.mau)}</strong>.{" "}
-        <span class="text-gray-500">mise marks CI machines in its user agent from 2026.10.11 on. The lower figure counts only people on those releases; the MAU above also counts every CI machine still on an older one. The real number is in between, and the lower figure rises as people upgrade.</span>
+        <span class="text-gray-500">mise marks CI machines in its user agent from 2026.10.11 on. The lower figure counts only those releases and leaves their CI out; the MAU above also counts every CI machine still on an older release. The lower figure misses people on older releases and still includes some CI the marker misses, such as container builds that do not see the CI environment, so treat the pair as a range, not exact bounds. It rises as people upgrade.</span>
       </p>
     )}
     <label class="text-xs text-gray-400 flex items-center gap-2 mb-2"><input type="checkbox" class="event-toggle" checked /> Show releases and events</label>
@@ -436,7 +436,7 @@ const yTicks = Array.from(
           )}
         </g>
       </svg>
-    <p class="mt-2 text-[11px] text-gray-500">Blue: 7-day average of MAU snapshots · Faint: daily MAU · Circles: day the average first passed a milestone.{latestMarked && " Purple: MAU on mise 2026.10.11 and later without CI machines, the lower bound."} A complete week is required; smoothing lags changes by about three days. Headline and monthly history show actual snapshots.</p>
+    <p class="mt-2 text-[11px] text-gray-500">Blue: 7-day average of MAU snapshots · Faint: daily MAU · Circles: day the average first passed a milestone.{latestMarked && " Purple: MAU on mise 2026.10.11 and later without marked CI, the low end of the range."} A complete week is required; smoothing lags changes by about three days. Headline and monthly history show actual snapshots.</p>
     {forecast && (
       <p class="mt-2 text-[11px] text-gray-500">
         {showForecastOnChart

@@ -96,7 +96,8 @@ export function createTrendsFunctions(
 
       // MAU of mise releases that mark CI in their user agent (2026.10.11 and
       // later), without their CI machines. Older releases count CI machines as
-      // users, so this is a lower bound where the MAU above is an upper one.
+      // users, so this is far closer to the people count; it still holds some CI
+      // that the marker misses (see MauHistory.astro).
       // Only full windows: a partial one counts too few days to compare.
       const markedMauResults = await db
         .select({
