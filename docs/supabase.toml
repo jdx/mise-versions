@@ -38,6 +38,7 @@
 "config-v1.12.0" = { created_at = 2026-11-30T12:16:11.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v1.12.0" }
 "config-v1.13.0" = { created_at = 2026-11-30T13:42:24.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v1.13.0" }
 "config-v1.14.0" = { created_at = 2026-12-02T10:22:58.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v1.14.0" }
+"config-v1.14.1" = { created_at = 2026-12-03T15:02:23.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v1.14.1" }
 "0.2.0" = { created_at = 2021-03-30T10:57:24.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v0.2.0" }
 "0.2.1" = { created_at = 2021-03-30T11:14:28.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v0.2.1" }
 "0.2.2" = { created_at = 2021-03-30T11:32:26.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v0.2.2" }
@@ -2365,6 +2366,7 @@
 "3.6.0-beta.8" = { created_at = 2026-12-02T13:09:12.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v3.6.0-beta.8", prerelease = true }
 "3.6.0-beta.9" = { created_at = 2026-12-03T13:20:32.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v3.6.0-beta.9", prerelease = true }
 "3.6.0-beta.10" = { created_at = 2026-12-03T13:42:46.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v3.6.0-beta.10", prerelease = true }
+"3.6.0-beta.11" = { created_at = 2026-12-03T15:01:19.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v3.6.0-beta.11", prerelease = true }
 "4.0.0-next.1" = { created_at = 2026-11-05T14:22:38.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v4.0.0-next.1", prerelease = true }
 "4.0.0-next.2" = { created_at = 2026-11-05T15:41:44.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v4.0.0-next.2", prerelease = true }
 "4.0.0-next.3" = { created_at = 2026-11-05T19:51:34.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v4.0.0-next.3", prerelease = true }
@@ -2448,3 +2450,4 @@
 "4.0.0-next.81" = { created_at = 2026-12-02T12:36:26.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v4.0.0-next.81", prerelease = true }
 "4.0.0-next.82" = { created_at = 2026-12-02T13:13:05.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v4.0.0-next.82", prerelease = true }
 "4.0.0-next.83" = { created_at = 2026-12-03T13:36:56.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v4.0.0-next.83", prerelease = true }
+"4.0.0-next.84" = { created_at = 2026-12-03T15:06:26.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v4.0.0-next.84", prerelease = true }
