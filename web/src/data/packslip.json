@@ -317,10 +317,10 @@
   },
   "jdx/fnox": {
     "project": "github.com/jdx/fnox",
-    "version": "1.50.0",
-    "publishedAt": "2026-11-18T06:18:18.515846058Z",
-    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.50.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.50.0",
+    "version": "1.51.0",
+    "publishedAt": "2026-12-02T16:12:02.077197503Z",
+    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.51.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.51.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -346,9 +346,9 @@
       "macOS / aarch64",
       "macOS / x86_64"
     ],
-    "binaries": ["fnox", "fnox.exe"],
-    "artifactCount": 12,
-    "provenanceCount": 12
+    "binaries": ["Fnox.app/Contents/MacOS/fnox", "fnox", "fnox.exe"],
+    "artifactCount": 14,
+    "provenanceCount": 14
   },
   "jdx/hk": {
     "project": "github.com/jdx/hk",
@@ -578,10 +578,10 @@
   },
   "kayac/ecspresso": {
     "project": "github.com/kayac/ecspresso",
-    "version": "3.0.0",
-    "publishedAt": "2026-11-14T06:22:47.105746754Z",
-    "manifestUrl": "https://github.com/kayac/ecspresso/releases/download/v3.0.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/kayac/ecspresso/releases/tag/v3.0.0",
+    "version": "3.0.1",
+    "publishedAt": "2026-12-02T13:26:38.039235429Z",
+    "manifestUrl": "https://github.com/kayac/ecspresso/releases/download/v3.0.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/kayac/ecspresso/releases/tag/v3.0.1",
     "publisher": "kayac",
     "capabilities": [
       {
