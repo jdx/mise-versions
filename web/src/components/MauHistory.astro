@@ -14,7 +14,9 @@ import {
 } from "../lib/mau-forecast";
 
 interface Props {
-  daily: MauPoint[];
+  // marked_mau: MAU of mise releases that mark CI (2026.10.11 and later),
+  // without their CI machines; set only on days with a full 30-day window.
+  daily: Array<MauPoint & { marked_mau?: number | null }>;
 }
 
 const { daily } = Astro.props;
@@ -23,6 +25,13 @@ const data = daily.filter(
   (point) => point.mau > 0 && point.date >= reliableHistoryStart,
 );
 const latest = data.at(-1);
+// The lower bound: older releases count their CI machines as users and can't
+// be told apart, so the real MAU lies between this and the MAU above.
+const marked = data.flatMap((point) =>
+  point.marked_mau == null ? [] : [{ date: point.date, value: point.marked_mau }],
+);
+const latestMarked = marked.at(-1);
+const markedByDate = new Map(marked.map((point) => [point.date, point.value]));
 const averages = sevenDayAverage(data.map(point => ({ date: point.date, value: point.mau })));
 const latestAverage = averages.at(-1);
 const smoothed = averages
@@ -126,6 +135,7 @@ const chartWidth = width - padding.left - padding.right;
 const chartHeight = height - padding.top - padding.bottom;
 const values = [
   ...data.map((point) => point.mau),
+  ...marked.map((point) => point.value),
   ...(showForecastOnChart && forecast ? [forecast.target] : []),
 ];
 const rawMin = values.length > 0 ? Math.min(...values) : 0;
@@ -168,6 +178,7 @@ function historyPath(points: Array<{ date: string; value: number | null }>): str
 }
 const rawPath = historyPath(data.map(point => ({ date: point.date, value: point.mau })));
 const mauPath = historyPath(averages);
+const markedPath = historyPath(marked);
 const forecastPath =
   showForecastOnChart && forecast && latestAverage && latestAverage.value !== null
     ? `M ${xForDate(latestAverage.date)} ${yForValue(latestAverage.value)} L ${xForDate(forecast.hitDate)} ${yForValue(forecast.target)}`
@@ -280,6 +291,12 @@ const yTicks = Array.from(
     </div>
 
     <p class="text-sm text-gray-400 mb-3">MAU 7-day average: <strong>{latestAverage?.value == null ? "—" : formatCompact(latestAverage.value)}</strong> · Week-over-week: <strong>{weeklyChange === null ? "unavailable" : `${weeklyChange >= 0 ? "+" : ""}${weeklyChange.toFixed(1)}%`}</strong>{lastReached && <> · Passed <strong class="mau-reached-text">{reachedLabel(lastReached.level)}</strong> on {forecastDate(lastReached.date)}{reached.length > 1 && <span class="text-gray-500"> · earlier: {reached.slice(-4, -1).reverse().map(m => `${reachedLabel(m.level)} (${forecastDate(m.date)})`).join(", ")}</span>}</>}</p>
+    {latestMarked && (
+      <p class="text-sm text-gray-400 mb-3">
+        Range as of {formatDate(latestMarked.date)}: <strong class="mau-marked-text">{formatCompact(latestMarked.value)}</strong> to <strong>{formatCompact(data.find((point) => point.date === latestMarked.date)?.mau ?? latest.mau)}</strong>.{" "}
+        <span class="text-gray-500">mise marks CI machines in its user agent from 2026.10.11 on. The lower figure counts only people on those releases; the MAU above also counts every CI machine still on an older one. The real number is in between, and the lower figure rises as people upgrade.</span>
+      </p>
+    )}
     <label class="text-xs text-gray-400 flex items-center gap-2 mb-2"><input type="checkbox" class="event-toggle" checked /> Show releases and events</label>
       <svg
         viewBox={`0 0 ${width} ${height}`}
@@ -326,6 +343,7 @@ const yTicks = Array.from(
           <path d={rawPath} fill="none" stroke="var(--data)" stroke-width="1" opacity="0.3" />
           {forecastAreaPath && <path d={forecastAreaPath} fill="url(#mau-forecast-fill)" />}
           <path d={mauPath} fill="none" stroke="var(--data)" stroke-width="3" stroke-linejoin="round" />
+          {markedPath && <path d={markedPath} fill="none" class="mau-marked-line" stroke-width="2" stroke-linejoin="round" />}
           {chartReached.map((m) => {
             const px = xForDate(m.date);
             const py = yForValue(m.value);
@@ -363,7 +381,7 @@ const yTicks = Array.from(
           )}
           {data.map((point) => (
             <circle cx={xForDate(point.date)} cy={yForValue(point.mau)} r="6" fill="transparent">
-              <title>{point.date}: {point.mau.toLocaleString()} MAU; 7-day average {averageByDate.get(point.date) == null ? "unavailable" : Math.round(averageByDate.get(point.date)!).toLocaleString()}</title>
+              <title>{point.date}: {point.mau.toLocaleString()} MAU; 7-day average {averageByDate.get(point.date) == null ? "unavailable" : Math.round(averageByDate.get(point.date)!).toLocaleString()}{markedByDate.has(point.date) && `; without CI on mise 2026.10.11+ ${markedByDate.get(point.date)!.toLocaleString()}`}</title>
             </circle>
           ))}
           {latestAverage?.value != null && <circle cx={xForDate(latestAverage.date)} cy={yForValue(latestAverage.value)} r="4" fill="var(--data)" />}
@@ -418,7 +436,7 @@ const yTicks = Array.from(
           )}
         </g>
       </svg>
-    <p class="mt-2 text-[11px] text-gray-500">Blue: 7-day average of MAU snapshots · Faint: daily MAU · Circles: day the average first passed a milestone. A complete week is required; smoothing lags changes by about three days. Headline and monthly history show actual snapshots.</p>
+    <p class="mt-2 text-[11px] text-gray-500">Blue: 7-day average of MAU snapshots · Faint: daily MAU · Circles: day the average first passed a milestone.{latestMarked && " Purple: MAU on mise 2026.10.11 and later without CI machines, the lower bound."} A complete week is required; smoothing lags changes by about three days. Headline and monthly history show actual snapshots.</p>
     {forecast && (
       <p class="mt-2 text-[11px] text-gray-500">
         {showForecastOnChart
@@ -504,4 +522,6 @@ const yTicks = Array.from(
   .mau-forecast-dash { stroke-dasharray: 7 6; }
   .mau-reached-label { fill: var(--data); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
   .mau-reached-text { color: var(--data); }
+  .mau-marked-line { stroke: var(--accent); }
+  .mau-marked-text { color: var(--accent); }
 </style>

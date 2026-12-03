@@ -1,7 +1,12 @@
 import { useState, useEffect } from "preact/hooks";
 
 export interface DAUMAUData {
-  daily: Array<{ date: string; dau: number; mau: number }>;
+  daily: Array<{
+    date: string;
+    dau: number;
+    mau: number;
+    marked_mau: number | null;
+  }>;
   current_mau: number;
 }
 

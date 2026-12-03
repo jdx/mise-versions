@@ -9,6 +9,7 @@ import {
   dailyMauStats,
   logpushDailyDau,
   logpushDailyMau,
+  logpushDailyMarkedMau,
 } from "./schema.js";
 import {
   LOGPUSH_MAU_WINDOW_DAYS,
@@ -93,6 +94,28 @@ export function createTrendsFunctions(
         )
         .all();
 
+      // MAU of mise releases that mark CI in their user agent (2026.10.11 and
+      // later), without their CI machines. Older releases count CI machines as
+      // users, so this is a lower bound where the MAU above is an upper one.
+      // Only full windows: a partial one counts too few days to compare.
+      const markedMauResults = await db
+        .select({
+          date: logpushDailyMarkedMau.date,
+          mau: logpushDailyMarkedMau.mau,
+        })
+        .from(logpushDailyMarkedMau)
+        .where(
+          and(
+            sql`${logpushDailyMarkedMau.date} >= ${startDate}`,
+            sql`${logpushDailyMarkedMau.date} < ${today}`,
+            sql`${logpushDailyMarkedMau.days_covered} >= ${LOGPUSH_MAU_WINDOW_DAYS}`,
+          ),
+        )
+        .all();
+      const markedMauMap = new Map(
+        markedMauResults.map((r) => [r.date, r.mau]),
+      );
+
       // Where Logpush took over, so older Analytics Engine rows only fill in
       // the dates before it (see mergeAudienceRows).
       const [dauStart, mauStart] = await Promise.all([
@@ -119,6 +142,7 @@ export function createTrendsFunctions(
         date: string;
         dau: number;
         mau: number;
+        marked_mau: number | null;
         dau_available: boolean;
       }> = [];
       for (let i = days - 1; i >= 1; i--) {
@@ -129,6 +153,7 @@ export function createTrendsFunctions(
           dau: dauMap.get(date) ?? 0,
           dau_available: dauMap.has(date),
           mau: mauMap.get(date) ?? 0,
+          marked_mau: markedMauMap.get(date) ?? null,
         });
       }
 
