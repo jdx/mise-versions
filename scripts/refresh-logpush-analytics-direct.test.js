@@ -334,16 +334,16 @@ describe("refresh-logpush-analytics-direct", () => {
       0, // mise 2026.10.10 sends no beacon
       2,
     ]);
-    assert.deepEqual(insert("logpush_daily_tool_lookup_platforms").params, [
-      "2026-10-13",
-      1,
-      7,
-      1,
-      "2026-10-13",
-      1,
-      0, // no os/arch: unknown platform
-      1,
-    ]);
+    // These two rows come from different log objects, which are read
+    // concurrently, so their order varies: compare them by platform id.
+    const { params } = insert("logpush_daily_tool_lookup_platforms");
+    assert.deepEqual(
+      [params.slice(0, 4), params.slice(4)].sort((a, b) => a[2] - b[2]),
+      [
+        ["2026-10-13", 1, 0, 1], // no os/arch: unknown platform
+        ["2026-10-13", 1, 7, 1],
+      ],
+    );
     assert.deepEqual(insert("logpush_daily_lookup_stats").params.slice(0, 3), [
       "2026-10-13",
       2,
