@@ -174,6 +174,7 @@
 "0.0.0-dev-1395" = { created_at = 2026-12-04T07:23:10.570Z, prerelease = true }
 "0.0.0-dev-1396" = { created_at = 2026-12-04T13:15:05.747Z, prerelease = true }
 "0.0.0-dev-1397" = { created_at = 2026-12-04T19:20:40.577Z, prerelease = true }
+"0.0.0-dev-1400" = { created_at = 2026-12-04T23:48:50.621Z, prerelease = true }
 "0.0.0-dev-142" = { created_at = 2026-10-27T23:18:37.175Z, prerelease = true }
 "0.0.0-dev-146" = { created_at = 2026-10-28T00:26:10.330Z, prerelease = true }
 "0.0.0-dev-147" = { created_at = 2026-10-28T01:42:25.106Z, prerelease = true }
@@ -1760,3 +1761,4 @@
 "2.4.2" = { created_at = 2026-11-26T00:46:05.780Z }
 "2.4.3" = { created_at = 2026-11-29T19:34:46.275Z }
 "2.4.4" = { created_at = 2026-12-03T00:36:04.233Z }
+"2.4.5" = { created_at = 2026-12-04T23:52:25.985Z }
