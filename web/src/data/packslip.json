@@ -322,10 +322,10 @@
   },
   "jdx/jactionlint": {
     "project": "github.com/jdx/jactionlint",
-    "version": "2.7.0",
-    "publishedAt": "2026-11-28T10:58:28.868592Z",
-    "manifestUrl": "https://github.com/jdx/jactionlint/releases/download/v2.7.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/jactionlint/releases/tag/v2.7.0",
+    "version": "2.7.1",
+    "publishedAt": "2026-12-05T18:41:31.078722Z",
+    "manifestUrl": "https://github.com/jdx/jactionlint/releases/download/v2.7.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/jactionlint/releases/tag/v2.7.1",
     "publisher": "jdx",
     "capabilities": [],
     "platforms": [
