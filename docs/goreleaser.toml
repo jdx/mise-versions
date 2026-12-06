@@ -602,3 +602,4 @@
 "2.20.2" = { created_at = 2026-11-12T14:03:16.000Z, release_url = "https://github.com/goreleaser/goreleaser/releases/tag/v2.20.2" }
 "2.20.3" = { created_at = 2026-11-20T04:31:19.000Z, release_url = "https://github.com/goreleaser/goreleaser/releases/tag/v2.20.3" }
 "2.20.4" = { created_at = 2026-12-04T04:17:24.000Z, release_url = "https://github.com/goreleaser/goreleaser/releases/tag/v2.20.4" }
+"2.20.5" = { created_at = 2026-12-06T06:20:29.000Z, release_url = "https://github.com/goreleaser/goreleaser/releases/tag/v2.20.5" }
