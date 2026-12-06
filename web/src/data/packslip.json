@@ -154,10 +154,10 @@
   },
   "helmfile/helmfile": {
     "project": "github.com/helmfile/helmfile",
-    "version": "1.8.6",
-    "publishedAt": "2026-11-28T07:34:39.867890501Z",
-    "manifestUrl": "https://github.com/helmfile/helmfile/releases/download/v1.8.6/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/helmfile/helmfile/releases/tag/v1.8.6",
+    "version": "1.8.7",
+    "publishedAt": "2026-12-06T10:55:38.372128376Z",
+    "manifestUrl": "https://github.com/helmfile/helmfile/releases/download/v1.8.7/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/helmfile/helmfile/releases/tag/v1.8.7",
     "publisher": "helmfile",
     "capabilities": [
       {
@@ -596,10 +596,10 @@
   },
   "nubjs/nub": {
     "project": "github.com/nubjs/nub",
-    "version": "0.11.3",
-    "publishedAt": "2026-11-27T19:25:27.137863301Z",
-    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.3/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.3",
+    "version": "0.11.4",
+    "publishedAt": "2026-12-05T16:30:46.76526935Z",
+    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.4/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.4",
     "publisher": "nubjs",
     "capabilities": [
       {
