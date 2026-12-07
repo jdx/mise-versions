@@ -541,3 +541,4 @@
 "3.8.3-snapshot.20261205.e8a920a" = { created_at = 2026-12-05T07:17:03.000Z, release_url = "https://github.com/getsentry/sentry-cli/releases/tag/3.8.3-snapshot.20261205.e8a920a", prerelease = true }
 "3.8.3" = { created_at = 2026-12-05T07:25:11.000Z, release_url = "https://github.com/getsentry/sentry-cli/releases/tag/3.8.3" }
 "3.8.4-snapshot.20261205.72d4c8b" = { created_at = 2026-12-05T07:35:32.000Z, release_url = "https://github.com/getsentry/sentry-cli/releases/tag/3.8.4-snapshot.20261205.72d4c8b", prerelease = true }
+"3.8.4-snapshot.20261207.53d79c4" = { created_at = 2026-12-07T14:59:43.000Z, release_url = "https://github.com/getsentry/sentry-cli/releases/tag/3.8.4-snapshot.20261207.53d79c4", prerelease = true }
