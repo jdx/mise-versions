@@ -8,9 +8,13 @@
 "python-v3.1.10" = { created_at = 2026-12-06T17:58:33.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/python-v3.1.10" }
 "ruby-v5.1.16" = { created_at = 2026-12-06T17:56:56.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/ruby-v5.1.16" }
 "next-env-v3.1.10" = { created_at = 2026-12-08T20:28:55.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/next-env-v3.1.10" }
+"next-env-v3.1.11" = { created_at = 2026-12-08T22:04:22.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/next-env-v3.1.11" }
 "nodejs-v3.0.0-rc8" = { created_at = 2026-12-08T19:50:15.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/nodejs-v3.0.0-rc8" }
+"nodejs-v3.0.0-rc9" = { created_at = 2026-12-08T21:51:37.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/nodejs-v3.0.0-rc9" }
 "python-v3.1.11" = { created_at = 2026-12-08T21:02:06.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/python-v3.1.11" }
+"python-v3.1.12" = { created_at = 2026-12-08T21:44:25.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/python-v3.1.12" }
 "ruby-v5.1.17" = { created_at = 2026-12-08T21:04:30.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/ruby-v5.1.17" }
+"ruby-v5.1.18" = { created_at = 2026-12-08T21:48:19.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/ruby-v5.1.18" }
 "0.1.0" = { created_at = 2023-11-18T16:51:02.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/v0.1.0" }
 "0.1.1" = { created_at = 2023-11-18T18:47:11.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/v0.1.1" }
 "0.1.4" = { created_at = 2023-11-18T20:17:38.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/v0.1.4" }
@@ -423,3 +427,4 @@
 "2.38.1" = { created_at = 2026-10-19T22:33:49.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/v2.38.1" }
 "2.38.2" = { created_at = 2026-10-20T23:06:08.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/v2.38.2" }
 "3.0.0-rc8" = { created_at = 2026-12-08T19:48:51.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/v3.0.0-rc8", prerelease = true }
+"3.0.0-rc9" = { created_at = 2026-12-08T21:47:00.000Z, release_url = "https://github.com/dotenvx/dotenvx/releases/tag/v3.0.0-rc9", prerelease = true }
