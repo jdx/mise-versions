@@ -90,10 +90,10 @@
   },
   "dprint/dprint": {
     "project": "github.com/dprint/dprint",
-    "version": "0.66.2",
-    "publishedAt": "2026-12-06T22:55:46.849991196Z",
-    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.66.2/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.66.2",
+    "version": "0.66.3",
+    "publishedAt": "2026-12-08T18:22:53.153470188Z",
+    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.66.3/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.66.3",
     "publisher": "dprint",
     "capabilities": [],
     "platforms": [
@@ -253,10 +253,10 @@
   },
   "jdx/fnox": {
     "project": "github.com/jdx/fnox",
-    "version": "1.51.0",
-    "publishedAt": "2026-12-02T16:12:02.077197503Z",
-    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.51.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.51.0",
+    "version": "1.52.0",
+    "publishedAt": "2026-12-07T23:55:29.09383801Z",
+    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.52.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.52.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -288,10 +288,10 @@
   },
   "jdx/hk": {
     "project": "github.com/jdx/hk",
-    "version": "2.15.0",
-    "publishedAt": "2026-11-30T17:25:39.855076966Z",
-    "manifestUrl": "https://github.com/jdx/hk/releases/download/v2.15.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/hk/releases/tag/v2.15.0",
+    "version": "2.16.0",
+    "publishedAt": "2026-12-07T23:52:00.781988445Z",
+    "manifestUrl": "https://github.com/jdx/hk/releases/download/v2.16.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/hk/releases/tag/v2.16.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -477,10 +477,10 @@
   },
   "jdx/usage": {
     "project": "github.com/jdx/usage",
-    "version": "7.5.0",
-    "publishedAt": "2026-12-01T09:33:28.328160132Z",
-    "manifestUrl": "https://github.com/jdx/usage/releases/download/v7.5.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/usage/releases/tag/v7.5.0",
+    "version": "7.6.0",
+    "publishedAt": "2026-12-08T14:13:43.703441304Z",
+    "manifestUrl": "https://github.com/jdx/usage/releases/download/v7.6.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/usage/releases/tag/v7.6.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -557,10 +557,10 @@
   },
   "max-sixty/worktrunk": {
     "project": "github.com/max-sixty/worktrunk",
-    "version": "0.83.0",
-    "publishedAt": "2026-11-21T16:47:10.060866026Z",
-    "manifestUrl": "https://github.com/max-sixty/worktrunk/releases/download/v0.83.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/max-sixty/worktrunk/releases/tag/v0.83.0",
+    "version": "0.84.0",
+    "publishedAt": "2026-12-08T02:56:57.038913069Z",
+    "manifestUrl": "https://github.com/max-sixty/worktrunk/releases/download/v0.84.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/max-sixty/worktrunk/releases/tag/v0.84.0",
     "publisher": "max-sixty",
     "capabilities": [
       {
