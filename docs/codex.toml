@@ -1361,3 +1361,4 @@
 "0.176.0-alpha.37" = { created_at = 2026-12-07T22:36:11.000Z, release_url = "https://github.com/openai/codex/releases/tag/rust-v0.176.0-alpha.37", prerelease = true }
 "0.176.0-alpha.38" = { created_at = 2026-12-08T01:13:03.000Z, release_url = "https://github.com/openai/codex/releases/tag/rust-v0.176.0-alpha.38", prerelease = true }
 "0.176.0-alpha.39" = { created_at = 2026-12-08T04:11:42.000Z, release_url = "https://github.com/openai/codex/releases/tag/rust-v0.176.0-alpha.39", prerelease = true }
+"0.176.0-alpha.40" = { created_at = 2026-12-08T08:06:30.000Z, release_url = "https://github.com/openai/codex/releases/tag/rust-v0.176.0-alpha.40", prerelease = true }
