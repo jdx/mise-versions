@@ -340,8 +340,8 @@
 "1.49.0-nightly.20261208" = { created_at = 2026-12-08T07:29:31.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20261208", prerelease = true }
 "1.49.0-nightly.20261209" = { created_at = 2026-12-09T07:33:24.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20261209", prerelease = true }
 "1.49.0-nightly.20261210" = { created_at = 2026-12-10T07:20:43.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20261210", prerelease = true }
-"2.0.0-nightly.20261205" = { created_at = 2026-12-05T07:52:34.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261205", prerelease = true }
 "2.0.0-nightly.20261206" = { created_at = 2026-12-06T07:38:13.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261206", prerelease = true }
 "2.0.0-nightly.20261207" = { created_at = 2026-12-07T07:42:56.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261207", prerelease = true }
 "2.0.0-nightly.20261208" = { created_at = 2026-12-08T07:52:35.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261208", prerelease = true }
 "2.0.0-nightly.20261209" = { created_at = 2026-12-09T07:51:08.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261209", prerelease = true }
+"2.0.0-nightly.20261210" = { created_at = 2026-12-10T07:44:48.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261210", prerelease = true }
