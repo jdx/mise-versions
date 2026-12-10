@@ -295,3 +295,6 @@
 "0.13.7-nightly.202612080616.671b063fe" = { created_at = 2026-12-08T06:27:16.000Z, release_url = "https://github.com/entireio/cli/releases/tag/v0.13.7-nightly.202612080616.671b063fe", prerelease = true }
 "0.13.7-nightly.202612090619.fff764de8" = { created_at = 2026-12-09T06:27:36.000Z, release_url = "https://github.com/entireio/cli/releases/tag/v0.13.7-nightly.202612090619.fff764de8", prerelease = true }
 "0.13.7-nightly.202612100620.afd16ce94" = { created_at = 2026-12-10T06:29:08.000Z, release_url = "https://github.com/entireio/cli/releases/tag/v0.13.7-nightly.202612100620.afd16ce94", prerelease = true }
+"0.13.7" = { created_at = 2026-12-10T14:19:26.000Z, release_url = "https://github.com/entireio/cli/releases/tag/v0.13.7" }
+"0.13.8-nightly.202612101411.ce4ef666e7" = { created_at = 2026-12-10T14:21:15.000Z, release_url = "https://github.com/entireio/cli/releases/tag/v0.13.8-nightly.202612101411.ce4ef666e7", prerelease = true }
+"0.13.8-nightly.202612101420.ce4ef666e" = { created_at = 2026-12-10T14:29:47.000Z, release_url = "https://github.com/entireio/cli/releases/tag/v0.13.8-nightly.202612101420.ce4ef666e", prerelease = true }
