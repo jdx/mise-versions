@@ -61,3 +61,4 @@
 "0.63.1" = { created_at = 2026-11-22T11:53:14.000Z, release_url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/tag/v0.63.1" }
 "0.64.0" = { created_at = 2026-11-26T12:49:06.000Z, release_url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/tag/v0.64.0" }
 "0.64.1" = { created_at = 2026-12-07T15:46:39.000Z, release_url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/tag/v0.64.1" }
+"0.65.0" = { created_at = 2026-12-10T14:55:14.000Z, release_url = "https://github.com/controlplaneio-fluxcd/flux-operator/releases/tag/v0.65.0" }
