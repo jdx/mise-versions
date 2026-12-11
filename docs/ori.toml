@@ -493,6 +493,7 @@
 "0.18.5-alpha-25a843f" = { created_at = 2026-12-10T23:38:49.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-25a843f", prerelease = true }
 "0.18.5-alpha-f8a69b8" = { created_at = 2026-12-11T00:10:42.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-f8a69b8", prerelease = true }
 "0.18.5-eeae653" = { created_at = 2026-12-10T23:06:08.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-eeae653" }
+"0.18.5-alpha-094d97f" = { created_at = 2026-12-11T14:33:55.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-094d97f", prerelease = true }
 "0.18.5-alpha-0bff42f" = { created_at = 2026-12-11T08:30:45.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-0bff42f", prerelease = true }
 "0.18.5-alpha-0d86e58" = { created_at = 2026-12-11T06:32:14.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-0d86e58", prerelease = true }
 "0.18.5-alpha-342b0f5" = { created_at = 2026-12-11T12:43:20.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-342b0f5", prerelease = true }
@@ -502,13 +503,16 @@
 "0.18.5-alpha-586b795" = { created_at = 2026-12-11T00:44:45.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-586b795", prerelease = true }
 "0.18.5-alpha-62bf86d" = { created_at = 2026-12-11T03:08:01.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-62bf86d", prerelease = true }
 "0.18.5-alpha-6e39870" = { created_at = 2026-12-11T03:43:00.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-6e39870", prerelease = true }
+"0.18.5-alpha-7a88e9c" = { created_at = 2026-12-11T14:40:08.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-7a88e9c", prerelease = true }
 "0.18.5-alpha-8aa3ef0" = { created_at = 2026-12-11T08:38:49.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-8aa3ef0", prerelease = true }
 "0.18.5-alpha-8b2e201" = { created_at = 2026-12-11T06:40:23.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-8b2e201", prerelease = true }
+"0.18.5-alpha-8d02b28" = { created_at = 2026-12-11T14:21:37.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-8d02b28", prerelease = true }
 "0.18.5-alpha-8e8176e" = { created_at = 2026-12-11T03:51:03.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-8e8176e", prerelease = true }
 "0.18.5-alpha-b030a85" = { created_at = 2026-12-11T07:38:57.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-b030a85", prerelease = true }
 "0.18.5-alpha-b250fa4" = { created_at = 2026-12-11T04:47:16.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-b250fa4", prerelease = true }
 "0.18.5-alpha-ba932d7" = { created_at = 2026-12-11T12:35:35.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-ba932d7", prerelease = true }
 "0.18.5-alpha-e063169" = { created_at = 2026-12-11T00:35:57.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-e063169", prerelease = true }
+"0.18.5-alpha-e47180a" = { created_at = 2026-12-11T14:30:02.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-e47180a", prerelease = true }
 "0.18.5-alpha-e78df21" = { created_at = 2026-12-11T01:44:51.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-e78df21", prerelease = true }
 "0.18.5-alpha-ec45ec1" = { created_at = 2026-12-11T00:18:01.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-ec45ec1", prerelease = true }
 "0.18.5-alpha-f65bc70" = { created_at = 2026-12-11T09:29:03.000Z, release_url = "https://github.com/OpenRouterLabs/ori-releases/releases/tag/cli-0.18.5-alpha-f65bc70", prerelease = true }
