@@ -40,6 +40,7 @@
 "config-v1.14.0" = { created_at = 2026-12-02T10:22:58.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v1.14.0" }
 "config-v1.14.1" = { created_at = 2026-12-03T15:02:23.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v1.14.1" }
 "config-v1.15.0" = { created_at = 2026-12-10T12:01:44.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v1.15.0" }
+"config-v2.0.0" = { created_at = 2026-12-11T10:06:09.000Z, release_url = "https://github.com/supabase/cli/releases/tag/config-v2.0.0" }
 "0.2.0" = { created_at = 2021-03-30T10:57:24.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v0.2.0" }
 "0.2.1" = { created_at = 2021-03-30T11:14:28.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v0.2.1" }
 "0.2.2" = { created_at = 2021-03-30T11:32:26.000Z, release_url = "https://github.com/supabase/cli/releases/tag/v0.2.2" }
