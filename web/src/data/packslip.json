@@ -154,10 +154,10 @@
   },
   "dprint/dprint": {
     "project": "github.com/dprint/dprint",
-    "version": "0.66.3",
-    "publishedAt": "2026-12-08T18:22:53.153470188Z",
-    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.66.3/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.66.3",
+    "version": "0.67.1",
+    "publishedAt": "2026-12-12T22:57:37.659439021Z",
+    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.67.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.67.1",
     "publisher": "dprint",
     "capabilities": [],
     "platforms": [
@@ -691,6 +691,35 @@
     ],
     "artifactCount": 8,
     "provenanceCount": 8
+  },
+  "recyclarr/recyclarr": {
+    "project": "github.com/recyclarr/recyclarr",
+    "version": "9.1.0",
+    "publishedAt": "2026-12-12T17:20:09.238373295Z",
+    "manifestUrl": "https://github.com/recyclarr/recyclarr/releases/download/v9.1.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/recyclarr/recyclarr/releases/tag/v9.1.0",
+    "publisher": "recyclarr",
+    "capabilities": [],
+    "platforms": [
+      "Linux / aarch64 / gnu",
+      "Linux / aarch64 / musl",
+      "Linux / armv7 / gnu",
+      "Linux / armv7 / musl",
+      "Linux / x86_64 / gnu",
+      "Linux / x86_64 / musl",
+      "Windows / aarch64",
+      "Windows / x86_64",
+      "macOS / aarch64",
+      "macOS / x86_64"
+    ],
+    "binaries": [
+      "recyclarr",
+      "recyclarr-server",
+      "recyclarr-server.exe",
+      "recyclarr.exe"
+    ],
+    "artifactCount": 10,
+    "provenanceCount": 10
   },
   "stefanprodan/timoni": {
     "project": "github.com/stefanprodan/timoni",
