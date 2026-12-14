@@ -1273,6 +1273,8 @@
 "jetbrains-jre-musl-21.0.11-b1163.116" = { created_at = 2026-05-15T22:22:18.033Z }
 "jetbrains-jre-jcef-21.0.11-b1163.125" = { created_at = 2026-10-27T22:08:47.455Z }
 "jetbrains-jre-musl-21.0.11-b1163.125" = { created_at = 2026-10-27T22:08:47.455Z }
+"jetbrains-jre-jcef-21.0.13.1-b1163.136" = { created_at = 2026-12-14T09:51:41.540Z }
+"jetbrains-jre-musl-21.0.13.1-b1163.136" = { created_at = 2026-12-14T09:51:41.540Z }
 "jetbrains-jre-jcef-25.0.0-b176.4" = { created_at = 2025-10-23T22:06:57.472Z }
 "jetbrains-jre-musl-25.0.0-b176.4" = { created_at = 2025-10-23T22:06:57.472Z }
 "jetbrains-jre-jcef-25.0.1-b266.34" = { created_at = 2026-01-06T22:06:51.325Z }
@@ -1541,6 +1543,7 @@
 "jetbrains-jre-21.0.10-b1163.110" = { created_at = 2026-03-10T22:09:10.202Z }
 "jetbrains-jre-21.0.11-b1163.116" = { created_at = 2026-05-15T22:22:18.033Z }
 "jetbrains-jre-21.0.11-b1163.125" = { created_at = 2026-10-27T22:08:47.455Z }
+"jetbrains-jre-21.0.13.1-b1163.136" = { created_at = 2026-12-14T09:51:41.540Z }
 "jetbrains-jre-25.0.0-b176.4" = { created_at = 2025-10-23T22:06:57.472Z }
 "jetbrains-jre-25.0.1-b266.34" = { created_at = 2026-01-06T22:06:51.325Z }
 "jetbrains-jre-25.0.1-b268.49" = { created_at = 2026-01-12T22:06:06.692Z }
@@ -1836,6 +1839,8 @@
 "jetbrains-musl-21.0.11-b1163.116" = { created_at = 2026-05-15T22:22:18.033Z }
 "jetbrains-jcef-21.0.11-b1163.125" = { created_at = 2026-10-27T22:08:47.455Z }
 "jetbrains-musl-21.0.11-b1163.125" = { created_at = 2026-10-27T22:08:47.455Z }
+"jetbrains-jcef-21.0.13.1-b1163.136" = { created_at = 2026-12-14T09:51:41.540Z }
+"jetbrains-musl-21.0.13.1-b1163.136" = { created_at = 2026-12-14T09:51:41.540Z }
 "jetbrains-jcef-25.0.0-b176.4" = { created_at = 2025-10-23T22:06:57.472Z }
 "jetbrains-musl-25.0.0-b176.4" = { created_at = 2025-10-23T22:06:57.472Z }
 "jetbrains-jcef-25.0.1-b266.34" = { created_at = 2026-01-06T22:06:51.325Z }
@@ -2104,6 +2109,7 @@
 "jetbrains-21.0.10-b1163.110" = { created_at = 2026-03-10T22:09:10.202Z }
 "jetbrains-21.0.11-b1163.116" = { created_at = 2026-05-15T22:22:18.033Z }
 "jetbrains-21.0.11-b1163.125" = { created_at = 2026-10-27T22:08:47.455Z }
+"jetbrains-21.0.13.1-b1163.136" = { created_at = 2026-12-14T09:51:41.540Z }
 "jetbrains-25.0.0-b176.4" = { created_at = 2025-10-23T22:06:57.472Z }
 "jetbrains-25.0.1-b266.34" = { created_at = 2026-01-06T22:06:51.325Z }
 "jetbrains-25.0.1-b268.49" = { created_at = 2026-01-12T22:06:06.692Z }
