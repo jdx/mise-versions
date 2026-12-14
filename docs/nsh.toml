@@ -1,0 +1,17 @@
+[versions]
+"nightly" = { created_at = 2026-12-13T21:43:31.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/nightly", prerelease = true }
+"0.1.0" = { created_at = 2026-10-17T12:18:51.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.1.0" }
+"0.1.1" = { created_at = 2026-10-18T06:25:06.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.1.1" }
+"0.2.0" = { created_at = 2026-10-22T03:29:35.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.2.0" }
+"0.3.0" = { created_at = 2026-10-26T12:51:23.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.3.0" }
+"0.4.0" = { created_at = 2026-11-04T12:23:58.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.4.0" }
+"0.5.0" = { created_at = 2026-11-11T12:04:05.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.5.0" }
+"0.5.1" = { created_at = 2026-11-14T05:22:06.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.5.1" }
+"0.6.0" = { created_at = 2026-11-18T03:40:12.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.6.0" }
+"0.6.1" = { created_at = 2026-11-20T03:52:35.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.6.1" }
+"0.7.0" = { created_at = 2026-11-25T03:11:42.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.7.0" }
+"0.7.1" = { created_at = 2026-11-25T18:01:07.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.7.1" }
+"0.7.2" = { created_at = 2026-11-27T04:28:40.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.7.2" }
+"0.8.0" = { created_at = 2026-12-02T03:07:07.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.8.0" }
+"0.8.1" = { created_at = 2026-12-04T08:59:11.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.8.1" }
+"0.9.0" = { created_at = 2026-12-09T05:36:51.000Z, release_url = "https://github.com/longbridge/nsh/releases/tag/v0.9.0" }
