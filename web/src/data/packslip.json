@@ -386,10 +386,10 @@
   },
   "jdx/jactionlint": {
     "project": "github.com/jdx/jactionlint",
-    "version": "2.7.1",
-    "publishedAt": "2026-12-05T18:41:31.078722Z",
-    "manifestUrl": "https://github.com/jdx/jactionlint/releases/download/v2.7.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/jactionlint/releases/tag/v2.7.1",
+    "version": "2.7.2",
+    "publishedAt": "2026-12-13T21:36:06.153223Z",
+    "manifestUrl": "https://github.com/jdx/jactionlint/releases/download/v2.7.2/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/jactionlint/releases/tag/v2.7.2",
     "publisher": "jdx",
     "capabilities": [],
     "platforms": [
@@ -603,10 +603,10 @@
   },
   "ldomaradzki/xcsift": {
     "project": "github.com/ldomaradzki/xcsift",
-    "version": "1.7.5",
-    "publishedAt": "2026-11-11T17:26:35.571181518Z",
-    "manifestUrl": "https://github.com/ldomaradzki/xcsift/releases/download/v1.7.5/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/ldomaradzki/xcsift/releases/tag/v1.7.5",
+    "version": "1.7.6",
+    "publishedAt": "2026-12-13T17:59:11.744653216Z",
+    "manifestUrl": "https://github.com/ldomaradzki/xcsift/releases/download/v1.7.6/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/ldomaradzki/xcsift/releases/tag/v1.7.6",
     "publisher": "ldomaradzki",
     "capabilities": [
       {
@@ -621,10 +621,10 @@
   },
   "max-sixty/worktrunk": {
     "project": "github.com/max-sixty/worktrunk",
-    "version": "0.84.0",
-    "publishedAt": "2026-12-08T02:56:57.038913069Z",
-    "manifestUrl": "https://github.com/max-sixty/worktrunk/releases/download/v0.84.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/max-sixty/worktrunk/releases/tag/v0.84.0",
+    "version": "0.85.1",
+    "publishedAt": "2026-12-13T22:55:47.073136449Z",
+    "manifestUrl": "https://github.com/max-sixty/worktrunk/releases/download/v0.85.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/max-sixty/worktrunk/releases/tag/v0.85.1",
     "publisher": "max-sixty",
     "capabilities": [
       {
