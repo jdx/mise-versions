@@ -11,6 +11,7 @@ import {
   digestFromData,
   buildDigest,
   toolCoverage,
+  digestDay,
 } from "./daily-digest.js";
 
 const NOW = Date.parse("2026-10-01T06:00:00Z");
@@ -635,4 +636,16 @@ test("digest DAU/MAU keep the older rollups before Logpush data exists", () => {
   );
   assert.deepEqual(dau, [{ date: "2026-10-01", value: 7000 }]);
   assert.deepEqual(mau, [{ date: "2026-10-01", value: 50000 }]);
+});
+
+test("the digest day follows the rollup run, not a late start", () => {
+  const now = Date.parse("2026-12-14T04:30:00Z");
+  // The rollups started on Dec 13 and covered Dec 12; the digest they trigger
+  // reports Dec 12 even when it starts after midnight UTC.
+  assert.equal(digestDay("2026-12-13T15:59:23Z", now), "2026-12-12");
+  assert.equal(digestDay(undefined, now), "2026-12-13");
+  assert.equal(digestDay("", now), "2026-12-13");
+  // A timestamp from the future never moves the day past the clock.
+  assert.equal(digestDay("2026-12-20T00:00:00Z", now), "2026-12-13");
+  assert.throws(() => digestDay("yesterday", now), /Invalid DIGEST_AS_OF/);
 });

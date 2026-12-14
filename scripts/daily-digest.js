@@ -650,13 +650,26 @@ async function latestMiseRelease() {
   }
 }
 
+// The day the digest reports on: the last complete UTC day as of `asOf`, the
+// time the nightly rollups started (DIGEST_AS_OF, set by the workflow from the
+// maintenance run that triggers it), or as of now when it is unset. GitHub can
+// start a scheduled run many hours late, past midnight UTC, and the wall clock
+// would then ask for a day the rollups have not covered yet.
+export function digestDay(asOf, now = Date.now()) {
+  if (!asOf) return lastCompleteUtcDate(now);
+  const time = Date.parse(asOf);
+  if (Number.isNaN(time))
+    throw new Error(`Invalid DIGEST_AS_OF: ${asOf} is not a timestamp`);
+  return lastCompleteUtcDate(Math.min(time, now));
+}
+
 async function collect() {
   const config = {
     accountId: requiredEnv("CLOUDFLARE_ACCOUNT_ID"),
     token: requiredEnv("CLOUDFLARE_API_TOKEN"),
     databaseId: process.env.ANALYTICS_DB_ID || DEFAULT_ANALYTICS_DB_ID,
   };
-  const day = lastCompleteUtcDate();
+  const day = digestDay(process.env.DIGEST_AS_OF);
   const since = dateStrAgo(day, 35);
   const weekStart = dateStrAgo(day, WEEK - 1);
   const priorStart = dateStrAgo(day, 2 * WEEK - 1);
