@@ -268,6 +268,7 @@
 "4.5.15" = { created_at = 2026-10-22T08:39:13.238Z, release_url = "https://github.com/blender/blender/releases/tag/v4.5.15" }
 "4.5.16" = { created_at = 2026-11-10T09:08:56.290Z, release_url = "https://github.com/blender/blender/releases/tag/v4.5.16" }
 "4.5.17" = { created_at = 2026-11-24T09:09:07.947Z, release_url = "https://github.com/blender/blender/releases/tag/v4.5.17" }
+"4.5.18" = { created_at = 2026-12-15T09:09:03.337Z, release_url = "https://github.com/blender/blender/releases/tag/v4.5.18" }
 "5.0.0" = { created_at = 2025-12-17T14:49:04.642Z, release_url = "https://github.com/blender/blender/releases/tag/v5.0.0" }
 "5.0.1" = { created_at = 2025-12-16T13:23:11.321Z, release_url = "https://github.com/blender/blender/releases/tag/v5.0.1" }
 "5.1.0" = { created_at = 2026-03-17T14:28:58.448Z, release_url = "https://github.com/blender/blender/releases/tag/v5.1.0" }
@@ -279,5 +280,6 @@
 "5.2.3" = { created_at = 2026-10-22T08:39:13.238Z, release_url = "https://github.com/blender/blender/releases/tag/v5.2.3" }
 "5.2.4" = { created_at = 2026-11-10T09:08:56.290Z, release_url = "https://github.com/blender/blender/releases/tag/v5.2.4" }
 "5.2.5" = { created_at = 2026-11-24T09:09:07.947Z, release_url = "https://github.com/blender/blender/releases/tag/v5.2.5" }
+"5.2.6" = { created_at = 2026-12-15T09:09:03.337Z, release_url = "https://github.com/blender/blender/releases/tag/v5.2.6" }
 "5.3.0" = { created_at = 2026-11-10T11:08:56.175Z, release_url = "https://github.com/blender/blender/releases/tag/v5.3.0" }
 "5.3.1" = { created_at = 2026-12-08T11:39:14.522Z, release_url = "https://github.com/blender/blender/releases/tag/v5.3.1" }
