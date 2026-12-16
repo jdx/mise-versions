@@ -6,10 +6,14 @@
 // The lookup endpoint (`endpoint.ts`) and the queue consumer (`consumer.ts`)
 // share these rules. Storage is R2 only, under one prefix of DATA_BUCKET:
 //
-//   archive-lists/v1/sha256/<hex>/<format>.json.gz           the list (gzip JSON)
-//   archive-lists/v1/sha256/<hex>/<format>.failed.json       the artifact can't be listed
-//   archive-lists/v1/sha256/<hex>/<format>.failed.<url>.json that URL didn't give it
-//   archive-lists/v1/sha256/<hex>/<format>.pending           queued, not done
+//   archive-lists/v1/lists/sha256/<hex>/<format>.json.gz             the list (gzip JSON)
+//   archive-lists/v1/markers/sha256/<hex>/<format>.failed.json       the artifact can't be listed
+//   archive-lists/v1/markers/sha256/<hex>/<format>.failed.<url>.json that URL didn't give it
+//   archive-lists/v1/markers/sha256/<hex>/<format>.pending           queued, not done
+//
+// Lists are kept for good. Markers only save work, and an expired one is
+// ignored but not deleted, so `markers/` is meant for an R2 lifecycle rule
+// that deletes old objects; losing a marker early only repeats a download.
 //
 // A list is keyed by what it describes (the artifact's sha256, and the format
 // it was read as), never by URL, and is never rewritten. Failures that depend
@@ -135,21 +139,27 @@ export function parseJob(value: unknown): ArchiveListJob | null {
   return { sha256: sha, format, url };
 }
 
-function prefix(sha256: string, format: string): string {
-  return `archive-lists/v${ARCHIVE_LIST_VERSION}/sha256/${sha256}/${format}`;
+/** Where lists are kept, for good. */
+export const LISTS_PREFIX = `archive-lists/v${ARCHIVE_LIST_VERSION}/lists/`;
+
+/** Where pending and failure markers are kept, for a lifecycle rule. */
+export const MARKERS_PREFIX = `archive-lists/v${ARCHIVE_LIST_VERSION}/markers/`;
+
+function marker(sha256: string, format: string): string {
+  return `${MARKERS_PREFIX}sha256/${sha256}/${format}`;
 }
 
 export function listKey(sha256: string, format: string): string {
-  return `${prefix(sha256, format)}.json.gz`;
+  return `${LISTS_PREFIX}sha256/${sha256}/${format}.json.gz`;
 }
 
 export function pendingKey(sha256: string, format: string): string {
-  return `${prefix(sha256, format)}.pending`;
+  return `${marker(sha256, format)}.pending`;
 }
 
 /** The marker for an artifact that cannot be listed, wherever it came from. */
 export function artifactFailureKey(sha256: string, format: string): string {
-  return `${prefix(sha256, format)}.failed.json`;
+  return `${marker(sha256, format)}.failed.json`;
 }
 
 /** The marker for a URL that did not give the artifact. */
@@ -165,7 +175,7 @@ export async function urlFailureKey(
   const hex = [...new Uint8Array(digest).slice(0, 8)]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
-  return `${prefix(sha256, format)}.failed.${hex}.json`;
+  return `${marker(sha256, format)}.failed.${hex}.json`;
 }
 
 /**

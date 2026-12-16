@@ -49,7 +49,6 @@ class FakeBucket {
       etag?: string;
     }
   >();
-  #etags = 0;
 
   async get(key: string) {
     const object = this.objects.get(key);
@@ -90,7 +89,8 @@ class FakeBucket {
       typeof value === "string"
         ? new TextEncoder().encode(value)
         : new Uint8Array(value);
-    const etag = String(++this.#etags);
+    // R2's ETag is of the contents, so equal bodies get equal ETags.
+    const etag = createHash("md5").update(bytes).digest("hex");
     this.objects.set(key, {
       bytes,
       customMetadata: options?.customMetadata,
@@ -316,6 +316,29 @@ describe("handleArchiveListRequest", () => {
     );
     assert.equal(sent.length, 2);
     assert.ok(bucket.objects.has(pendingKey(sha, "tar.gz")));
+
+    // Each claim's body is unique, so its ETag is too.
+    const again = stale + PENDING_TTL_MS + 1;
+    await Promise.all(
+      [1, 2, 3].map(() =>
+        handleArchiveListRequest(request(query), sha, env, null, again),
+      ),
+    );
+    assert.equal(sent.length, 3);
+  });
+
+  it("refuses a URL with a query, as a signed URL has", async () => {
+    const { sent, env } = setup();
+    for (const url of [`${URL_OK}?token=secret`, `${URL_OK}#x`]) {
+      const response = await handleArchiveListRequest(
+        request(`format=tar.gz&url=${encodeURIComponent(url)}`),
+        sha,
+        env,
+        null,
+      );
+      assert.equal(response.status, 403);
+    }
+    assert.equal(sent.length, 0);
   });
 
   it("lets go of its claim when the queue refuses the job", async () => {
@@ -381,7 +404,7 @@ describe("handleArchiveListRequest", () => {
 
     // The cache key leaves the URL out: any URL for the checksum hits.
     bucket.objects.clear();
-    const otherUrl = `format=tar.gz&url=${encodeURIComponent(URL_OK + "?x")}`;
+    const otherUrl = `format=tar.gz&url=${encodeURIComponent(URL_OK.replace("v1", "mirror"))}`;
     const cached = await handleArchiveListRequest(
       request(otherUrl),
       sha,
@@ -569,6 +592,39 @@ describe("processJob", () => {
     const list = await readList(bucket, sha, "raw");
     assert.equal(list.entries[0].sha256, sha);
   });
+
+  it(
+    "grows memory with a body of unknown length instead of reserving the cap",
+    needsWasm,
+    async () => {
+      const artifact = new Uint8Array(3 * 1024 * 1024).fill(7);
+      const sha = sha256(artifact);
+      const chunk = 64 * 1024;
+      let at = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (at >= artifact.length) return controller.close();
+          controller.enqueue(artifact.slice(at, at + chunk));
+          at += chunk;
+        },
+      });
+      const reader = new ArchiveReader(wasm!);
+      const result = await reader.list(
+        body,
+        null,
+        MAX_ARTIFACT_BYTES,
+        "raw",
+        sha,
+      );
+      assert.ok("ok" in result, JSON.stringify(result));
+      const list = (result as { ok: { entries: { sha256: string }[] } }).ok;
+      assert.equal(list.entries[0].sha256, sha);
+      assert.ok(
+        reader.memoryBytes < 16 * 1024 * 1024,
+        `${reader.memoryBytes} bytes of Wasm memory`,
+      );
+    },
+  );
 
   it("marks a checksum mismatch against the URL only", needsWasm, async () => {
     const artifact = gzipSync("x");

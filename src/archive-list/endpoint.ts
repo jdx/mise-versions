@@ -79,6 +79,12 @@ export async function handleArchiveListRequest(
   }
   if (!url) return problem(400, { error: "missing url" });
   if (!allowedUrl(url)) return problem(403, { error: "url not allowed" });
+  // A query is how a signed URL grants access to something not public. A
+  // list is shared by checksum, so only public artifacts may be listed;
+  // mise's URLs carry none (a redirect may, and the consumer follows it).
+  if (/[?#]/.test(url)) {
+    return problem(403, { error: "url with a query not allowed" });
+  }
 
   const cacheKey = new Request(
     `https://mise-versions.jdx.dev/__archive-list/v${ARCHIVE_LIST_VERSION}/${sha256}/${encodeURIComponent(format)}`,
@@ -135,7 +141,10 @@ export async function handleArchiveListRequest(
   // Claim the artifact before queueing it, so simultaneous misses queue one
   // job: the marker is written only if there is none, or only over the stale
   // one seen above. A request that loses the race reports it queued.
-  const claimed = await env.DATA_BUCKET.put(pendingKey(sha256, format), "", {
+  // The body is unique: R2's ETag is of the contents, so two claims over the
+  // same stale marker with equal bodies would both match it.
+  const claim = crypto.randomUUID();
+  const claimed = await env.DATA_BUCKET.put(pendingKey(sha256, format), claim, {
     customMetadata: { queued_at: String(now) },
     onlyIf: pending ? { etagMatches: pending.etag } : { etagDoesNotMatch: "*" },
   });

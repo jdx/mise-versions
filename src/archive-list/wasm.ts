@@ -4,9 +4,13 @@
 
 import type { FailureKind } from "./shared.js";
 
+/** Where a body of unknown length starts; it doubles as bytes arrive. */
+const INITIAL_UNKNOWN_BYTES = 1024 * 1024;
+
 interface Exports {
   memory: WebAssembly.Memory;
   alloc(len: number): number;
+  grow(ptr: number, len: number, newLen: number): number;
   dealloc(ptr: number, len: number): void;
   result_ptr(): number;
   list(
@@ -102,9 +106,10 @@ export class ArchiveReader {
   }
 
   /**
-   * Reads `body` into one Wasm allocation of `cap` bytes, as chunks arrive,
-   * so the artifact is held once: `size` bytes when the Content-Length is
-   * known, otherwise `max`, of which `len` are used.
+   * Reads `body` into one Wasm allocation as chunks arrive, so the artifact is
+   * held once: of `size` bytes when the Content-Length is known; otherwise
+   * grown as bytes arrive, up to `max`, so small downloads stay small. `len`
+   * bytes of the `cap` allocated are used.
    */
   async #readBody(
     body: ReadableStream<Uint8Array>,
@@ -116,21 +121,27 @@ export class ArchiveReader {
       throw new ArtifactTooLarge();
     }
     const reader = body.getReader();
-    const cap = Math.max(size ?? max, 1);
-    const ptr = this.#exports.alloc(cap);
+    let cap = Math.max(size ?? Math.min(max, INITIAL_UNKNOWN_BYTES), 1);
+    let ptr = this.#exports.alloc(cap);
     let offset = 0;
     try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        if (offset + value.length > (size ?? max)) {
+        const end = offset + value.length;
+        if (end > (size ?? max)) {
           // Past a declared length the response is broken, not too large.
           throw size === null
             ? new ArtifactTooLarge()
             : new Error(`body is longer than its Content-Length of ${size}`);
         }
+        if (end > cap) {
+          const grown = Math.min(max, Math.max(cap * 2, end));
+          ptr = this.#exports.grow(ptr, cap, grown);
+          cap = grown;
+        }
         new Uint8Array(this.#exports.memory.buffer, ptr + offset).set(value);
-        offset += value.length;
+        offset = end;
       }
       if (size !== null && offset !== size) {
         throw new Error(`body ended after ${offset} of ${size} bytes`);
@@ -141,6 +152,11 @@ export class ArchiveReader {
       throw error;
     }
     return { ptr, len: offset, cap };
+  }
+
+  /** The bytes of Wasm memory this reader's instance holds. */
+  get memoryBytes(): number {
+    return this.#exports.memory.buffer.byteLength;
   }
 
   /** The download hosts of an aqua `registry.yml`, as mise reads them. */
