@@ -22,3 +22,4 @@
 "0.7.0-test3" = { created_at = 2026-07-19T14:07:38.000Z, release_url = "https://github.com/rgwood/systemctl-tui/releases/tag/v0.7.0-test3", prerelease = true }
 "0.7.0" = { created_at = 2026-07-19T14:29:50.000Z, release_url = "https://github.com/rgwood/systemctl-tui/releases/tag/v0.7.0" }
 "0.8.0" = { created_at = 2026-07-27T23:41:46.000Z, release_url = "https://github.com/rgwood/systemctl-tui/releases/tag/v0.8.0" }
+"0.9.0" = { created_at = 2026-12-16T01:54:35.000Z, release_url = "https://github.com/rgwood/systemctl-tui/releases/tag/v0.9.0" }
