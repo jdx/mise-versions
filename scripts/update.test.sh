@@ -239,24 +239,25 @@ test_every_listing_runs_in_the_docker_sandbox() {
 	helper=$(sed -n '/^docker_ls_remote() {/,/^}/p' scripts/update.sh)
 	assert_contains "$helper" 'docker run --rm' \
 		"The listing helper runs the container"
-	assert_contains "$helper" 'jdxcode/mise:dev -y ls-remote' \
+	assert_contains "$helper" 'ghcr.io/jdx/mise:dev -y ls-remote' \
 		"The listing helper lists versions inside the container"
 }
 test_every_listing_runs_in_the_docker_sandbox
 
 test_every_image_reference_uses_the_dev_tag() {
-	# jdxcode/mise:latest is a scratch image holding only the mise binary; the
-	# full image the updater needs (git, bash, node, python) is published under
-	# the dev tag. Check every invocation, not just the listing helper, so the
-	# version probe and registry load cannot drift back to the bare image.
+	# jdx/mise:latest is a scratch image holding only the mise binary; the full
+	# image the updater needs (git, bash, node, python) is published under the
+	# dev tag. It is pulled from GHCR because anonymous Docker Hub pulls failed
+	# runs. Check every invocation, not just the listing helper, so the version
+	# probe and registry load cannot drift back to the bare image or Docker Hub.
 	local references pinned
-	references=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'jdxcode/mise')
-	pinned=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'jdxcode/mise:dev')
+	references=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -cE '(jdxcode|jdx)/mise:')
+	pinned=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'ghcr.io/jdx/mise:dev')
 
 	assert_equals "5" "$references" \
 		"The updater pulls the mise image (with a retry) and runs it for the version probe, the registry load, and listings"
 	assert_equals "$references" "$pinned" \
-		"Every mise image reference uses the dev tag"
+		"Every mise image reference is ghcr.io/jdx/mise:dev"
 }
 test_every_image_reference_uses_the_dev_tag
 
