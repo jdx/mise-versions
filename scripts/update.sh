@@ -836,9 +836,31 @@ setup_token_management() {
 	log_group_end
 }
 
+# Pull the mise image once before anything runs it. A pull from Docker Hub
+# fails now and then (a failed token exchange, a timeout, the anonymous rate
+# limit); without this the first `docker run` pulls the image and one such
+# failure ends the whole update. Retry with a growing pause instead.
+pull_mise_image() {
+	local attempt
+	for attempt in 1 2 3 4; do
+		if docker pull --quiet jdxcode/mise:dev >/dev/null; then
+			return 0
+		fi
+		log_warn "Pulling the mise image failed, retrying" "attempt=$attempt"
+		sleep $((attempt * 15))
+	done
+	docker pull --quiet jdxcode/mise:dev >/dev/null
+}
+
 # Setup token management before starting
 if setup_token_management; then
 	log_group_start "Initialization"
+
+	if ! pull_mise_image; then
+		log_error "Could not pull the mise image"
+		log_group_end
+		exit 1
+	fi
 
 	CUR_MISE_VERSION=$(docker run --rm jdxcode/mise:dev -v)
 	export CUR_MISE_VERSION
@@ -872,7 +894,7 @@ if setup_token_management; then
 		if [[ "$tool_name" == python-precompiled* ]]; then
 			continue
 		fi
-		if ! echo "$tools" | grep -q "^$tool_name$"; then
+		if ! grep -q "^$tool_name$" <<<"$tools"; then
 			log_info "Removing old tool" "tool=$tool_name"
 			rm -f "$file" "docs/$tool_name"
 			git rm --ignore-unmatch "$file" "docs/$tool_name" 2>/dev/null || true

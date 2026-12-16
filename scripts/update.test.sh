@@ -253,8 +253,8 @@ test_every_image_reference_uses_the_dev_tag() {
 	references=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'jdxcode/mise')
 	pinned=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'jdxcode/mise:dev')
 
-	assert_equals "3" "$references" \
-		"The updater runs the mise image for the version probe, the registry load, and listings"
+	assert_equals "5" "$references" \
+		"The updater pulls the mise image (with a retry) and runs it for the version probe, the registry load, and listings"
 	assert_equals "$references" "$pinned" \
 		"Every mise image reference uses the dev tag"
 }
@@ -524,7 +524,7 @@ test_exported_functions_all_exist() {
 	local missing=""
 	local fn
 	while IFS= read -r fn; do
-		if ! update_sh_defined_functions | grep -qx "$fn"; then
+		if ! grep -qx "$fn" < <(update_sh_defined_functions); then
 			missing="$missing $fn"
 		fi
 	done < <(update_sh_exported_functions)
@@ -548,8 +548,8 @@ test_worker_reachable_functions_are_exported() {
 		body=$(update_sh_function_body "$current")
 		while IFS= read -r callee; do
 			[ -n "$callee" ] || continue
-			printf '%s\n' "$seen" | grep -qx "$callee" && continue
-			printf '%s\n' "$body" | grep -qE "(^|[^[:alnum:]_\"])$callee([[:space:]]|$)" || continue
+			grep -qx "$callee" <<<"$seen" && continue
+			grep -qE "(^|[^[:alnum:]_\"])$callee([[:space:]]|$)" <<<"$body" || continue
 			seen="$seen"$'\n'"$callee"
 			queue="$queue"$'\n'"$callee"
 		done < <(printf '%s\n' "$defined")
@@ -558,7 +558,7 @@ test_worker_reachable_functions_are_exported() {
 	local unexported=""
 	while IFS= read -r callee; do
 		[ -n "$callee" ] || continue
-		printf '%s\n' "$exported" | grep -qx "$callee" || unexported="$unexported $callee"
+		grep -qx "$callee" <<<"$exported" || unexported="$unexported $callee"
 	done < <(printf '%s\n' "$seen" | sort -u)
 
 	assert_equals "" "$unexported" "Every function a worker can reach is exported"
