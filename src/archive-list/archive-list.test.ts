@@ -43,8 +43,13 @@ const sha256 = (bytes: Uint8Array | string) =>
 class FakeBucket {
   readonly objects = new Map<
     string,
-    { bytes: Uint8Array; customMetadata?: Record<string, string> }
+    {
+      bytes: Uint8Array;
+      customMetadata?: Record<string, string>;
+      etag?: string;
+    }
   >();
+  #etags = 0;
 
   async get(key: string) {
     const object = this.objects.get(key);
@@ -59,20 +64,39 @@ class FakeBucket {
   async head(key: string) {
     const object = this.objects.get(key);
     if (!object) return null;
-    return { customMetadata: object.customMetadata } as unknown as R2Object;
+    return {
+      customMetadata: object.customMetadata,
+      etag: object.etag,
+    } as unknown as R2Object;
   }
 
+  /** Stores `value`, or returns null when `onlyIf` fails, as R2 does. */
   async put(
     key: string,
     value: string | ArrayBuffer,
-    options?: { customMetadata?: Record<string, string> },
+    options?: {
+      customMetadata?: Record<string, string>;
+      onlyIf?: { etagMatches?: string; etagDoesNotMatch?: string };
+    },
   ) {
+    await Promise.resolve();
+    const current = this.objects.get(key);
+    const onlyIf = options?.onlyIf;
+    if (onlyIf?.etagMatches !== undefined) {
+      if (current?.etag !== onlyIf.etagMatches) return null;
+    }
+    if (onlyIf?.etagDoesNotMatch === "*" && current) return null;
     const bytes =
       typeof value === "string"
         ? new TextEncoder().encode(value)
         : new Uint8Array(value);
-    this.objects.set(key, { bytes, customMetadata: options?.customMetadata });
-    return {} as R2Object;
+    const etag = String(++this.#etags);
+    this.objects.set(key, {
+      bytes,
+      customMetadata: options?.customMetadata,
+      etag,
+    });
+    return { etag } as R2Object;
   }
 
   async delete(key: string) {
@@ -261,6 +285,51 @@ describe("handleArchiveListRequest", () => {
     const later = now + PENDING_TTL_MS + 1;
     await handleArchiveListRequest(request(query), sha, env, null, later);
     assert.equal(sent.length, 2);
+  });
+
+  it("queues simultaneous misses once", async () => {
+    const { bucket, sent, env } = setup();
+    // Every request finds no marker before any writes one.
+    env.ARCHIVE_LIST_LIMITER = {
+      limit: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return { success: true };
+      },
+    } as unknown as RateLimit;
+    const responses = await Promise.all(
+      [1, 2, 3].map(() =>
+        handleArchiveListRequest(request(query), sha, env, null, 1_000_000),
+      ),
+    );
+    assert.deepEqual(
+      responses.map((r) => r.status),
+      [202, 202, 202],
+    );
+    assert.equal(sent.length, 1);
+
+    // Simultaneous requests that find the marker stale requeue it once.
+    const stale = 1_000_000 + PENDING_TTL_MS + 1;
+    await Promise.all(
+      [1, 2].map(() =>
+        handleArchiveListRequest(request(query), sha, env, null, stale),
+      ),
+    );
+    assert.equal(sent.length, 2);
+    assert.ok(bucket.objects.has(pendingKey(sha, "tar.gz")));
+  });
+
+  it("lets go of its claim when the queue refuses the job", async () => {
+    const { bucket, env } = setup();
+    env.ARCHIVE_LIST_QUEUE = {
+      send: async () => {
+        throw new Error("queue unavailable");
+      },
+    } as unknown as Queue;
+    await assert.rejects(
+      handleArchiveListRequest(request(query), sha, env, null),
+      /queue unavailable/,
+    );
+    assert.ok(!bucket.objects.has(pendingKey(sha, "tar.gz")));
   });
 
   it("limits misses per client", async () => {
@@ -558,6 +627,67 @@ describe("processJob", () => {
     const marker = await bucket.get(await urlFailureKey(sha, "zip", URL_OK));
     assert.equal(JSON.parse(await marker!.text()).kind, "fetch_failed");
   });
+
+  it("follows GitHub's redirect of a source archive to codeload", async () => {
+    const sha = "4".repeat(64);
+    const url = "https://github.com/o/r/archive/refs/tags/v1.tar.gz";
+    const codeload = "https://codeload.github.com/o/r/tar.gz/refs/tags/v1";
+    const bucket = new FakeBucket();
+    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const d = deps(
+      {
+        [url]: () =>
+          new Response(null, { status: 302, headers: { location: codeload } }),
+        [codeload]: () => new Response("busy", { status: 503 }),
+      },
+      {} as WebAssembly.Module,
+    );
+    assert.equal(
+      await processJob({ sha256: sha, format: "tar.gz", url }, 1, env, d),
+      "retry",
+    );
+    assert.deepEqual(d.fetched, [url, codeload]);
+    // A redirect target is not a URL mise may ask about.
+    assert.ok(!allowedUrl(codeload));
+  });
+
+  it("ignores the Content-Length of an encoded body", needsWasm, async () => {
+    const artifact = new TextEncoder().encode("a raw binary, decoded");
+    const sha = sha256(artifact);
+    const d = deps({
+      [URL_OK]: () =>
+        new Response(artifact, {
+          headers: { "content-encoding": "gzip", "content-length": "5" },
+        }),
+    });
+    const bucket = new FakeBucket();
+    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    assert.equal(
+      await processJob({ sha256: sha, format: "raw", url: URL_OK }, 1, env, d),
+      "listed",
+    );
+  });
+
+  it(
+    "retries a body longer than its Content-Length, not marking it too large",
+    needsWasm,
+    async () => {
+      const artifact = new TextEncoder().encode("longer than declared");
+      const sha = sha256(artifact);
+      const d = deps({
+        [URL_OK]: () =>
+          new Response(artifact, { headers: { "content-length": "5" } }),
+      });
+      const bucket = new FakeBucket();
+      const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+      const job = { sha256: sha, format: "raw", url: URL_OK };
+      assert.equal(await processJob(job, 1, env, d), "retry");
+      assert.equal(
+        await bucket.get(await urlFailureKey(sha, "raw", URL_OK)),
+        null,
+      );
+    },
+  );
 
   it("retries a server error, then records it for an hour", async () => {
     const sha = "2".repeat(64);

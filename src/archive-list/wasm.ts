@@ -78,7 +78,7 @@ export class ArchiveReader {
     format: string,
     sha256: string,
   ): Promise<ListResult> {
-    const { ptr, len } = await this.#readBody(body, size, max);
+    const { ptr, len, cap } = await this.#readBody(body, size, max);
     try {
       return this.#withText(format, (formatPtr, formatLen) =>
         this.#withText(sha256, (shaPtr, shaLen) =>
@@ -97,65 +97,50 @@ export class ArchiveReader {
         ),
       );
     } finally {
-      this.#exports.dealloc(ptr, Math.max(len, 1));
+      this.#exports.dealloc(ptr, cap);
     }
   }
 
+  /**
+   * Reads `body` into one Wasm allocation of `cap` bytes, as chunks arrive,
+   * so the artifact is held once: `size` bytes when the Content-Length is
+   * known, otherwise `max`, of which `len` are used.
+   */
   async #readBody(
     body: ReadableStream<Uint8Array>,
     size: number | null,
     max: number,
-  ): Promise<{ ptr: number; len: number }> {
+  ): Promise<{ ptr: number; len: number; cap: number }> {
     if (size !== null && size > max) {
       await body.cancel().catch(() => {});
       throw new ArtifactTooLarge();
     }
     const reader = body.getReader();
-    if (size !== null) {
-      // The usual case: the size is known, so read into memory sized for it.
-      const ptr = this.#exports.alloc(Math.max(size, 1));
-      let offset = 0;
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (offset + value.length > size) throw new ArtifactTooLarge();
-          new Uint8Array(this.#exports.memory.buffer, ptr + offset).set(value);
-          offset += value.length;
+    const cap = Math.max(size ?? max, 1);
+    const ptr = this.#exports.alloc(cap);
+    let offset = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (offset + value.length > (size ?? max)) {
+          // Past a declared length the response is broken, not too large.
+          throw size === null
+            ? new ArtifactTooLarge()
+            : new Error(`body is longer than its Content-Length of ${size}`);
         }
-      } catch (error) {
-        this.#exports.dealloc(ptr, Math.max(size, 1));
-        await reader.cancel().catch(() => {});
-        throw error;
+        new Uint8Array(this.#exports.memory.buffer, ptr + offset).set(value);
+        offset += value.length;
       }
-      if (offset !== size) {
-        this.#exports.dealloc(ptr, Math.max(size, 1));
+      if (size !== null && offset !== size) {
         throw new Error(`body ended after ${offset} of ${size} bytes`);
       }
-      return { ptr, len: size };
+    } catch (error) {
+      this.#exports.dealloc(ptr, cap);
+      await reader.cancel().catch(() => {});
+      throw error;
     }
-    // No Content-Length: collect up to `max`, then copy in chunk by chunk,
-    // letting go of each chunk once it is copied.
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > max) {
-        await reader.cancel().catch(() => {});
-        throw new ArtifactTooLarge();
-      }
-      chunks.push(value);
-    }
-    const ptr = this.#exports.alloc(Math.max(total, 1));
-    let offset = 0;
-    while (chunks.length > 0) {
-      const chunk = chunks.shift()!;
-      new Uint8Array(this.#exports.memory.buffer, ptr + offset).set(chunk);
-      offset += chunk.length;
-    }
-    return { ptr, len: total };
+    return { ptr, len: offset, cap };
   }
 
   /** The download hosts of an aqua `registry.yml`, as mise reads them. */

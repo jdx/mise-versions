@@ -8,7 +8,7 @@ import {
   type FailureKind,
   type FailureMarker,
   MAX_ARTIFACT_BYTES,
-  allowedUrl,
+  allowedRedirect,
   artifactFailureKey,
   listKey,
   parseJob,
@@ -67,7 +67,7 @@ async function fetchArtifact(
       if (!location)
         throw new FetchFailed("redirect without a location", false);
       current = new URL(location, current).toString();
-      if (!allowedUrl(current)) {
+      if (!allowedRedirect(current)) {
         throw new FetchFailed(
           `redirected to a host that is not allowed: ${new URL(current).host}`,
           false,
@@ -154,7 +154,13 @@ export async function processJob(
     return done("failed");
   }
 
-  const length = response.headers.get("content-length");
+  // Workers' fetch decodes a `Content-Encoding` body, and Content-Length then
+  // counts the encoded bytes, not what the reader gets.
+  const encoding = response.headers.get("content-encoding");
+  const length =
+    encoding === null || encoding.trim().toLowerCase() === "identity"
+      ? response.headers.get("content-length")
+      : null;
   const size = length === null ? null : Number(length);
   let result;
   try {

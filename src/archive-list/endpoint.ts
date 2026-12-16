@@ -28,7 +28,7 @@ import {
 } from "./shared.js";
 
 export interface ArchiveListEndpointEnv {
-  DATA_BUCKET: Pick<R2Bucket, "get" | "head" | "put">;
+  DATA_BUCKET: Pick<R2Bucket, "get" | "head" | "put" | "delete">;
   ARCHIVE_LIST_QUEUE?: Pick<Queue<ArchiveListJob>, "send">;
   ARCHIVE_LIST_LIMITER?: Pick<RateLimit, "limit">;
 }
@@ -132,9 +132,19 @@ export async function handleArchiveListRequest(
     const { success } = await env.ARCHIVE_LIST_LIMITER.limit({ key: client });
     if (!success) return problem(429, { error: "too many lookups" });
   }
-  await env.ARCHIVE_LIST_QUEUE.send({ sha256, format, url });
-  await env.DATA_BUCKET.put(pendingKey(sha256, format), "", {
+  // Claim the artifact before queueing it, so simultaneous misses queue one
+  // job: the marker is written only if there is none, or only over the stale
+  // one seen above. A request that loses the race reports it queued.
+  const claimed = await env.DATA_BUCKET.put(pendingKey(sha256, format), "", {
     customMetadata: { queued_at: String(now) },
+    onlyIf: pending ? { etagMatches: pending.etag } : { etagDoesNotMatch: "*" },
   });
+  if (!claimed) return problem(202, { status: "queued" });
+  try {
+    await env.ARCHIVE_LIST_QUEUE.send({ sha256, format, url });
+  } catch (error) {
+    await env.DATA_BUCKET.delete(pendingKey(sha256, format)).catch(() => {});
+    throw error;
+  }
   return problem(202, { status: "queued" });
 }

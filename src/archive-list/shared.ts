@@ -55,18 +55,42 @@ const GITHUB_HOSTS = [
 ];
 
 /**
+ * Hosts a download may be redirected to but that mise never asks about:
+ * GitHub sends `github.com/<owner>/<repo>/archive/...` source archives to
+ * codeload.
+ */
+const REDIRECT_ONLY_HOSTS = ["codeload.github.com"];
+
+/**
  * Whether an artifact at `url` may be listed: https, no login or port, on
  * GitHub or a host the aqua registry downloads from. The same rule as
  * `mise_archive_list::allowed_url`, which mise applies before asking; a test
  * compares the two through the Wasm module.
  */
 export function allowedUrl(url: string): boolean {
-  if (!url.startsWith("https://")) return false;
+  const host = httpsHost(url);
+  if (host === null) return false;
+  return GITHUB_HOSTS.includes(host) || sortedIncludes(AQUA_HOSTS, host);
+}
+
+/**
+ * Whether a download of an allowed URL may follow a redirect to `url`: one
+ * [`allowedUrl`] accepts, or one on a host GitHub redirects its own
+ * downloads to.
+ */
+export function allowedRedirect(url: string): boolean {
+  if (allowedUrl(url)) return true;
+  const host = httpsHost(url);
+  return host !== null && REDIRECT_ONLY_HOSTS.includes(host);
+}
+
+/** The lowercased host of an https `url` with no login or port, or null. */
+function httpsHost(url: string): string | null {
+  if (!url.startsWith("https://")) return null;
   const rest = url.slice("https://".length);
   const host = rest.split(/[/?#]/, 1)[0] ?? "";
-  if (host === "" || host.includes("@") || host.includes(":")) return false;
-  const lower = asciiLower(host);
-  return GITHUB_HOSTS.includes(lower) || sortedIncludes(AQUA_HOSTS, lower);
+  if (host === "" || host.includes("@") || host.includes(":")) return null;
+  return asciiLower(host);
 }
 
 /** Lowercases ASCII letters only, as Rust's `to_ascii_lowercase`. */
