@@ -239,26 +239,62 @@ test_every_listing_runs_in_the_docker_sandbox() {
 	helper=$(sed -n '/^docker_ls_remote() {/,/^}/p' scripts/update.sh)
 	assert_contains "$helper" 'docker run --rm' \
 		"The listing helper runs the container"
-	assert_contains "$helper" 'jdxcode/mise:dev -y ls-remote' \
+	assert_contains "$helper" 'ghcr.io/jdx/mise:dev -y ls-remote' \
 		"The listing helper lists versions inside the container"
 }
 test_every_listing_runs_in_the_docker_sandbox
 
 test_every_image_reference_uses_the_dev_tag() {
-	# jdxcode/mise:latest is a scratch image holding only the mise binary; the
-	# full image the updater needs (git, bash, node, python) is published under
-	# the dev tag. Check every invocation, not just the listing helper, so the
-	# version probe and registry load cannot drift back to the bare image.
+	# jdx/mise:latest is a scratch image holding only the mise binary; the full
+	# image the updater needs (git, bash, node, python) is published under the
+	# dev tag. It is pulled from GHCR because anonymous Docker Hub pulls failed
+	# runs. Check every invocation, not just the listing helper, so the version
+	# probe and registry load cannot drift back to the bare image or Docker Hub.
 	local references pinned
-	references=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'jdxcode/mise')
-	pinned=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'jdxcode/mise:dev')
+	references=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -cE '(jdxcode|jdx)/mise:')
+	pinned=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'ghcr.io/jdx/mise:dev')
 
-	assert_equals "3" "$references" \
-		"The updater runs the mise image for the version probe, the registry load, and listings"
+	assert_equals "5" "$references" \
+		"The updater pulls the mise image (with a retry) and runs it for the version probe, the registry load, and listings"
 	assert_equals "$references" "$pinned" \
-		"Every mise image reference uses the dev tag"
+		"Every mise image reference is ghcr.io/jdx/mise:dev"
 }
 test_every_image_reference_uses_the_dev_tag
+
+# Run pull_mise_image from update.sh with docker failing the first $1 pulls.
+# Prints the pull count, the pauses taken, and the function's exit status.
+run_pull_mise_image() {
+	local failures="$1"
+	(
+		eval "$(sed -n '/^pull_mise_image() {/,/^}/p' scripts/update.sh)"
+		pulls=0
+		pauses=""
+		# shellcheck disable=SC2329
+		docker() {
+			pulls=$((pulls + 1))
+			[ "$pulls" -gt "$failures" ]
+		}
+		# shellcheck disable=SC2329
+		sleep() { pauses="$pauses $1"; }
+		# shellcheck disable=SC2329
+		log_warn() { :; }
+		status=0
+		pull_mise_image || status=$?
+		echo "pulls=$pulls pauses=${pauses# } status=$status"
+	)
+}
+
+test_pull_mise_image_retries_failed_pulls() {
+	assert_equals "pulls=1 pauses= status=0" "$(run_pull_mise_image 0)" \
+		"A pull that works the first time is not retried"
+	assert_equals "pulls=3 pauses=15 30 status=0" "$(run_pull_mise_image 2)" \
+		"Failed pulls are retried with a growing pause until one works"
+	assert_equals "pulls=5 pauses=15 30 45 60 status=0" "$(run_pull_mise_image 4)" \
+		"The last of five pulls can still succeed"
+	assert_equals "pulls=5 pauses=15 30 45 60 status=1" "$(run_pull_mise_image 5)" \
+		"Five failed pulls make the function fail"
+}
+test_pull_mise_image_retries_failed_pulls
 
 test_new_versions_are_rejected_during_metadata_fallback() {
 	local fallback_block
@@ -524,7 +560,7 @@ test_exported_functions_all_exist() {
 	local missing=""
 	local fn
 	while IFS= read -r fn; do
-		if ! update_sh_defined_functions | grep -qx "$fn"; then
+		if ! grep -qx "$fn" < <(update_sh_defined_functions); then
 			missing="$missing $fn"
 		fi
 	done < <(update_sh_exported_functions)
@@ -548,8 +584,8 @@ test_worker_reachable_functions_are_exported() {
 		body=$(update_sh_function_body "$current")
 		while IFS= read -r callee; do
 			[ -n "$callee" ] || continue
-			printf '%s\n' "$seen" | grep -qx "$callee" && continue
-			printf '%s\n' "$body" | grep -qE "(^|[^[:alnum:]_\"])$callee([[:space:]]|$)" || continue
+			grep -qx "$callee" <<<"$seen" && continue
+			grep -qE "(^|[^[:alnum:]_\"])$callee([[:space:]]|$)" <<<"$body" || continue
 			seen="$seen"$'\n'"$callee"
 			queue="$queue"$'\n'"$callee"
 		done < <(printf '%s\n' "$defined")
@@ -558,7 +594,7 @@ test_worker_reachable_functions_are_exported() {
 	local unexported=""
 	while IFS= read -r callee; do
 		[ -n "$callee" ] || continue
-		printf '%s\n' "$exported" | grep -qx "$callee" || unexported="$unexported $callee"
+		grep -qx "$callee" <<<"$exported" || unexported="$unexported $callee"
 	done < <(printf '%s\n' "$seen" | sort -u)
 
 	assert_equals "" "$unexported" "Every function a worker can reach is exported"

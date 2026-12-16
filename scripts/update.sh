@@ -581,7 +581,7 @@ docker_ls_remote() {
 	shift 4
 
 	docker run --rm -e GITHUB_TOKEN="$token" -e GITHUB_API_TOKEN="$token" -e MISE_USE_VERSIONS_HOST -e MISE_LIST_ALL_VERSIONS -e MISE_LOG_HTTP -e MISE_EXPERIMENTAL -e MISE_PRERELEASES -e MISE_TRUSTED_CONFIG_PATHS=/ \
-		jdxcode/mise:dev -y ls-remote --minimum-release-age 0s "$@" "$tool" >"$stdout_file" 2>"$stderr_file"
+		ghcr.io/jdx/mise:dev -y ls-remote --minimum-release-age 0s "$@" "$tool" >"$stdout_file" 2>"$stderr_file"
 }
 
 # Handle a rate-limited listing: retire the token and retry with a fresh one.
@@ -836,15 +836,39 @@ setup_token_management() {
 	log_group_end
 }
 
+# Pull the mise image once before anything runs it. The image comes from GHCR,
+# not Docker Hub (jdxcode/mise:dev is the same image), because anonymous Docker
+# Hub pulls failed often enough to end runs: failed token exchanges, timeouts,
+# the anonymous rate limit. Any registry can still fail now and then, and
+# without this the first `docker run` would pull the image and one failure
+# would end the whole update, so retry with a growing pause.
+pull_mise_image() {
+	local attempt
+	for attempt in 1 2 3 4; do
+		if docker pull --quiet ghcr.io/jdx/mise:dev >/dev/null; then
+			return 0
+		fi
+		log_warn "Pulling the mise image failed, retrying" "attempt=$attempt"
+		sleep $((attempt * 15))
+	done
+	docker pull --quiet ghcr.io/jdx/mise:dev >/dev/null
+}
+
 # Setup token management before starting
 if setup_token_management; then
 	log_group_start "Initialization"
 
-	CUR_MISE_VERSION=$(docker run --rm jdxcode/mise:dev -v)
+	if ! pull_mise_image; then
+		log_error "Could not pull the mise image"
+		log_group_end
+		exit 1
+	fi
+
+	CUR_MISE_VERSION=$(docker run --rm ghcr.io/jdx/mise:dev -v)
 	export CUR_MISE_VERSION
 	log_info "Mise version detected" "version=$CUR_MISE_VERSION"
 
-	tools="$(docker run --rm -e MISE_EXPERIMENTAL=1 -e MISE_VERSION="$CUR_MISE_VERSION" jdxcode/mise:dev registry | awk '{print $1}')"
+	tools="$(docker run --rm -e MISE_EXPERIMENTAL=1 -e MISE_VERSION="$CUR_MISE_VERSION" ghcr.io/jdx/mise:dev registry | awk '{print $1}')"
 	total_tools=$(echo "$tools" | wc -w)
 	set_stat "total_tools_available" "$total_tools"
 	log_info "Tool registry loaded" "total_tools=$total_tools"
@@ -872,7 +896,7 @@ if setup_token_management; then
 		if [[ "$tool_name" == python-precompiled* ]]; then
 			continue
 		fi
-		if ! echo "$tools" | grep -q "^$tool_name$"; then
+		if ! grep -q "^$tool_name$" <<<"$tools"; then
 			log_info "Removing old tool" "tool=$tool_name"
 			rm -f "$file" "docs/$tool_name"
 			git rm --ignore-unmatch "$file" "docs/$tool_name" 2>/dev/null || true
