@@ -340,3 +340,4 @@
 "2.6.9" = { created_at = 2026-12-09T01:55:31.000Z, release_url = "https://github.com/moonrepo/moon/releases/tag/v2.6.9" }
 "2.6.10" = { created_at = 2026-12-14T19:43:21.000Z, release_url = "https://github.com/moonrepo/moon/releases/tag/v2.6.10" }
 "3.0.0-alpha.0" = { created_at = 2026-12-16T01:30:01.000Z, release_url = "https://github.com/moonrepo/moon/releases/tag/v3.0.0-alpha.0", prerelease = true }
+"3.0.0-alpha.1" = { created_at = 2026-12-16T02:25:12.000Z, release_url = "https://github.com/moonrepo/moon/releases/tag/v3.0.0-alpha.1", prerelease = true }
