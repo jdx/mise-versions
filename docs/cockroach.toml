@@ -861,6 +861,7 @@
 "24.3.36" = { created_at = 2026-08-26T22:59:49.515Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v24.3.36" }
 "24.3.37" = { created_at = 2026-10-21T21:39:33.858Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v24.3.37" }
 "24.3.38" = { created_at = 2026-12-02T17:39:38.922Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v24.3.38" }
+"24.3.39" = { created_at = 2026-12-16T16:39:29.932Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v24.3.39" }
 "25.1.0-alpha.1" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.1.0-alpha.1" }
 "25.1.0-alpha.2" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.1.0-alpha.2" }
 "25.1.0-alpha.3" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.1.0-alpha.3" }
@@ -918,6 +919,7 @@
 "25.2.29" = { created_at = 2026-11-18T18:39:40.848Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.2.29" }
 "25.2.30" = { created_at = 2026-12-02T20:10:19.682Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.2.30" }
 "25.2.31" = { created_at = 2026-12-07T18:39:41.104Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.2.31" }
+"25.2.32" = { created_at = 2026-12-16T16:39:29.932Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.2.32" }
 "25.3.0-alpha.1" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.3.0-alpha.1" }
 "25.3.0-alpha.2" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.3.0-alpha.2" }
 "25.3.0-alpha.3" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.3.0-alpha.3" }
@@ -963,6 +965,7 @@
 "25.4.21" = { created_at = 2026-11-18T18:39:40.848Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.4.21" }
 "25.4.22" = { created_at = 2026-12-03T01:39:29.476Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.4.22" }
 "25.4.23" = { created_at = 2026-12-07T18:39:41.104Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.4.23" }
+"25.4.24" = { created_at = 2026-12-16T16:39:29.932Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v25.4.24" }
 "26.1.0-alpha.1" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v26.1.0-alpha.1" }
 "26.1.0-alpha.2" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v26.1.0-alpha.2" }
 "26.1.0-beta.1" = { created_at = 2026-07-01T22:38:17.028Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v26.1.0-beta.1" }
@@ -999,3 +1002,4 @@
 "26.2.12" = { created_at = 2026-11-18T18:39:40.848Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v26.2.12" }
 "26.2.13" = { created_at = 2026-12-03T01:09:33.486Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v26.2.13" }
 "26.2.14" = { created_at = 2026-12-09T16:39:48.867Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v26.2.14" }
+"26.2.15" = { created_at = 2026-12-16T16:39:29.932Z, release_url = "https://github.com/cockroachdb/cockroach/releases/tag/v26.2.15" }
