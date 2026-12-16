@@ -119,10 +119,10 @@
   },
   "dagucloud/dagu": {
     "project": "github.com/dagucloud/dagu",
-    "version": "2.29.4",
-    "publishedAt": "2026-12-15T12:37:31.14806242Z",
-    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.29.4/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.29.4",
+    "version": "2.30.1",
+    "publishedAt": "2026-12-16T15:04:22.204333468Z",
+    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.30.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.30.1",
     "publisher": "dagucloud",
     "capabilities": [
       {
