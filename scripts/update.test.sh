@@ -260,6 +260,41 @@ test_every_image_reference_uses_the_dev_tag() {
 }
 test_every_image_reference_uses_the_dev_tag
 
+# Run pull_mise_image from update.sh with docker failing the first $1 pulls.
+# Prints the pull count, the pauses taken, and the function's exit status.
+run_pull_mise_image() {
+	local failures="$1"
+	(
+		eval "$(sed -n '/^pull_mise_image() {/,/^}/p' scripts/update.sh)"
+		pulls=0
+		pauses=""
+		# shellcheck disable=SC2329
+		docker() {
+			pulls=$((pulls + 1))
+			[ "$pulls" -gt "$failures" ]
+		}
+		# shellcheck disable=SC2329
+		sleep() { pauses="$pauses $1"; }
+		# shellcheck disable=SC2329
+		log_warn() { :; }
+		status=0
+		pull_mise_image || status=$?
+		echo "pulls=$pulls pauses=${pauses# } status=$status"
+	)
+}
+
+test_pull_mise_image_retries_failed_pulls() {
+	assert_equals "pulls=1 pauses= status=0" "$(run_pull_mise_image 0)" \
+		"A pull that works the first time is not retried"
+	assert_equals "pulls=3 pauses=15 30 status=0" "$(run_pull_mise_image 2)" \
+		"Failed pulls are retried with a growing pause until one works"
+	assert_equals "pulls=5 pauses=15 30 45 60 status=0" "$(run_pull_mise_image 4)" \
+		"The last of five pulls can still succeed"
+	assert_equals "pulls=5 pauses=15 30 45 60 status=1" "$(run_pull_mise_image 5)" \
+		"Five failed pulls make the function fail"
+}
+test_pull_mise_image_retries_failed_pulls
+
 test_new_versions_are_rejected_during_metadata_fallback() {
 	local fallback_block
 	fallback_block=$(sed -n '/fallback_new_versions=$(collect_fallback_new_versions/,/if jq -R -c/p' scripts/update.sh)
