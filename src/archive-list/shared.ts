@@ -1,0 +1,179 @@
+// Archive lists for mise's `verify_installs`: what each entry of a release
+// artifact is (path, kind, mode, link target, sha256), read with mise's own
+// archive reader (crates/mise-archive-list in jdx/mise). `mise lock` computes
+// an install's tree digest from them without downloading the artifact.
+//
+// The lookup endpoint (`endpoint.ts`) and the queue consumer (`consumer.ts`)
+// share these rules. Storage is R2 only, under one prefix of DATA_BUCKET:
+//
+//   archive-lists/v1/sha256/<hex>/<format>.json.gz           the list (gzip JSON)
+//   archive-lists/v1/sha256/<hex>/<format>.failed.json       the artifact can't be listed
+//   archive-lists/v1/sha256/<hex>/<format>.failed.<url>.json that URL didn't give it
+//   archive-lists/v1/sha256/<hex>/<format>.pending           queued, not done
+//
+// A list is keyed by what it describes (the artifact's sha256, and the format
+// it was read as), never by URL, and is never rewritten. Failures that depend
+// on where the artifact came from (a download error, bytes that do not match
+// the checksum) are keyed by the URL too, so a request naming the wrong URL
+// for a checksum cannot block the right one.
+
+import { AQUA_HOSTS } from "./aqua-hosts.js";
+
+/** The list format mise reads (`mise_archive_list::VERSION`). */
+export const ARCHIVE_LIST_VERSION = 1;
+
+/** The format names mise sends (`mise_archive_list::Format::name`). */
+export const ARCHIVE_FORMATS: ReadonlySet<string> = new Set([
+  "tar",
+  "tar.gz",
+  "tar.xz",
+  "tar.bz2",
+  "tar.zst",
+  "zip",
+  "gz",
+  "xz",
+  "bz2",
+  "zst",
+  "raw",
+]);
+
+/**
+ * The largest artifact the consumer downloads. Workers have 128 MB of memory
+ * and the artifact is held once, in the Wasm module's memory; larger ones are
+ * unpacked by mise itself.
+ */
+export const MAX_ARTIFACT_BYTES = 64 * 1024 * 1024;
+
+/** How long a queued artifact is not queued again. */
+export const PENDING_TTL_MS = 60 * 60 * 1000;
+
+/** GitHub's release download host and the hosts it redirects to. */
+const GITHUB_HOSTS = [
+  "github.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+];
+
+/**
+ * Whether an artifact at `url` may be listed: https, no login or port, on
+ * GitHub or a host the aqua registry downloads from. The same rule as
+ * `mise_archive_list::allowed_url`, which mise applies before asking; a test
+ * compares the two through the Wasm module.
+ */
+export function allowedUrl(url: string): boolean {
+  if (!url.startsWith("https://")) return false;
+  const rest = url.slice("https://".length);
+  const host = rest.split(/[/?#]/, 1)[0] ?? "";
+  if (host === "" || host.includes("@") || host.includes(":")) return false;
+  const lower = asciiLower(host);
+  return GITHUB_HOSTS.includes(lower) || sortedIncludes(AQUA_HOSTS, lower);
+}
+
+/** Lowercases ASCII letters only, as Rust's `to_ascii_lowercase`. */
+function asciiLower(value: string): string {
+  return value.replace(/[A-Z]/g, (c) => c.toLowerCase());
+}
+
+/** Binary search over a list sorted by code unit, as Rust sorts `String`s. */
+function sortedIncludes(sorted: readonly string[], value: string): boolean {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    const item = sorted[mid]!;
+    if (item === value) return true;
+    if (item < value) low = mid + 1;
+    else high = mid;
+  }
+  return false;
+}
+
+/** A sha256 in hex, lowercased, or null if `value` is not one. */
+export function normalizeSha256(value: string): string | null {
+  return /^[0-9a-fA-F]{64}$/.test(value) ? value.toLowerCase() : null;
+}
+
+/** What a client asked to have listed. */
+export interface ArchiveListJob {
+  sha256: string;
+  format: string;
+  url: string;
+}
+
+/** The job in `value`, checked, or null if it is not a valid one. */
+export function parseJob(value: unknown): ArchiveListJob | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { sha256, format, url } = value as Record<string, unknown>;
+  if (typeof sha256 !== "string" || typeof format !== "string") return null;
+  if (typeof url !== "string") return null;
+  const sha = normalizeSha256(sha256);
+  if (!sha || !ARCHIVE_FORMATS.has(format) || !allowedUrl(url)) return null;
+  return { sha256: sha, format, url };
+}
+
+function prefix(sha256: string, format: string): string {
+  return `archive-lists/v${ARCHIVE_LIST_VERSION}/sha256/${sha256}/${format}`;
+}
+
+export function listKey(sha256: string, format: string): string {
+  return `${prefix(sha256, format)}.json.gz`;
+}
+
+export function pendingKey(sha256: string, format: string): string {
+  return `${prefix(sha256, format)}.pending`;
+}
+
+/** The marker for an artifact that cannot be listed, wherever it came from. */
+export function artifactFailureKey(sha256: string, format: string): string {
+  return `${prefix(sha256, format)}.failed.json`;
+}
+
+/** The marker for a URL that did not give the artifact. */
+export async function urlFailureKey(
+  sha256: string,
+  format: string,
+  url: string,
+): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(url),
+  );
+  const hex = [...new Uint8Array(digest).slice(0, 8)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `${prefix(sha256, format)}.failed.${hex}.json`;
+}
+
+/**
+ * Why an artifact has no list. The first four are the reader's
+ * (`mise_archive_list::Error::kind`); the consumer adds the others.
+ */
+export type FailureKind =
+  | "unsupported"
+  | "too_large"
+  | "invalid"
+  | "checksum_mismatch"
+  | "fetch_failed"
+  | "error";
+
+/** A failure marker, as stored. */
+export interface FailureMarker {
+  kind: FailureKind;
+  message: string;
+  /** When it was written, in ms since the epoch. */
+  at: number;
+  /** When it stops applying, in ms since the epoch; null for never. */
+  expires_at: number | null;
+}
+
+/** The marker in `text` if it still applies at `now`, else null. */
+export function activeFailure(text: string, now: number): FailureMarker | null {
+  try {
+    const marker = JSON.parse(text) as FailureMarker;
+    if (typeof marker.kind !== "string") return null;
+    if (marker.expires_at !== null && marker.expires_at <= now) return null;
+    return marker;
+  } catch {
+    return null;
+  }
+}

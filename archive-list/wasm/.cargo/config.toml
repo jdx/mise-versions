@@ -1,0 +1,5 @@
+# zip depends on getrandom, whose wasm32 backend needs wasm-bindgen's
+# JavaScript glue. Reading an archive never needs randomness, so use the
+# backend that always fails and keep the module free of imports.
+[target.wasm32-unknown-unknown]
+rustflags = ['--cfg', 'getrandom_backend="unsupported"']

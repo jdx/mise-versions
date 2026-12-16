@@ -1,0 +1,216 @@
+// What the archive-list queue consumer (worker.ts) does with each job the
+// endpoint queued: download the artifact from an allowed host, check its
+// sha256, list it with mise's archive reader and store the list, or a
+// failure marker (see shared.ts).
+
+import {
+  type ArchiveListJob,
+  type FailureKind,
+  type FailureMarker,
+  MAX_ARTIFACT_BYTES,
+  allowedUrl,
+  artifactFailureKey,
+  listKey,
+  parseJob,
+  pendingKey,
+  urlFailureKey,
+} from "./shared.js";
+import { ArchiveReader, ArtifactTooLarge } from "./wasm.js";
+
+export interface ArchiveListConsumerEnv {
+  DATA_BUCKET: Pick<R2Bucket, "head" | "put" | "delete">;
+}
+
+/** Deliveries of one job before a transient failure is recorded. */
+export const MAX_ATTEMPTS = 3;
+const MAX_REDIRECTS = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+/** What became of a job: done (stored a list or a marker), or retry later. */
+export type JobOutcome = "listed" | "failed" | "retry" | "skipped";
+
+export interface ConsumerDeps {
+  fetch: typeof fetch;
+  module: WebAssembly.Module;
+  now(): number;
+}
+
+class FetchFailed extends Error {
+  constructor(
+    message: string,
+    readonly transient: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/** Fetches `url`, following at most 5 redirects, each to an allowed URL. */
+async function fetchArtifact(
+  url: string,
+  doFetch: typeof fetch,
+): Promise<Response> {
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    let response: Response;
+    try {
+      response = await doFetch(current, { redirect: "manual" });
+    } catch (error) {
+      throw new FetchFailed(
+        error instanceof Error ? error.message : String(error),
+        true,
+      );
+    }
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("location");
+      await response.body?.cancel();
+      if (!location)
+        throw new FetchFailed("redirect without a location", false);
+      current = new URL(location, current).toString();
+      if (!allowedUrl(current)) {
+        throw new FetchFailed(
+          `redirected to a host that is not allowed: ${new URL(current).host}`,
+          false,
+        );
+      }
+      continue;
+    }
+    if (response.ok && response.body) return response;
+    await response.body?.cancel();
+    throw new FetchFailed(
+      `HTTP ${response.status}`,
+      response.status === 429 || response.status >= 500,
+    );
+  }
+  throw new FetchFailed(`more than ${MAX_REDIRECTS} redirects`, false);
+}
+
+async function writeFailure(
+  env: ArchiveListConsumerEnv,
+  key: string,
+  kind: FailureKind,
+  message: string,
+  now: number,
+  ttlMs: number | null,
+): Promise<void> {
+  const marker: FailureMarker = {
+    kind,
+    message,
+    at: now,
+    expires_at: ttlMs === null ? null : now + ttlMs,
+  };
+  await env.DATA_BUCKET.put(key, JSON.stringify(marker), {
+    httpMetadata: { contentType: "application/json" },
+  });
+}
+
+async function gzip(text: string): Promise<ArrayBuffer> {
+  const stream = new Blob([text])
+    .stream()
+    .pipeThrough(new CompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+
+/**
+ * Lists one artifact. `attempt` is its delivery count (1 for the first); a
+ * transient download failure on the last attempt is recorded, for an hour.
+ */
+export async function processJob(
+  body: unknown,
+  attempt: number,
+  env: ArchiveListConsumerEnv,
+  deps: ConsumerDeps,
+): Promise<JobOutcome> {
+  const job: ArchiveListJob | null = parseJob(body);
+  if (!job) {
+    console.warn("archive_list_bad_job", { body });
+    return "skipped";
+  }
+  const { sha256, format, url } = job;
+  const done = async (outcome: JobOutcome) => {
+    await env.DATA_BUCKET.delete(pendingKey(sha256, format));
+    return outcome;
+  };
+  if (await env.DATA_BUCKET.head(listKey(sha256, format))) {
+    return done("skipped");
+  }
+  const urlKey = await urlFailureKey(sha256, format, url);
+  const now = deps.now();
+
+  let response: Response;
+  try {
+    response = await fetchArtifact(url, deps.fetch);
+  } catch (error) {
+    if (!(error instanceof FetchFailed)) throw error;
+    if (error.transient && attempt < MAX_ATTEMPTS) return "retry";
+    await writeFailure(
+      env,
+      urlKey,
+      "fetch_failed",
+      error.message,
+      now,
+      HOUR_MS,
+    );
+    return done("failed");
+  }
+
+  const length = response.headers.get("content-length");
+  const size = length === null ? null : Number(length);
+  let result;
+  try {
+    result = await new ArchiveReader(deps.module).list(
+      response.body!,
+      size !== null && Number.isSafeInteger(size) ? size : null,
+      MAX_ARTIFACT_BYTES,
+      format,
+      sha256,
+    );
+  } catch (error) {
+    if (error instanceof ArtifactTooLarge) {
+      // Too large as this URL serves it; the checksum was never checked.
+      await writeFailure(
+        env,
+        urlKey,
+        "too_large",
+        `over ${MAX_ARTIFACT_BYTES} bytes`,
+        now,
+        null,
+      );
+      return done("failed");
+    }
+    // A broken download, or the reader trapping (a bug in it).
+    const message = error instanceof Error ? error.message : String(error);
+    if (attempt < MAX_ATTEMPTS) return "retry";
+    await writeFailure(env, urlKey, "error", message, now, DAY_MS);
+    return done("failed");
+  }
+
+  if ("ok" in result) {
+    await env.DATA_BUCKET.put(
+      listKey(sha256, format),
+      await gzip(JSON.stringify(result.ok)),
+      {
+        // Stored as gzip bytes, not as gzip-encoded JSON, so R2 never
+        // decodes it on the way out; the endpoint gunzips it.
+        httpMetadata: { contentType: "application/gzip" },
+      },
+    );
+    return done("listed");
+  }
+  const { kind, message } = result.error;
+  if (kind === "checksum_mismatch") {
+    // The URL served other bytes. Another URL may still give the artifact.
+    await writeFailure(env, urlKey, kind, message, now, DAY_MS);
+  } else {
+    // The checksum matched, so this holds for the artifact itself.
+    await writeFailure(
+      env,
+      artifactFailureKey(sha256, format),
+      kind,
+      message,
+      now,
+      null,
+    );
+  }
+  return done("failed");
+}

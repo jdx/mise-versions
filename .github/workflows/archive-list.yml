@@ -1,0 +1,54 @@
+name: archive-list
+# Builds mise's archive reader as WebAssembly (archive-list/build.sh), tests
+# the archive-list endpoint and consumer with it, and on main deploys the
+# consumer Worker (wrangler.archive-list.jsonc). The main Worker's deploy
+# does not build Rust; it only uses the committed src/archive-list/aqua-hosts.ts,
+# which this workflow checks is what the pinned mise revision gives.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "archive-list/**"
+      - "src/archive-list/**"
+      - "wrangler.archive-list.jsonc"
+      - ".github/workflows/archive-list.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "archive-list/**"
+      - "src/archive-list/**"
+      - "wrangler.archive-list.jsonc"
+      - ".github/workflows/archive-list.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - run: aube ci
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Build the Wasm module
+        run: bash archive-list/build.sh
+      - name: Check the allowed hosts match the pinned mise revision
+        run: git diff --exit-code -- src/archive-list/aqua-hosts.ts
+      - run: aube exec tsx --test src/archive-list/*.test.ts
+      - name: Bundle the consumer
+        run: aube exec wrangler deploy -c wrangler.archive-list.jsonc --dry-run --outdir dist/archive-list
+      - name: Deploy the consumer
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: aube exec wrangler deploy -c wrangler.archive-list.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

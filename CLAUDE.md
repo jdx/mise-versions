@@ -98,6 +98,16 @@ The `ANALYTICS_DB` contains:
 
 Raw download events from `/api/tools/<tool>` are written to Cloudflare Analytics Engine (`ANALYTICS_EVENTS`), not D1. The legacy TOML routes no longer write `version_request` events; every mise client is counted from Logpush instead, so `daily_version_stats` and the version-request part of the Analytics Engine MAU/combined-DAU rollups only describe dates before that change. Analytics Engine data starts at `ANALYTICS_ENGINE_CUTOVER_DATE`; rollups for earlier dates cannot be recomputed.
 
+## Archive Lists (`verify_installs`)
+
+With mise's experimental `verify_installs`, `mise lock` records a tree digest of each tool install in `mise.lock`. For an artifact on GitHub or a host the aqua registry downloads from, it asks `GET /api/archive-list/v1/sha256/<hex>?format=<format>&url=<url>` for a list of the artifact's entries (path, kind, mode, link target, sha256) and computes the digest from that instead of downloading the artifact. Every answer but a 200 makes mise unpack the artifact itself.
+
+- **Endpoint** (`src/archive-list/endpoint.ts`, route `web/src/pages/api/archive-list/v1/sha256/[sha256].ts`): a stored list is a 200, immutable and edge-cached by checksum and format (the URL is not part of the key). A recorded failure is a 404/422/502. A miss writes a pending marker, sends `{sha256, format, url}` to the `mise-archive-list` queue and answers 202. Misses that queue work are limited per IP (`ARCHIVE_LIST_LIMITER`, 10 a minute). The URL must pass the same host rule as mise's (`allowedUrl` in `shared.ts`).
+- **Consumer** (`src/archive-list/worker.ts` + `consumer.ts`, deployed as the separate `mise-archive-list` Worker from `wrangler.archive-list.jsonc`): downloads the artifact (at most 64 MB; every redirect must stay on an allowed host), checks its sha256 and lists it with mise's own archive reader compiled to WebAssembly, so it parses archives exactly as mise extracts them.
+- **Storage**: R2 `DATA_BUCKET` under `archive-lists/v1/sha256/<hex>/<format>`: `.json.gz` (the list, never rewritten), `.failed.json` (the artifact can't be listed: unsupported, too large to unpack, unreadable), `.failed.<url hash>.json` (that URL didn't give the artifact: download error for an hour, wrong bytes for a day, over 64 MB for good) and `.pending` (queued in the last hour).
+- **Wasm**: `archive-list/build.sh` (`mise run archive-list:build`, needs rustup's `wasm32-unknown-unknown` target) fetches `crates/mise-archive-list` and the aqua registry from the jdx/mise revision in `archive-list/mise-rev`, builds `src/archive-list/mise_archive_list.wasm` (gitignored) and regenerates `src/archive-list/aqua-hosts.ts` (committed, so the main Worker's deploy needs no Rust). `.github/workflows/archive-list.yml` builds and tests it, checks `aqua-hosts.ts` is current, and deploys the consumer on main. To move to a newer mise, change `mise-rev` and rerun the build.
+- Tests: `src/archive-list/archive-list.test.ts`; the ones that run the Wasm module skip when it is not built.
+
 ## GitHub Token Management
 
 The update workflow uses a token rotation system:
