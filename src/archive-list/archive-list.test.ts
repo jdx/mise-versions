@@ -731,6 +731,70 @@ describe("processJob", () => {
   );
 
   it(
+    "lists every archive format the same however the body is cut",
+    needsWasm,
+    async () => {
+      // Made with tar, gzip, xz, bzip2, zstd and zip from one tree: a script,
+      // a README, a link to the script, and 200 KB of lines (more than one
+      // zstd block and one decoder buffer once decoded).
+      const fixtures = join(dirname(WASM_PATH), "fixtures");
+      const lines = "mise archive list fixture line\n"
+        .repeat(Math.ceil(200_000 / 31))
+        .slice(0, 200_000);
+      const expected = [
+        ["tool-1.0/README", "file", sha256("read me\n")],
+        ["tool-1.0/bin/alias", "symlink", "tool"],
+        ["tool-1.0/bin/tool", "file", sha256("#!/bin/sh\necho hi\n")],
+        ["tool-1.0/lines", "file", sha256(lines)],
+      ];
+      for (const [file, format] of [
+        ["streamed.tar.gz", "tar.gz"],
+        ["streamed.tar.xz", "tar.xz"],
+        ["streamed.tar.bz2", "tar.bz2"],
+        ["streamed.tar.zst", "tar.zst"],
+        ["streamed.zip", "zip"],
+      ]) {
+        const artifact = readFileSync(join(fixtures, file));
+        const sha = sha256(artifact);
+        for (const chunk of [7, 100, artifact.length]) {
+          let at = 0;
+          const body = new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (at >= artifact.length) return controller.close();
+              controller.enqueue(artifact.slice(at, at + chunk));
+              at += chunk;
+            },
+          });
+          const result = await new ArchiveReader(wasm!).list(
+            body,
+            artifact.length,
+            MAX_ARTIFACT_BYTES,
+            format,
+            sha,
+          );
+          assert.ok("ok" in result, `${file}: ${JSON.stringify(result)}`);
+          const entries = (
+            result as {
+              ok: {
+                entries: {
+                  path: string;
+                  kind: string;
+                  sha256?: string;
+                  target?: string;
+                }[];
+              };
+            }
+          ).ok.entries
+            .filter((e) => e.kind !== "dir")
+            .map((e) => [e.path, e.kind, e.sha256 ?? e.target])
+            .sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1));
+          assert.deepEqual(entries, expected, `${file} in chunks of ${chunk}`);
+        }
+      }
+    },
+  );
+
+  it(
     "marks an archive too large to unpack against the URL when it has no length",
     needsWasm,
     async () => {

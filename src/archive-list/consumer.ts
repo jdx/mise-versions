@@ -25,9 +25,12 @@ export interface ArchiveListConsumerEnv {
 export const MAX_ATTEMPTS = 3;
 const MAX_REDIRECTS = 5;
 /**
- * How long one download may take, redirects, body and the listing done as it
- * arrives included: 256 MB at about 1 MB/s. A slower one gives up its
- * consumer slot and is retried.
+ * How long one download may take, redirects and body included: 256 MB at
+ * about 1 MB/s. A slower one gives up its consumer slot and is retried. The
+ * listing runs between reads, so its time counts too, but the deadline only
+ * stops the next read: a call into the reader runs to its end, bounded by
+ * the Worker's CPU limit (wrangler.archive-list.jsonc). A list finished in
+ * time is stored even if the deadline passes while storing it.
  */
 export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
