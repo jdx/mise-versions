@@ -1445,6 +1445,43 @@ describe("pre-warming", () => {
     assert.equal(late.capped, 1);
   });
 
+  it("lets an on-demand miss queue an artifact whose pre-warm job waits", async () => {
+    const { sent, env } = setup();
+    const assets = [0, 1].map((i) =>
+      asset(`hk-${i}-linux-x64.tar.gz`, undefined, "v2.17.0"),
+    );
+    await prewarmReleases(
+      env,
+      [release("v2.17.0")],
+      async () => assets,
+      () => now,
+    );
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, PREWARM_SPACING_SECONDS],
+    );
+    const lookup = (a: ReleaseAsset, at: number) =>
+      handleArchiveListRequest(
+        new Request(
+          `https://mise-versions.jdx.dev/api/archive-list/v1/sha256/${sha256(a.name)}?format=tar.gz&url=${encodeURIComponent(a.browser_download_url)}`,
+        ),
+        sha256(a.name),
+        env,
+        null,
+        at,
+      );
+
+    // The first job is ready: a lookup waits for it.
+    assert.equal((await lookup(assets[0]!, now + 1000)).status, 202);
+    assert.equal(sent.length, 2);
+    // The second is held back 30 s: a lookup queues it now, once.
+    assert.equal((await lookup(assets[1]!, now + 1000)).status, 202);
+    assert.equal(sent.length, 3);
+    assert.equal(sent[2]!.delaySeconds, undefined);
+    assert.equal((await lookup(assets[1]!, now + 2000)).status, 202);
+    assert.equal(sent.length, 3);
+  });
+
   it("goes on past a release it cannot look up", async () => {
     const { sent, env } = setup();
     const result = await prewarmReleases(

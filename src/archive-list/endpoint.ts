@@ -143,7 +143,10 @@ export async function handleArchiveListRequest(
   const pending = await env.ARCHIVE_LIST_BUCKET.head(
     pendingKey(sha256, format),
   );
-  if (pendingFresh(pending, now)) {
+  // A pre-warm job held back for later (prewarm.ts) does not make a client
+  // wait for it: this one is queued now, over its claim. Whichever runs
+  // second finds the list and stops there.
+  if (pendingFresh(pending, now) && !scheduledLater(pending, now)) {
     return problem(202, { status: "queued" });
   }
 
@@ -171,13 +174,20 @@ export function pendingFresh(pending: R2Object | null, now: number): boolean {
   return pending !== null && now - queuedAt < PENDING_TTL_MS;
 }
 
+/** Whether `pending` claims a job that is held back until after `now`. */
+export function scheduledLater(pending: R2Object | null, now: number): boolean {
+  const readyAt = Number(pending?.customMetadata?.ready_at);
+  return Number.isFinite(readyAt) && readyAt > now;
+}
+
 /**
  * Queues `job`, after claiming it with its pending marker so simultaneous
  * misses queue one job: the marker is written only if there is none, or only
  * over the stale `pending` seen before. Whether this call queued it (false:
- * another claimed it first). `delaySeconds` holds the job back that long; a
- * function is asked once the claim is written, so the time the write took
- * does not shorten the delay.
+ * another claimed it first). With `schedule`, the job is held back until
+ * `readyAt`, counted once the claim is written, so the time the write took
+ * does not shorten the delay; the claim records `ready_at`, which lets an
+ * on-demand miss queue the artifact now instead of waiting.
  */
 export async function claimAndQueue(
   bucket: Pick<R2Bucket, "put" | "delete">,
@@ -185,20 +195,23 @@ export async function claimAndQueue(
   job: ArchiveListJob,
   pending: R2Object | null,
   now: number,
-  delaySeconds?: number | (() => number),
+  schedule?: { readyAt: number; clock: () => number },
 ): Promise<boolean> {
   const { sha256, format } = job;
   // The body is unique: R2's ETag is of the contents, so two claims over the
   // same stale marker with equal bodies would both match it.
   const claim = crypto.randomUUID();
+  const customMetadata: Record<string, string> = { queued_at: String(now) };
+  if (schedule) customMetadata.ready_at = String(schedule.readyAt);
   const claimed = await bucket.put(pendingKey(sha256, format), claim, {
-    customMetadata: { queued_at: String(now) },
+    customMetadata,
     onlyIf: pending ? { etagMatches: pending.etag } : { etagDoesNotMatch: "*" },
   });
   if (!claimed) return false;
   try {
-    const delay =
-      typeof delaySeconds === "function" ? delaySeconds() : delaySeconds;
+    const delay = schedule
+      ? Math.max(0, Math.ceil((schedule.readyAt - schedule.clock()) / 1000))
+      : 0;
     await queue.send(
       { sha256, format, url: job.url },
       delay ? { delaySeconds: delay } : undefined,

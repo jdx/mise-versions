@@ -14,7 +14,8 @@
 // made ready PREWARM_SPACING_SECONDS after the one before. The spacing is
 // kept across requests and runs by a schedule in R2, at most
 // PREWARM_HORIZON_MS ahead: one pre-warm job becomes ready every 30 seconds
-// at most, while an on-demand job is ready at once.
+// at most, while an on-demand job is ready at once. An on-demand miss never
+// waits for a pre-warm job that is held back: the endpoint queues it now.
 
 import { claimAndQueue, pendingFresh } from "./endpoint.js";
 import {
@@ -456,10 +457,11 @@ export async function prewarmReleases(
       continue;
     }
     // The delay is counted once the claim is written, from when it is sent.
-    const delaySeconds = () =>
-      Math.max(0, Math.ceil((readyAt - clock()) / 1000));
     if (
-      await claimAndQueue(bucket, queue, job, pending, clock(), delaySeconds)
+      await claimAndQueue(bucket, queue, job, pending, clock(), {
+        readyAt,
+        clock,
+      })
     ) {
       result.queued++;
     } else {

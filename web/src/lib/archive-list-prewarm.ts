@@ -6,7 +6,7 @@ import {
   prewarmReleases,
   recentReleases,
 } from "../../../src/archive-list/prewarm";
-import { getCachedGitHubRelease } from "./github/mirror";
+import { fetchGitHubRelease, withPoolToken } from "./github/mirror";
 import { checkGitHubMirrorAccessVerified } from "./github/visibility";
 
 // The catalog sync's part in pre-warming archive lists (see
@@ -58,7 +58,7 @@ export async function findNewReleases(
 export async function prewarmNewReleases(
   env: PrewarmEnv &
     Parameters<typeof checkGitHubMirrorAccessVerified>[0] &
-    Parameters<typeof getCachedGitHubRelease>[0],
+    Parameters<typeof withPoolToken>[0],
   releases: PrewarmRelease[],
 ): Promise<PrewarmResult | { error: string }> {
   try {
@@ -66,14 +66,18 @@ export async function prewarmNewReleases(
       env,
       releases,
       async ({ owner, repo, tag }) => {
-        // The mirror's release cache is public: fill it only for what the
-        // mirror itself would serve (a public repo, under
+        // Only repos the mirror itself would serve (public, and within
         // GITHUB_MIRROR_ACCESS), as its own routes check first.
         const access = await checkGitHubMirrorAccessVerified(env, owner, repo);
         if (access.denied) {
           throw new Error(`mirror access denied (${access.denied.status})`);
         }
-        return (await getCachedGitHubRelease(env, owner, repo, tag)).assets;
+        // Read past the mirror's release cache and never written to it: that
+        // cache is served publicly, and only a client's request may fill it.
+        const release = await withPoolToken(env, (token) =>
+          fetchGitHubRelease(owner, repo, tag, token),
+        );
+        return release.assets;
       },
       () => Date.now(),
     );

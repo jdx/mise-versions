@@ -1421,7 +1421,8 @@ async function markRateLimited(env: Env, tokenId: number, reset?: string) {
   }
 }
 
-async function fetchGitHubRelease(
+/** A release by tag, straight from GitHub: read through no cache. */
+export async function fetchGitHubRelease(
   owner: string,
   repo: string,
   tag: string,
