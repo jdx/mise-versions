@@ -17,7 +17,7 @@
 // at most, while an on-demand job is ready at once. An on-demand miss never
 // waits for a pre-warm job that is held back: the endpoint queues it now.
 
-import { claimAndQueue, pendingFresh } from "./endpoint.js";
+import { claimAndQueue } from "./endpoint.js";
 import {
   ARCHIVE_FORMATS,
   type ArchiveListJob,
@@ -27,6 +27,7 @@ import {
   artifactFailureKey,
   listKey,
   normalizeSha256,
+  pendingFresh,
   pendingKey,
   urlFailureKey,
 } from "./shared.js";

@@ -12,7 +12,9 @@ import {
   artifactFailureKey,
   listKey,
   parseJob,
+  pendingFresh,
   pendingKey,
+  releaseClaim,
   urlFailureKey,
 } from "./shared.js";
 import { ArchiveReader, ArtifactTooLarge } from "./wasm.js";
@@ -134,13 +136,26 @@ export async function processJob(
     console.warn("archive_list_bad_job", { body });
     return "skipped";
   }
-  const { sha256, format, url } = job;
+  const { sha256, format, url, claim } = job;
+  // Only this job's claim is let go: an on-demand miss may have queued the
+  // artifact again over a held-back pre-warm job's claim.
   const done = async (outcome: JobOutcome) => {
-    await env.ARCHIVE_LIST_BUCKET.delete(pendingKey(sha256, format));
+    await releaseClaim(env.ARCHIVE_LIST_BUCKET, sha256, format, claim);
     return outcome;
   };
   if (await env.ARCHIVE_LIST_BUCKET.head(listKey(sha256, format))) {
     return done("skipped");
+  }
+  if (claim !== undefined) {
+    // A newer claim that still holds: its job is queued or running, and
+    // lists the artifact (or records why not) without this one.
+    const pending = await env.ARCHIVE_LIST_BUCKET.head(
+      pendingKey(sha256, format),
+    );
+    const holder = pending?.customMetadata?.claim;
+    if (holder && holder !== claim && pendingFresh(pending, deps.now())) {
+      return "skipped";
+    }
   }
   const urlKey = await urlFailureKey(sha256, format, url);
   const now = deps.now();

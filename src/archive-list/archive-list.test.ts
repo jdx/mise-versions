@@ -33,6 +33,7 @@ import {
   artifactFailureKey,
   listKey,
   parseJob,
+  pendingFresh,
   pendingKey,
   urlFailureKey,
 } from "./shared.js";
@@ -311,8 +312,13 @@ describe("handleArchiveListRequest", () => {
       now,
     );
     assert.equal(first.status, 202);
-    assert.deepEqual(sent, [{ sha256: sha, format: "tar.gz", url: URL_OK }]);
-    assert.ok(bucket.objects.has(pendingKey(sha, "tar.gz")));
+    // The job names the claim it was queued under, as the marker does.
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    const claim = marker?.customMetadata?.claim;
+    assert.ok(claim);
+    assert.deepEqual(sent, [
+      { sha256: sha, format: "tar.gz", url: URL_OK, claim },
+    ]);
 
     const again = await handleArchiveListRequest(
       request(query),
@@ -429,7 +435,27 @@ describe("handleArchiveListRequest", () => {
       handleArchiveListRequest(request(query), sha, env, null),
       /queue unavailable/,
     );
-    assert.ok(!bucket.objects.has(pendingKey(sha, "tar.gz")));
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.ok(!pendingFresh(marker, Date.now()));
+  });
+
+  it("lets go of its own claim only when the queue refuses the job", async () => {
+    const { bucket, env } = setup();
+    // Another request claims the artifact before this one's send fails.
+    env.ARCHIVE_LIST_QUEUE = {
+      send: async () => {
+        await bucket.put(pendingKey(sha, "tar.gz"), "newer", {
+          customMetadata: { queued_at: String(Date.now()), claim: "newer" },
+        });
+        throw new Error("queue unavailable");
+      },
+    } as unknown as Queue;
+    await assert.rejects(
+      handleArchiveListRequest(request(query), sha, env, null),
+      /queue unavailable/,
+    );
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.equal(marker?.customMetadata?.claim, "newer");
   });
 
   it("limits misses per client", async () => {
@@ -868,6 +894,44 @@ describe("processJob", () => {
     },
   );
 
+  it("skips a job whose claim a newer one replaced, and keeps that claim", async () => {
+    const sha = "4".repeat(64);
+    const bucket = new FakeBucket();
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+    const d = deps({}, {} as WebAssembly.Module);
+    // An on-demand miss queued the artifact over a held-back pre-warm job.
+    await bucket.put(pendingKey(sha, "zip"), "newer", {
+      customMetadata: { queued_at: String(1_000), claim: "newer-claim" },
+    });
+    const job = { sha256: sha, format: "zip", url: URL_OK, claim: "old-claim" };
+    assert.equal(await processJob(job, 1, env, d), "skipped");
+    assert.deepEqual(d.fetched, [], "nothing is downloaded");
+    const marker = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(marker?.customMetadata?.claim, "newer-claim");
+
+    // Once that claim has run out, the old job does the work after all.
+    const stale = { ...d, now: () => 1_000 + PENDING_TTL_MS };
+    assert.equal(await processJob(job, MAX_ATTEMPTS, env, stale), "failed");
+    // Its failure leaves the newer marker alone.
+    const after = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(after?.customMetadata?.claim, "newer-claim");
+  });
+
+  it("lets go of its own claim when it finds the list stored", async () => {
+    const sha = "5".repeat(64);
+    const bucket = new FakeBucket();
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+    const d = deps({}, {} as WebAssembly.Module);
+    await bucket.put(listKey(sha, "zip"), "list");
+    await bucket.put(pendingKey(sha, "zip"), "mine", {
+      customMetadata: { queued_at: String(1_000), claim: "my-claim" },
+    });
+    const job = { sha256: sha, format: "zip", url: URL_OK, claim: "my-claim" };
+    assert.equal(await processJob(job, 1, env, d), "skipped");
+    const marker = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(marker?.customMetadata?.queued_at, "0", "let go");
+  });
+
   it("retries a server error, then records it for an hour", async () => {
     const sha = "2".repeat(64);
     const bucket = new FakeBucket();
@@ -1145,11 +1209,16 @@ describe("pre-warming", () => {
       sent.map((s) => s.delaySeconds),
       [undefined, PREWARM_SPACING_SECONDS, 2 * PREWARM_SPACING_SECONDS],
     );
-    assert.deepEqual(sent[0]!.job, {
+    const { claim, ...job } = sent[0]!.job as { claim?: string };
+    assert.deepEqual(job, {
       sha256: sha256(assets[0]!.name),
       format: "tar.gz",
       url: assets[0]!.browser_download_url,
     });
+    const marker = await bucket.head(
+      pendingKey(sha256(assets[0]!.name), "tar.gz"),
+    );
+    assert.equal(marker?.customMetadata?.claim, claim);
     assert.ok(bucket.objects.has(pendingKey(sha256(assets[2]!.name), "zip")));
 
     // Pending now, as an on-demand miss would find it too.

@@ -17,12 +17,12 @@ import {
   ARCHIVE_FORMATS,
   ARCHIVE_LIST_VERSION,
   type ArchiveListJob,
-  PENDING_TTL_MS,
   activeFailure,
   allowedUrl,
   artifactFailureKey,
   listKey,
   normalizeSha256,
+  pendingFresh,
   pendingKey,
   urlFailureKey,
 } from "./shared.js";
@@ -168,12 +168,6 @@ export async function handleArchiveListRequest(
   return problem(202, { status: "queued" });
 }
 
-/** Whether `pending` (an artifact's pending marker) was queued lately. */
-export function pendingFresh(pending: R2Object | null, now: number): boolean {
-  const queuedAt = Number(pending?.customMetadata?.queued_at);
-  return pending !== null && now - queuedAt < PENDING_TTL_MS;
-}
-
 /** Whether `pending` claims a job that is held back until after `now`. */
 export function scheduledLater(pending: R2Object | null, now: number): boolean {
   const readyAt = Number(pending?.customMetadata?.ready_at);
@@ -193,7 +187,7 @@ export function scheduledLater(pending: R2Object | null, now: number): boolean {
  * later, the job is not sent and the claim is let go ("late").
  */
 export async function claimAndQueue(
-  bucket: Pick<R2Bucket, "put" | "delete">,
+  bucket: Pick<R2Bucket, "put">,
   queue: Pick<Queue<ArchiveListJob>, "send">,
   job: ArchiveListJob,
   pending: R2Object | null,
@@ -205,7 +199,10 @@ export async function claimAndQueue(
   // The body is unique: R2's ETag is of the contents, so two claims over the
   // same stale marker with equal bodies would both match it.
   const claim = crypto.randomUUID();
-  const customMetadata: Record<string, string> = { queued_at: String(now) };
+  const customMetadata: Record<string, string> = {
+    queued_at: String(now),
+    claim,
+  };
   if (schedule) customMetadata.ready_at = String(schedule.readyAt);
   const claimed = await bucket.put(key, claim, {
     customMetadata,
@@ -213,16 +210,17 @@ export async function claimAndQueue(
   });
   if (!claimed) return "taken";
   const sentAt = schedule?.clock();
-  if (schedule && sentAt! >= schedule.giveUpAt) {
-    // Let go by marking it long expired, only if it is still this claim: an
-    // on-demand miss may have claimed the artifact over it meanwhile, and
-    // R2 cannot delete conditionally.
-    await bucket
+  // Let go only of this claim if it is not sent: an on-demand miss may have
+  // claimed the artifact over it meanwhile.
+  const release = () =>
+    bucket
       .put(key, crypto.randomUUID(), {
         customMetadata: { queued_at: "0" },
         onlyIf: { etagMatches: claimed.etag },
       })
       .catch(() => {});
+  if (schedule && sentAt! >= schedule.giveUpAt) {
+    await release();
     return "late";
   }
   try {
@@ -230,11 +228,11 @@ export async function claimAndQueue(
       ? Math.max(0, Math.ceil((schedule.readyAt - sentAt!) / 1000))
       : 0;
     await queue.send(
-      { sha256, format, url: job.url },
+      { sha256, format, url: job.url, claim },
       delay ? { delaySeconds: delay } : undefined,
     );
   } catch (error) {
-    await bucket.delete(key).catch(() => {});
+    await release();
     throw error;
   }
   return "queued";
