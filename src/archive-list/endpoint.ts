@@ -18,12 +18,12 @@ import {
   ARCHIVE_FORMATS,
   ARCHIVE_LIST_VERSION,
   type ArchiveListJob,
-  PENDING_TTL_MS,
   activeFailure,
   allowedUrl,
   artifactFailureKey,
   listKey,
   normalizeSha256,
+  pendingFresh,
   pendingKey,
   urlFailureKey,
 } from "./shared.js";
@@ -145,8 +145,10 @@ export async function handleArchiveListRequest(
   const pending = await env.ARCHIVE_LIST_BUCKET.head(
     pendingKey(sha256, format),
   );
-  const queuedAt = Number(pending?.customMetadata?.queued_at);
-  if (pending && now - queuedAt < PENDING_TTL_MS) {
+  // A pre-warm job held back for later (prewarm.ts) does not make a client
+  // wait for it: this one is queued now, over its claim. Whichever runs
+  // second finds the list and stops there.
+  if (pendingFresh(pending, now) && !scheduledLater(pending, now)) {
     return problem(202, { status: "queued" });
   }
 
@@ -157,30 +159,91 @@ export async function handleArchiveListRequest(
     const { success } = await env.ARCHIVE_LIST_LIMITER.limit({ key: client });
     if (!success) return problem(429, { error: "too many lookups" });
   }
-  // Claim the artifact before queueing it, so simultaneous misses queue one
-  // job: the marker is written only if there is none, or only over the stale
-  // one seen above. A request that loses the race reports it queued.
+  // A request that loses the race to an immediate job reports it queued too.
+  // One that loses it to a pre-warm claim held back for later (written
+  // between the read above and this claim) takes over from that one too.
+  let seen = pending;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const outcome = await claimAndQueue(
+      env.ARCHIVE_LIST_BUCKET,
+      env.ARCHIVE_LIST_QUEUE,
+      { sha256, format, url },
+      seen,
+      now,
+    );
+    if (outcome !== "taken") break;
+    seen = await env.ARCHIVE_LIST_BUCKET.head(pendingKey(sha256, format));
+    if (pendingFresh(seen, now) && !scheduledLater(seen, now)) break;
+  }
+  return problem(202, { status: "queued" });
+}
+
+/** Whether `pending` claims a job that is held back until after `now`. */
+export function scheduledLater(pending: R2Object | null, now: number): boolean {
+  const readyAt = Number(pending?.customMetadata?.ready_at);
+  return Number.isFinite(readyAt) && readyAt > now;
+}
+
+/**
+ * Queues `job`, after claiming it with its pending marker so simultaneous
+ * misses queue one job: the marker is written only if there is none, or only
+ * over the stale `pending` seen before. "queued", or "taken" when another
+ * claimed it first.
+ *
+ * With `schedule`, the job is held back until `readyAt`, counted once the
+ * claim is written, so the time the write took does not shorten the delay;
+ * the claim records `ready_at`, which lets an on-demand miss queue the
+ * artifact now instead of waiting. If the claim is written at `giveUpAt` or
+ * later, the job is not sent and the claim is let go ("late").
+ */
+export async function claimAndQueue(
+  bucket: Pick<R2Bucket, "put">,
+  queue: Pick<Queue<ArchiveListJob>, "send">,
+  job: ArchiveListJob,
+  pending: R2Object | null,
+  now: number,
+  schedule?: { readyAt: number; giveUpAt: number; clock: () => number },
+): Promise<"queued" | "taken" | "late"> {
+  const { sha256, format } = job;
+  const key = pendingKey(sha256, format);
   // The body is unique: R2's ETag is of the contents, so two claims over the
   // same stale marker with equal bodies would both match it.
   const claim = crypto.randomUUID();
-  const claimed = await env.ARCHIVE_LIST_BUCKET.put(
-    pendingKey(sha256, format),
+  const customMetadata: Record<string, string> = {
+    queued_at: String(now),
     claim,
-    {
-      customMetadata: { queued_at: String(now) },
-      onlyIf: pending
-        ? { etagMatches: pending.etag }
-        : { etagDoesNotMatch: "*" },
-    },
-  );
-  if (!claimed) return problem(202, { status: "queued" });
+  };
+  if (schedule) customMetadata.ready_at = String(schedule.readyAt);
+  const claimed = await bucket.put(key, claim, {
+    customMetadata,
+    onlyIf: pending ? { etagMatches: pending.etag } : { etagDoesNotMatch: "*" },
+  });
+  if (!claimed) return "taken";
+  const sentAt = schedule?.clock();
+  // Let go only of this claim if it is not sent: an on-demand miss may have
+  // claimed the artifact over it meanwhile.
+  const release = () =>
+    bucket
+      .put(key, crypto.randomUUID(), {
+        customMetadata: { queued_at: "0" },
+        onlyIf: { etagMatches: claimed.etag },
+      })
+      .catch(() => {});
+  if (schedule && sentAt! >= schedule.giveUpAt) {
+    await release();
+    return "late";
+  }
   try {
-    await env.ARCHIVE_LIST_QUEUE.send({ sha256, format, url });
-  } catch (error) {
-    await env.ARCHIVE_LIST_BUCKET.delete(pendingKey(sha256, format)).catch(
-      () => {},
+    const delay = schedule
+      ? Math.max(0, Math.ceil((schedule.readyAt - sentAt!) / 1000))
+      : 0;
+    await queue.send(
+      { sha256, format, url: job.url, claim },
+      delay ? { delaySeconds: delay } : undefined,
     );
+  } catch (error) {
+    await release();
     throw error;
   }
-  return problem(202, { status: "queued" });
+  return "queued";
 }

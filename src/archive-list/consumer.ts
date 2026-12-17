@@ -12,7 +12,9 @@ import {
   listKey,
   maxArtifactBytes,
   parseJob,
+  pendingFresh,
   pendingKey,
+  releaseClaim,
   urlFailureKey,
 } from "./shared.js";
 import { ArchiveReader, ArtifactTooLarge } from "./wasm.js";
@@ -145,14 +147,37 @@ export async function processJob(
     console.warn("archive_list_bad_job", { body });
     return "skipped";
   }
-  const { sha256, format, url } = job;
+  const { sha256, format, url, claim } = job;
+  // Only this job's claim is let go: an on-demand miss may have queued the
+  // artifact again over a held-back pre-warm job's claim.
   const done = async (outcome: JobOutcome) => {
-    await env.ARCHIVE_LIST_BUCKET.delete(pendingKey(sha256, format));
+    await releaseClaim(env.ARCHIVE_LIST_BUCKET, sha256, format, claim);
     return outcome;
   };
   if (await env.ARCHIVE_LIST_BUCKET.head(listKey(sha256, format))) {
     return done("skipped");
   }
+  // A newer claim that still holds: its job is queued or running, and
+  // should list the artifact without this one. Come back later rather than
+  // drop this job, since a claim does not promise its job finishes (its
+  // producer may have died before sending it); on its last delivery this
+  // job does the work itself. It records no failure while a newer claim
+  // holds, checked again when it has one to record (a lookup may claim the
+  // artifact during the download): lookups of that URL would get it while
+  // the newer job may still list the artifact.
+  const supersededNow = async () => {
+    if (claim === undefined) return false;
+    const pending = await env.ARCHIVE_LIST_BUCKET.head(
+      pendingKey(sha256, format),
+    );
+    const holder = pending?.customMetadata?.claim;
+    return !!holder && holder !== claim && pendingFresh(pending, deps.now());
+  };
+  if (attempt < MAX_ATTEMPTS && (await supersededNow())) return "retry";
+  const recordFailure: typeof writeFailure = async (...args) => {
+    if (await supersededNow()) return;
+    await writeFailure(...args);
+  };
   const urlKey = await urlFailureKey(sha256, format, url);
   const now = deps.now();
 
@@ -165,7 +190,7 @@ export async function processJob(
   } catch (error) {
     if (!(error instanceof FetchFailed)) throw error;
     if (error.transient && attempt < MAX_ATTEMPTS) return "retry";
-    await writeFailure(
+    await recordFailure(
       env,
       urlKey,
       "fetch_failed",
@@ -199,7 +224,7 @@ export async function processJob(
   } catch (error) {
     if (error instanceof ArtifactTooLarge) {
       // Too large as this URL serves it; the checksum was never checked.
-      await writeFailure(
+      await recordFailure(
         env,
         urlKey,
         "too_large",
@@ -212,7 +237,7 @@ export async function processJob(
     if (deadline.aborted) {
       // Too slow from this URL: a download error, tried again later.
       if (attempt < MAX_ATTEMPTS) return "retry";
-      await writeFailure(
+      await recordFailure(
         env,
         urlKey,
         "fetch_failed",
@@ -225,7 +250,7 @@ export async function processJob(
     // A broken download, or the reader trapping (a bug in it).
     const message = error instanceof Error ? error.message : String(error);
     if (attempt < MAX_ATTEMPTS) return "retry";
-    await writeFailure(env, urlKey, "error", message, now, DAY_MS);
+    await recordFailure(env, urlKey, "error", message, now, DAY_MS);
     return done("failed");
   }
 
@@ -248,20 +273,20 @@ export async function processJob(
   const { kind, message } = result.error;
   if (kind === "checksum_mismatch") {
     // The URL served other bytes. Another URL may still give the artifact.
-    await writeFailure(env, urlKey, kind, message, now, DAY_MS);
+    await recordFailure(env, urlKey, kind, message, now, DAY_MS);
   } else if (kind === "too_large" && size === null) {
     // Without a length, how much the archive may unpack to is judged by the
     // bytes read so far, which can refuse an archive whose start unpacks to
     // far more than the rest. A URL that sends a length may still list it.
-    await writeFailure(env, urlKey, kind, message, now, DAY_MS);
+    await recordFailure(env, urlKey, kind, message, now, DAY_MS);
   } else if (kind === "unstreamable") {
     // The reader's limit, not the artifact's (an xz block that chains
     // filters, found too late to read the xz whole): mise still unpacks it,
     // so nothing is said about the artifact itself.
-    await writeFailure(env, urlKey, kind, message, now, UNSTREAMABLE_RETRY_MS);
+    await recordFailure(env, urlKey, kind, message, now, UNSTREAMABLE_RETRY_MS);
   } else {
     // The checksum matched, so this holds for the artifact itself.
-    await writeFailure(
+    await recordFailure(
       env,
       artifactFailureKey(sha256, format),
       kind,
