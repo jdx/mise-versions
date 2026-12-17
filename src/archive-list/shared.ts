@@ -12,8 +12,10 @@
 //   archive-lists/v1/markers/sha256/<hex>/<format>.pending           queued, not done
 //
 // Lists are kept for good. Markers only save work, and an expired one is
-// ignored but not deleted, so `markers/` is meant for an R2 lifecycle rule
-// that deletes old objects; losing a marker early only repeats a download.
+// ignored but not deleted: the bucket's lifecycle rule `delete-old-markers`
+// deletes everything under `markers/` 30 days after it is written. Losing a
+// marker early only repeats a download, so a failure marked for good is
+// retried at most once a month.
 //
 // A list is keyed by what it describes (the artifact's sha256, and the format
 // it was read as), never by URL, and is never rewritten. Failures that depend
