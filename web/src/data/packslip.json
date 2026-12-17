@@ -1,10 +1,10 @@
 {
   "aquaproj/aqua": {
     "project": "github.com/aquaproj/aqua",
-    "version": "2.66.1",
-    "publishedAt": "2026-11-04T23:52:16.09647702Z",
-    "manifestUrl": "https://github.com/aquaproj/aqua/releases/download/v2.66.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aquaproj/aqua/releases/tag/v2.66.1",
+    "version": "2.66.2",
+    "publishedAt": "2026-12-17T06:33:55.159740159Z",
+    "manifestUrl": "https://github.com/aquaproj/aqua/releases/download/v2.66.2/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aquaproj/aqua/releases/tag/v2.66.2",
     "publisher": "aquaproj",
     "capabilities": [],
     "platforms": [
@@ -21,10 +21,10 @@
   },
   "aubepkg/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.12.0",
-    "publishedAt": "2026-12-15T08:12:23.490538216Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.12.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.12.0",
+    "version": "2.12.1",
+    "publishedAt": "2026-12-16T23:27:11.444071849Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.12.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.12.1",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -249,10 +249,10 @@
   },
   "jdx/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.12.0",
-    "publishedAt": "2026-12-15T08:12:23.490538216Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.12.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.12.0",
+    "version": "2.12.1",
+    "publishedAt": "2026-12-16T23:27:11.444071849Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.12.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.12.1",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -385,11 +385,11 @@
     "provenanceCount": 7
   },
   "jdx/jactionlint": {
-    "project": "github.com/jdx/jactionlint",
-    "version": "2.7.2",
-    "publishedAt": "2026-12-13T21:36:06.153223Z",
-    "manifestUrl": "https://github.com/jdx/jactionlint/releases/download/v2.7.2/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/jactionlint/releases/tag/v2.7.2",
+    "project": "github.com/jdx/arbitre",
+    "version": "3.0.0",
+    "publishedAt": "2026-12-17T14:36:01.103614576Z",
+    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.0.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.0.0",
     "publisher": "jdx",
     "capabilities": [],
     "platforms": [
@@ -405,7 +405,7 @@
       "macOS / aarch64",
       "macOS / x86_64"
     ],
-    "binaries": ["jactionlint", "jactionlint.exe"],
+    "binaries": ["arbitre", "arbitre.exe"],
     "artifactCount": 11,
     "provenanceCount": 11
   },

@@ -8505,6 +8505,12 @@
           "stars": 37091,
           "rank": 9,
           "installs": 101456
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 37139,
+          "rank": 9,
+          "installs": 104287
         }
       ],
       "downloads": [
@@ -9452,6 +9458,11 @@
           "date": "2026-12-16",
           "downloads": 145200884,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 147887743,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -11978,6 +11989,12 @@
           "stars": 2492,
           "rank": 1443,
           "installs": 411
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 2497,
+          "rank": 1405,
+          "installs": 445
         }
       ],
       "downloads": [
@@ -12925,6 +12942,11 @@
           "date": "2026-12-16",
           "downloads": 5967791,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 6135258,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -14365,6 +14387,12 @@
           "stars": 2094,
           "rank": 3051,
           "installs": 95
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 2097,
+          "rank": 3009,
+          "installs": 99
         }
       ],
       "downloads": [
@@ -15296,6 +15324,11 @@
           "date": "2026-12-16",
           "downloads": 4246995,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 4343740,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -19424,6 +19457,12 @@
           "stars": 1435,
           "rank": 1581,
           "installs": 350
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 1437,
+          "rank": 1563,
+          "installs": 360
         }
       ],
       "downloads": [
@@ -20371,6 +20410,11 @@
           "date": "2026-12-16",
           "downloads": 16065017,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 16428216,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -27643,6 +27687,12 @@
           "stars": 1101,
           "rank": 892,
           "installs": 1042
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 1103,
+          "rank": 902,
+          "installs": 1026
         }
       ],
       "downloads": [
@@ -28590,6 +28640,11 @@
           "date": "2026-12-16",
           "downloads": 4863010,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 4929809,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -29238,6 +29293,12 @@
           "stars": 960,
           "rank": null,
           "installs": null
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 968,
+          "rank": null,
+          "installs": null
         }
       ],
       "downloads": [
@@ -29725,6 +29786,11 @@
           "date": "2026-12-16",
           "downloads": 3300464,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 3412564,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -34159,6 +34225,12 @@
           "stars": 742,
           "rank": 3248,
           "installs": 83
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 742,
+          "rank": 3206,
+          "installs": 86
         }
       ],
       "downloads": [
@@ -35106,6 +35178,11 @@
           "date": "2026-12-16",
           "downloads": 1951840,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 2022577,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -41568,6 +41645,12 @@
           "stars": 415,
           "rank": null,
           "installs": null
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 417,
+          "rank": null,
+          "installs": null
         }
       ],
       "downloads": [
@@ -42515,741 +42598,30 @@
           "date": "2026-12-16",
           "downloads": 0,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 0,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
     {
-      "repo": "jdx/jactionlint",
-      "name": "jactionlint",
+      "repo": "jdx/arbitre",
+      "name": "arbitre",
       "history": [
         {
-          "date": "2026-10-08",
-          "stars": 27,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-09",
-          "stars": 87,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-10",
-          "stars": 155,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-11",
-          "stars": 193,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-12",
-          "stars": 207,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-13",
-          "stars": 222,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-14",
-          "stars": 226,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-15",
-          "stars": 241,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-16",
-          "stars": 247,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-17",
-          "stars": 257,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-18",
-          "stars": 260,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-19",
-          "stars": 265,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-20",
-          "stars": 270,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-21",
-          "stars": 275,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-22",
-          "stars": 275,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-23",
-          "stars": 276,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-24",
-          "stars": 281,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-25",
-          "stars": 283,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-26",
-          "stars": 287,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-27",
-          "stars": 294,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-28",
-          "stars": 295,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-29",
-          "stars": 296,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-30",
-          "stars": 298,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-10-31",
-          "stars": 302,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-01",
-          "stars": 304,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-02",
-          "stars": 308,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-03",
-          "stars": 311,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-04",
-          "stars": 312,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-05",
-          "stars": 314,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-06",
-          "stars": 316,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-07",
-          "stars": 317,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-08",
-          "stars": 318,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-09",
-          "stars": 321,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-10",
-          "stars": 324,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-11",
-          "stars": 328,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-12",
-          "stars": 332,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-13",
-          "stars": 336,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-14",
-          "stars": 335,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-15",
-          "stars": 337,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-16",
-          "stars": 340,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-17",
-          "stars": 344,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-18",
-          "stars": 345,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-19",
-          "stars": 345,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-20",
-          "stars": 350,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-21",
-          "stars": 351,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-22",
-          "stars": 352,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-23",
-          "stars": 354,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-24",
-          "stars": 359,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-25",
-          "stars": 360,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-26",
-          "stars": 360,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-27",
-          "stars": 361,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-28",
-          "stars": 364,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-29",
-          "stars": 365,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-11-30",
-          "stars": 368,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-01",
-          "stars": 368,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-05",
-          "stars": 373,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-06",
-          "stars": 374,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-07",
-          "stars": 376,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-08",
-          "stars": 376,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-09",
-          "stars": 379,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-10",
-          "stars": 380,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-11",
-          "stars": 381,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-12",
-          "stars": 381,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-13",
-          "stars": 382,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-14",
-          "stars": 382,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-15",
-          "stars": 397,
-          "rank": null,
-          "installs": null
-        },
-        {
-          "date": "2026-12-16",
-          "stars": 400,
+          "date": "2026-12-17",
+          "stars": 404,
           "rank": null,
           "installs": null
         }
       ],
       "downloads": [
         {
-          "date": "2026-10-08",
-          "downloads": 4499,
-          "fetchedAt": "2026-10-08T20:35:00Z"
-        },
-        {
-          "date": "2026-10-09",
-          "downloads": 7630,
-          "fetchedAt": "2026-10-09T16:14:24Z"
-        },
-        {
-          "date": "2026-10-10",
-          "downloads": 10550,
-          "fetchedAt": "2026-10-10T08:14:09Z"
-        },
-        {
-          "date": "2026-10-11",
-          "downloads": 14663,
-          "fetchedAt": "2026-10-11T08:14:35Z"
-        },
-        {
-          "date": "2026-10-12",
-          "downloads": 18869,
-          "fetchedAt": "2026-10-12T08:29:02Z"
-        },
-        {
-          "date": "2026-10-13",
-          "downloads": 25476,
-          "fetchedAt": "2026-10-13T08:20:16Z"
-        },
-        {
-          "date": "2026-10-14",
-          "downloads": 32643,
-          "fetchedAt": "2026-10-14T08:14:59Z"
-        },
-        {
-          "date": "2026-10-15",
-          "downloads": 41547,
-          "fetchedAt": "2026-10-15T08:14:44Z"
-        },
-        {
-          "date": "2026-10-16",
-          "downloads": 50364,
-          "fetchedAt": "2026-10-16T08:14:02Z"
-        },
-        {
-          "date": "2026-10-17",
-          "downloads": 56558,
-          "fetchedAt": "2026-10-17T08:12:27Z"
-        },
-        {
-          "date": "2026-10-18",
-          "downloads": 61255,
-          "fetchedAt": "2026-10-18T08:12:41Z"
-        },
-        {
-          "date": "2026-10-19",
-          "downloads": 68108,
-          "fetchedAt": "2026-10-19T08:19:05Z"
-        },
-        {
-          "date": "2026-10-20",
-          "downloads": 78543,
-          "fetchedAt": "2026-10-20T08:14:12Z"
-        },
-        {
-          "date": "2026-10-21",
-          "downloads": 93282,
-          "fetchedAt": "2026-10-21T14:45:28Z"
-        },
-        {
-          "date": "2026-10-22",
-          "downloads": 102713,
-          "fetchedAt": "2026-10-22T08:14:29Z"
-        },
-        {
-          "date": "2026-10-23",
-          "downloads": 117930,
-          "fetchedAt": "2026-10-23T08:13:48Z"
-        },
-        {
-          "date": "2026-10-24",
-          "downloads": 135608,
-          "fetchedAt": "2026-10-24T08:12:52Z"
-        },
-        {
-          "date": "2026-10-25",
-          "downloads": 151757,
-          "fetchedAt": "2026-10-25T08:12:56Z"
-        },
-        {
-          "date": "2026-10-26",
-          "downloads": 171307,
-          "fetchedAt": "2026-10-26T08:20:34Z"
-        },
-        {
-          "date": "2026-10-27",
-          "downloads": 192999,
-          "fetchedAt": "2026-10-27T08:15:02Z"
-        },
-        {
-          "date": "2026-10-28",
-          "downloads": 214040,
-          "fetchedAt": "2026-10-28T08:10:58Z"
-        },
-        {
-          "date": "2026-10-29",
-          "downloads": 233099,
-          "fetchedAt": "2026-10-29T08:10:54Z"
-        },
-        {
-          "date": "2026-10-30",
-          "downloads": 255545,
-          "fetchedAt": "2026-10-30T08:10:36Z"
-        },
-        {
-          "date": "2026-10-31",
-          "downloads": 277159,
-          "fetchedAt": "2026-10-31T08:07:56Z"
-        },
-        {
-          "date": "2026-11-01",
-          "downloads": 293202,
-          "fetchedAt": "2026-11-01T08:08:07Z"
-        },
-        {
-          "date": "2026-11-02",
-          "downloads": 323931,
-          "fetchedAt": "2026-11-02T17:48:28Z"
-        },
-        {
-          "date": "2026-11-03",
-          "downloads": 356135,
-          "fetchedAt": "2026-11-03T15:49:56Z"
-        },
-        {
-          "date": "2026-11-04",
-          "downloads": 392653,
-          "fetchedAt": "2026-11-04T15:57:31Z"
-        },
-        {
-          "date": "2026-11-06",
-          "downloads": 464113,
-          "fetchedAt": "2026-11-06T15:39:29Z"
-        },
-        {
-          "date": "2026-11-07",
-          "downloads": 491649,
-          "fetchedAt": "2026-11-07T14:40:24Z"
-        },
-        {
-          "date": "2026-11-08",
-          "downloads": 509469,
-          "fetchedAt": "2026-11-08T14:46:13Z"
-        },
-        {
-          "date": "2026-11-10",
-          "downloads": 576549,
-          "fetchedAt": "2026-11-10T16:05:27Z"
-        },
-        {
-          "date": "2026-11-11",
-          "downloads": 616102,
-          "fetchedAt": "2026-11-11T18:16:25Z"
-        },
-        {
-          "date": "2026-11-12",
-          "downloads": 649567,
-          "fetchedAt": "2026-11-12T16:34:28Z"
-        },
-        {
-          "date": "2026-11-13",
-          "downloads": 690688,
-          "fetchedAt": "2026-11-13T15:55:07Z"
-        },
-        {
-          "date": "2026-11-14",
-          "downloads": 723665,
-          "fetchedAt": "2026-11-14T14:45:26Z"
-        },
-        {
-          "date": "2026-11-15",
-          "downloads": 752018,
-          "fetchedAt": "2026-11-15T15:20:48Z"
-        },
-        {
-          "date": "2026-11-16",
-          "downloads": 793457,
-          "fetchedAt": "2026-11-16T17:56:59Z"
-        },
-        {
-          "date": "2026-11-17",
-          "downloads": 840941,
-          "fetchedAt": "2026-11-17T17:22:55Z"
-        },
-        {
-          "date": "2026-11-18",
-          "downloads": 887701,
-          "fetchedAt": "2026-11-18T16:56:54Z"
-        },
-        {
-          "date": "2026-11-19",
-          "downloads": 906570,
-          "fetchedAt": "2026-11-19T01:21:05Z"
-        },
-        {
-          "date": "2026-11-20",
-          "downloads": 986004,
-          "fetchedAt": "2026-11-20T16:42:18Z"
-        },
-        {
-          "date": "2026-11-21",
-          "downloads": 1019409,
-          "fetchedAt": "2026-11-21T18:56:38Z"
-        },
-        {
-          "date": "2026-11-22",
-          "downloads": 1041508,
-          "fetchedAt": "2026-11-22T15:55:39Z"
-        },
-        {
-          "date": "2026-11-23",
-          "downloads": 1081278,
-          "fetchedAt": "2026-11-23T19:50:37Z"
-        },
-        {
-          "date": "2026-11-24",
-          "downloads": 1127202,
-          "fetchedAt": "2026-11-24T19:20:42Z"
-        },
-        {
-          "date": "2026-11-25",
-          "downloads": 1163072,
-          "fetchedAt": "2026-11-25T18:25:42Z"
-        },
-        {
-          "date": "2026-11-26",
-          "downloads": 1199319,
-          "fetchedAt": "2026-11-26T18:07:26Z"
-        },
-        {
-          "date": "2026-11-27",
-          "downloads": 1237357,
-          "fetchedAt": "2026-11-27T23:33:05Z"
-        },
-        {
-          "date": "2026-11-28",
-          "downloads": 1259132,
-          "fetchedAt": "2026-11-28T16:37:59Z"
-        },
-        {
-          "date": "2026-11-29",
-          "downloads": 1291171,
-          "fetchedAt": "2026-11-29T16:43:21Z"
-        },
-        {
-          "date": "2026-11-30",
-          "downloads": 1345732,
-          "fetchedAt": "2026-11-30T20:49:24Z"
-        },
-        {
-          "date": "2026-12-01",
-          "downloads": 1356070,
-          "fetchedAt": "2026-12-01T01:06:19Z"
-        },
-        {
-          "date": "2026-12-05",
-          "downloads": 1594942,
-          "fetchedAt": "2026-12-05T17:49:25Z"
-        },
-        {
-          "date": "2026-12-06",
-          "downloads": 1626747,
-          "fetchedAt": "2026-12-06T16:49:02Z"
-        },
-        {
-          "date": "2026-12-07",
-          "downloads": 1688703,
-          "fetchedAt": "2026-12-07T21:24:44Z"
-        },
-        {
-          "date": "2026-12-08",
-          "downloads": 1699317,
-          "fetchedAt": "2026-12-08T01:18:05Z"
-        },
-        {
-          "date": "2026-12-09",
-          "downloads": 1806075,
-          "fetchedAt": "2026-12-09T23:04:21Z"
-        },
-        {
-          "date": "2026-12-10",
-          "downloads": 1814106,
-          "fetchedAt": "2026-12-10T02:26:26Z"
-        },
-        {
-          "date": "2026-12-11",
-          "downloads": 1861446,
-          "fetchedAt": "2026-12-11T01:05:12Z"
-        },
-        {
-          "date": "2026-12-12",
-          "downloads": 1911611,
-          "fetchedAt": "2026-12-12T01:09:17Z"
-        },
-        {
-          "date": "2026-12-13",
-          "downloads": 1952555,
-          "fetchedAt": "2026-12-13T03:57:00Z"
-        },
-        {
-          "date": "2026-12-14",
-          "downloads": 1988837,
-          "fetchedAt": "2026-12-14T03:17:49Z"
-        },
-        {
-          "date": "2026-12-15",
-          "downloads": 2054273,
-          "fetchedAt": "2026-12-15T04:29:11Z"
-        },
-        {
-          "date": "2026-12-16",
-          "downloads": 2111807,
-          "fetchedAt": "2026-12-16T03:35:09Z"
+          "date": "2026-12-17",
+          "downloads": 2199288,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -49766,6 +49138,12 @@
           "stars": 275,
           "rank": null,
           "installs": null
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 275,
+          "rank": null,
+          "installs": null
         }
       ],
       "downloads": [
@@ -50713,6 +50091,11 @@
           "date": "2026-12-16",
           "downloads": 0,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 0,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -51247,6 +50630,12 @@
           "stars": 237,
           "rank": 5591,
           "installs": 27
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 237,
+          "rank": 5297,
+          "installs": 30
         }
       ],
       "downloads": [
@@ -51658,6 +51047,11 @@
           "date": "2026-12-16",
           "downloads": 132410,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 138448,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -53494,6 +52888,12 @@
           "stars": 139,
           "rank": null,
           "installs": null
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 140,
+          "rank": null,
+          "installs": null
         }
       ],
       "downloads": [
@@ -54441,6 +53841,11 @@
           "date": "2026-12-16",
           "downloads": 849324,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 865412,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -55557,6 +54962,12 @@
           "stars": 91,
           "rank": null,
           "installs": null
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 92,
+          "rank": null,
+          "installs": null
         }
       ],
       "downloads": [
@@ -56356,6 +55767,757 @@
           "date": "2026-12-16",
           "downloads": 0,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 0,
+          "fetchedAt": "2026-12-17T14:52:14Z"
+        }
+      ]
+    },
+    {
+      "repo": "jdx/jactionlint",
+      "name": "jactionlint",
+      "history": [
+        {
+          "date": "2026-10-08",
+          "stars": 27,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-09",
+          "stars": 87,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-10",
+          "stars": 155,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-11",
+          "stars": 193,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-12",
+          "stars": 207,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-13",
+          "stars": 222,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-14",
+          "stars": 226,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-15",
+          "stars": 241,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-16",
+          "stars": 247,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-17",
+          "stars": 257,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-18",
+          "stars": 260,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-19",
+          "stars": 265,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-20",
+          "stars": 270,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-21",
+          "stars": 275,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-22",
+          "stars": 275,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-23",
+          "stars": 276,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-24",
+          "stars": 281,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-25",
+          "stars": 283,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-26",
+          "stars": 287,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-27",
+          "stars": 294,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-28",
+          "stars": 295,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-29",
+          "stars": 296,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-30",
+          "stars": 298,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-10-31",
+          "stars": 302,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-01",
+          "stars": 304,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-02",
+          "stars": 308,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-03",
+          "stars": 311,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-04",
+          "stars": 312,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-05",
+          "stars": 314,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-06",
+          "stars": 316,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-07",
+          "stars": 317,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-08",
+          "stars": 318,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-09",
+          "stars": 321,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-10",
+          "stars": 324,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-11",
+          "stars": 328,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-12",
+          "stars": 332,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-13",
+          "stars": 336,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-14",
+          "stars": 335,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-15",
+          "stars": 337,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-16",
+          "stars": 340,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-17",
+          "stars": 344,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-18",
+          "stars": 345,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-19",
+          "stars": 345,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-20",
+          "stars": 350,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-21",
+          "stars": 351,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-22",
+          "stars": 352,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-23",
+          "stars": 354,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-24",
+          "stars": 359,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-25",
+          "stars": 360,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-26",
+          "stars": 360,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-27",
+          "stars": 361,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-28",
+          "stars": 364,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-29",
+          "stars": 365,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-11-30",
+          "stars": 368,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-01",
+          "stars": 368,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-05",
+          "stars": 373,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-06",
+          "stars": 374,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-07",
+          "stars": 376,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-08",
+          "stars": 376,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-09",
+          "stars": 379,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-10",
+          "stars": 380,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-11",
+          "stars": 381,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-12",
+          "stars": 381,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-13",
+          "stars": 382,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-14",
+          "stars": 382,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-15",
+          "stars": 397,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-16",
+          "stars": 400,
+          "rank": null,
+          "installs": null
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 404,
+          "rank": null,
+          "installs": null
+        }
+      ],
+      "downloads": [
+        {
+          "date": "2026-10-08",
+          "downloads": 4499,
+          "fetchedAt": "2026-10-08T20:35:00Z"
+        },
+        {
+          "date": "2026-10-09",
+          "downloads": 7630,
+          "fetchedAt": "2026-10-09T16:14:24Z"
+        },
+        {
+          "date": "2026-10-10",
+          "downloads": 10550,
+          "fetchedAt": "2026-10-10T08:14:09Z"
+        },
+        {
+          "date": "2026-10-11",
+          "downloads": 14663,
+          "fetchedAt": "2026-10-11T08:14:35Z"
+        },
+        {
+          "date": "2026-10-12",
+          "downloads": 18869,
+          "fetchedAt": "2026-10-12T08:29:02Z"
+        },
+        {
+          "date": "2026-10-13",
+          "downloads": 25476,
+          "fetchedAt": "2026-10-13T08:20:16Z"
+        },
+        {
+          "date": "2026-10-14",
+          "downloads": 32643,
+          "fetchedAt": "2026-10-14T08:14:59Z"
+        },
+        {
+          "date": "2026-10-15",
+          "downloads": 41547,
+          "fetchedAt": "2026-10-15T08:14:44Z"
+        },
+        {
+          "date": "2026-10-16",
+          "downloads": 50364,
+          "fetchedAt": "2026-10-16T08:14:02Z"
+        },
+        {
+          "date": "2026-10-17",
+          "downloads": 56558,
+          "fetchedAt": "2026-10-17T08:12:27Z"
+        },
+        {
+          "date": "2026-10-18",
+          "downloads": 61255,
+          "fetchedAt": "2026-10-18T08:12:41Z"
+        },
+        {
+          "date": "2026-10-19",
+          "downloads": 68108,
+          "fetchedAt": "2026-10-19T08:19:05Z"
+        },
+        {
+          "date": "2026-10-20",
+          "downloads": 78543,
+          "fetchedAt": "2026-10-20T08:14:12Z"
+        },
+        {
+          "date": "2026-10-21",
+          "downloads": 93282,
+          "fetchedAt": "2026-10-21T14:45:28Z"
+        },
+        {
+          "date": "2026-10-22",
+          "downloads": 102713,
+          "fetchedAt": "2026-10-22T08:14:29Z"
+        },
+        {
+          "date": "2026-10-23",
+          "downloads": 117930,
+          "fetchedAt": "2026-10-23T08:13:48Z"
+        },
+        {
+          "date": "2026-10-24",
+          "downloads": 135608,
+          "fetchedAt": "2026-10-24T08:12:52Z"
+        },
+        {
+          "date": "2026-10-25",
+          "downloads": 151757,
+          "fetchedAt": "2026-10-25T08:12:56Z"
+        },
+        {
+          "date": "2026-10-26",
+          "downloads": 171307,
+          "fetchedAt": "2026-10-26T08:20:34Z"
+        },
+        {
+          "date": "2026-10-27",
+          "downloads": 192999,
+          "fetchedAt": "2026-10-27T08:15:02Z"
+        },
+        {
+          "date": "2026-10-28",
+          "downloads": 214040,
+          "fetchedAt": "2026-10-28T08:10:58Z"
+        },
+        {
+          "date": "2026-10-29",
+          "downloads": 233099,
+          "fetchedAt": "2026-10-29T08:10:54Z"
+        },
+        {
+          "date": "2026-10-30",
+          "downloads": 255545,
+          "fetchedAt": "2026-10-30T08:10:36Z"
+        },
+        {
+          "date": "2026-10-31",
+          "downloads": 277159,
+          "fetchedAt": "2026-10-31T08:07:56Z"
+        },
+        {
+          "date": "2026-11-01",
+          "downloads": 293202,
+          "fetchedAt": "2026-11-01T08:08:07Z"
+        },
+        {
+          "date": "2026-11-02",
+          "downloads": 323931,
+          "fetchedAt": "2026-11-02T17:48:28Z"
+        },
+        {
+          "date": "2026-11-03",
+          "downloads": 356135,
+          "fetchedAt": "2026-11-03T15:49:56Z"
+        },
+        {
+          "date": "2026-11-04",
+          "downloads": 392653,
+          "fetchedAt": "2026-11-04T15:57:31Z"
+        },
+        {
+          "date": "2026-11-06",
+          "downloads": 464113,
+          "fetchedAt": "2026-11-06T15:39:29Z"
+        },
+        {
+          "date": "2026-11-07",
+          "downloads": 491649,
+          "fetchedAt": "2026-11-07T14:40:24Z"
+        },
+        {
+          "date": "2026-11-08",
+          "downloads": 509469,
+          "fetchedAt": "2026-11-08T14:46:13Z"
+        },
+        {
+          "date": "2026-11-10",
+          "downloads": 576549,
+          "fetchedAt": "2026-11-10T16:05:27Z"
+        },
+        {
+          "date": "2026-11-11",
+          "downloads": 616102,
+          "fetchedAt": "2026-11-11T18:16:25Z"
+        },
+        {
+          "date": "2026-11-12",
+          "downloads": 649567,
+          "fetchedAt": "2026-11-12T16:34:28Z"
+        },
+        {
+          "date": "2026-11-13",
+          "downloads": 690688,
+          "fetchedAt": "2026-11-13T15:55:07Z"
+        },
+        {
+          "date": "2026-11-14",
+          "downloads": 723665,
+          "fetchedAt": "2026-11-14T14:45:26Z"
+        },
+        {
+          "date": "2026-11-15",
+          "downloads": 752018,
+          "fetchedAt": "2026-11-15T15:20:48Z"
+        },
+        {
+          "date": "2026-11-16",
+          "downloads": 793457,
+          "fetchedAt": "2026-11-16T17:56:59Z"
+        },
+        {
+          "date": "2026-11-17",
+          "downloads": 840941,
+          "fetchedAt": "2026-11-17T17:22:55Z"
+        },
+        {
+          "date": "2026-11-18",
+          "downloads": 887701,
+          "fetchedAt": "2026-11-18T16:56:54Z"
+        },
+        {
+          "date": "2026-11-19",
+          "downloads": 906570,
+          "fetchedAt": "2026-11-19T01:21:05Z"
+        },
+        {
+          "date": "2026-11-20",
+          "downloads": 986004,
+          "fetchedAt": "2026-11-20T16:42:18Z"
+        },
+        {
+          "date": "2026-11-21",
+          "downloads": 1019409,
+          "fetchedAt": "2026-11-21T18:56:38Z"
+        },
+        {
+          "date": "2026-11-22",
+          "downloads": 1041508,
+          "fetchedAt": "2026-11-22T15:55:39Z"
+        },
+        {
+          "date": "2026-11-23",
+          "downloads": 1081278,
+          "fetchedAt": "2026-11-23T19:50:37Z"
+        },
+        {
+          "date": "2026-11-24",
+          "downloads": 1127202,
+          "fetchedAt": "2026-11-24T19:20:42Z"
+        },
+        {
+          "date": "2026-11-25",
+          "downloads": 1163072,
+          "fetchedAt": "2026-11-25T18:25:42Z"
+        },
+        {
+          "date": "2026-11-26",
+          "downloads": 1199319,
+          "fetchedAt": "2026-11-26T18:07:26Z"
+        },
+        {
+          "date": "2026-11-27",
+          "downloads": 1237357,
+          "fetchedAt": "2026-11-27T23:33:05Z"
+        },
+        {
+          "date": "2026-11-28",
+          "downloads": 1259132,
+          "fetchedAt": "2026-11-28T16:37:59Z"
+        },
+        {
+          "date": "2026-11-29",
+          "downloads": 1291171,
+          "fetchedAt": "2026-11-29T16:43:21Z"
+        },
+        {
+          "date": "2026-11-30",
+          "downloads": 1345732,
+          "fetchedAt": "2026-11-30T20:49:24Z"
+        },
+        {
+          "date": "2026-12-01",
+          "downloads": 1356070,
+          "fetchedAt": "2026-12-01T01:06:19Z"
+        },
+        {
+          "date": "2026-12-05",
+          "downloads": 1594942,
+          "fetchedAt": "2026-12-05T17:49:25Z"
+        },
+        {
+          "date": "2026-12-06",
+          "downloads": 1626747,
+          "fetchedAt": "2026-12-06T16:49:02Z"
+        },
+        {
+          "date": "2026-12-07",
+          "downloads": 1688703,
+          "fetchedAt": "2026-12-07T21:24:44Z"
+        },
+        {
+          "date": "2026-12-08",
+          "downloads": 1699317,
+          "fetchedAt": "2026-12-08T01:18:05Z"
+        },
+        {
+          "date": "2026-12-09",
+          "downloads": 1806075,
+          "fetchedAt": "2026-12-09T23:04:21Z"
+        },
+        {
+          "date": "2026-12-10",
+          "downloads": 1814106,
+          "fetchedAt": "2026-12-10T02:26:26Z"
+        },
+        {
+          "date": "2026-12-11",
+          "downloads": 1861446,
+          "fetchedAt": "2026-12-11T01:05:12Z"
+        },
+        {
+          "date": "2026-12-12",
+          "downloads": 1911611,
+          "fetchedAt": "2026-12-12T01:09:17Z"
+        },
+        {
+          "date": "2026-12-13",
+          "downloads": 1952555,
+          "fetchedAt": "2026-12-13T03:57:00Z"
+        },
+        {
+          "date": "2026-12-14",
+          "downloads": 1988837,
+          "fetchedAt": "2026-12-14T03:17:49Z"
+        },
+        {
+          "date": "2026-12-15",
+          "downloads": 2054273,
+          "fetchedAt": "2026-12-15T04:29:11Z"
+        },
+        {
+          "date": "2026-12-16",
+          "downloads": 2111807,
+          "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 2199294,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -56800,6 +56962,12 @@
           "stars": 53,
           "rank": null,
           "installs": null
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 53,
+          "rank": null,
+          "installs": null
         }
       ],
       "downloads": [
@@ -57151,6 +57319,11 @@
           "date": "2026-12-16",
           "downloads": 175773,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 177823,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     },
@@ -59737,6 +59910,12 @@
           "stars": 47,
           "rank": 105,
           "installs": 19450
+        },
+        {
+          "date": "2026-12-17",
+          "stars": 47,
+          "rank": 105,
+          "installs": 19506
         }
       ],
       "downloads": [
@@ -60680,6 +60859,11 @@
           "date": "2026-12-16",
           "downloads": 4864124,
           "fetchedAt": "2026-12-16T03:35:09Z"
+        },
+        {
+          "date": "2026-12-17",
+          "downloads": 4932275,
+          "fetchedAt": "2026-12-17T14:52:14Z"
         }
       ]
     }
@@ -63390,6 +63574,10 @@
             {
               "date": "2026-12-16",
               "value": 1435
+            },
+            {
+              "date": "2026-12-17",
+              "value": 1437
             }
           ]
         },
@@ -69119,6 +69307,10 @@
             {
               "date": "2026-12-16",
               "value": 15734
+            },
+            {
+              "date": "2026-12-17",
+              "value": 15737
             }
           ]
         },
@@ -72224,6 +72416,10 @@
             {
               "date": "2026-12-16",
               "value": 8953
+            },
+            {
+              "date": "2026-12-17",
+              "value": 8963
             }
           ]
         },
@@ -77953,6 +78149,10 @@
             {
               "date": "2026-12-16",
               "value": 9112
+            },
+            {
+              "date": "2026-12-17",
+              "value": 9117
             }
           ]
         }
@@ -79059,6 +79259,10 @@
             {
               "date": "2026-12-16",
               "value": 2492
+            },
+            {
+              "date": "2026-12-17",
+              "value": 2497
             }
           ]
         },
@@ -80160,6 +80364,10 @@
             {
               "date": "2026-12-16",
               "value": 24064
+            },
+            {
+              "date": "2026-12-17",
+              "value": 24075
             }
           ]
         }
@@ -81130,6 +81338,10 @@
             {
               "date": "2026-12-16",
               "value": 2094
+            },
+            {
+              "date": "2026-12-17",
+              "value": 2097
             }
           ]
         },
@@ -83982,6 +84194,10 @@
             },
             {
               "date": "2026-12-16",
+              "value": 580
+            },
+            {
+              "date": "2026-12-17",
               "value": 580
             }
           ]
@@ -86836,6 +87052,10 @@
             {
               "date": "2026-12-16",
               "value": 10309
+            },
+            {
+              "date": "2026-12-17",
+              "value": 10309
             }
           ]
         },
@@ -89681,6 +89901,10 @@
             {
               "date": "2026-12-16",
               "value": 37270
+            },
+            {
+              "date": "2026-12-17",
+              "value": 37278
             }
           ]
         },
@@ -92526,6 +92750,10 @@
             {
               "date": "2026-12-16",
               "value": 41452
+            },
+            {
+              "date": "2026-12-17",
+              "value": 41450
             }
           ]
         },
@@ -95371,6 +95599,10 @@
             {
               "date": "2026-12-16",
               "value": 8157
+            },
+            {
+              "date": "2026-12-17",
+              "value": 8156
             }
           ]
         },
@@ -98216,6 +98448,10 @@
             {
               "date": "2026-12-16",
               "value": 97313
+            },
+            {
+              "date": "2026-12-17",
+              "value": 97335
             }
           ]
         },
@@ -101061,6 +101297,10 @@
             {
               "date": "2026-12-16",
               "value": 109143
+            },
+            {
+              "date": "2026-12-17",
+              "value": 109142
             }
           ]
         },
@@ -101629,6 +101869,10 @@
             },
             {
               "date": "2026-12-16",
+              "value": 4483
+            },
+            {
+              "date": "2026-12-17",
               "value": 4483
             }
           ]
