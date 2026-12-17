@@ -216,6 +216,9 @@ export async function processJob(
   }
 
   if ("ok" in result) {
+    // Written once: a job that overlapped this one may have stored the
+    // list since the check above, and a stored list is never replaced.
+    // A refused write (`null`) means it is there.
     await env.DATA_BUCKET.put(
       listKey(sha256, format),
       await gzip(JSON.stringify(result.ok)),
@@ -223,6 +226,7 @@ export async function processJob(
         // Stored as gzip bytes, not as gzip-encoded JSON, so R2 never
         // decodes it on the way out; the endpoint gunzips it.
         httpMetadata: { contentType: "application/gzip" },
+        onlyIf: { etagDoesNotMatch: "*" },
       },
     );
     return done("listed");

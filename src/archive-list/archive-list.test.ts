@@ -743,6 +743,21 @@ describe("processJob", () => {
     assert.ok(!allowedUrl(codeload));
   });
 
+  it("never replaces a list an overlapping job stored", needsWasm, async () => {
+    const artifact = gzipSync(tar({ "tool-1.0/bin/tool": "#!/bin/sh\n" }));
+    const sha = sha256(artifact);
+    const bucket = new FakeBucket();
+    await bucket.put(listKey(sha, "tar.gz"), "stored by the first job");
+    const first = bucket.objects.get(listKey(sha, "tar.gz"))?.bytes;
+    // This job checked before the other one stored its list.
+    bucket.head = async () => null;
+    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const d = deps({ [URL_OK]: bytesResponse(artifact) });
+    const job = { sha256: sha, format: "tar.gz", url: URL_OK };
+    assert.equal(await processJob(job, 1, env, d), "listed");
+    assert.deepEqual(bucket.objects.get(listKey(sha, "tar.gz"))?.bytes, first);
+  });
+
   it("gives up on a download slower than its deadline", needsWasm, async () => {
     const sha = "5".repeat(64);
     const bucket = new FakeBucket();
