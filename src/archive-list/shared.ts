@@ -60,6 +60,9 @@ const GITHUB_HOSTS = [
   "release-assets.githubusercontent.com",
 ];
 
+/** The default GitLab and Forgejo download hosts. */
+const FORGE_HOSTS = ["code.forgejo.org", "codeberg.org", "gitlab.com"];
+
 /**
  * Hosts a download may be redirected to but that mise never asks about:
  * GitHub sends `github.com/<owner>/<repo>/archive/...` source archives to
@@ -69,14 +72,19 @@ const REDIRECT_ONLY_HOSTS = ["codeload.github.com"];
 
 /**
  * Whether an artifact at `url` may be listed: https, no login or port, on
- * GitHub or a host the aqua registry downloads from. The same rule as
- * `mise_archive_list::allowed_url`, which mise applies before asking; a test
- * compares the two through the Wasm module.
+ * GitHub, on a default GitLab or Forgejo download host, or on a host the aqua
+ * registry downloads from. The same rule as `mise_archive_list::allowed_url`,
+ * which mise applies before asking; a test compares the two through the Wasm
+ * module.
  */
 export function allowedUrl(url: string): boolean {
   const host = httpsHost(url);
   if (host === null) return false;
-  return GITHUB_HOSTS.includes(host) || sortedIncludes(AQUA_HOSTS, host);
+  return (
+    GITHUB_HOSTS.includes(host) ||
+    FORGE_HOSTS.includes(host) ||
+    sortedIncludes(AQUA_HOSTS, host)
+  );
 }
 
 /**

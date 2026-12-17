@@ -29,8 +29,8 @@ process.stdout
 // at jdx/mise ${rev}. Do not edit.
 //
 // The download hosts of the aqua registry mise vendors, sorted. mise asks for
-// archive lists only of artifacts on these hosts or GitHub, and the Worker
-// fetches only from them.
+// archive lists of artifacts on these hosts, GitHub, or a default GitLab or
+// Forgejo download host, and the Worker fetches only from those.
 export const AQUA_HOSTS: readonly string[] = [
 ${list.map((host) => `  ${JSON.stringify(host)},`).join("\n")}
 ];

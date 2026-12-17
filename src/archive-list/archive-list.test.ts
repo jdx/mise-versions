@@ -143,19 +143,40 @@ function tar(files: Record<string, string>): Uint8Array {
 const URL_OK = "https://github.com/o/r/releases/download/v1/tool.tar.gz";
 
 describe("allowedUrl", () => {
-  it("allows https URLs on GitHub and aqua hosts only", () => {
+  it("allows https URLs on GitHub, default forges, and aqua hosts only", () => {
     assert.ok(allowedUrl(URL_OK));
     assert.ok(
       allowedUrl("https://dl.k8s.io/release/v1.30.0/bin/linux/amd64/kubectl"),
     );
     assert.ok(allowedUrl("https://GitHub.com/o/r/releases/download/v1/x"));
     assert.ok(allowedUrl("https://release-assets.githubusercontent.com/x"));
+    assert.ok(
+      allowedUrl(
+        "https://gitlab.com/gitlab-org/cli/-/releases/v1.50.0/downloads/glab_1.50.0_linux_amd64.tar.gz",
+      ),
+    );
+    assert.ok(
+      allowedUrl(
+        "https://codeberg.org/mergiraf/mergiraf/releases/download/v0.20.0/mergiraf_x86_64-unknown-linux-gnu.tar.gz",
+      ),
+    );
+    assert.ok(
+      allowedUrl(
+        "https://code.forgejo.org/forgejo/runner/releases/download/v12.13.3/forgejo-runner-12.13.3-linux-amd64",
+      ),
+    );
     assert.ok(!allowedUrl("http://github.com/o/r/releases/download/v1/x"));
     assert.ok(!allowedUrl("https://internal.example.com/tool.tar.gz"));
     assert.ok(!allowedUrl("https://ci:token@github.com/o/r/x"));
     assert.ok(!allowedUrl("https://github.com:8443/o/r/x"));
     assert.ok(!allowedUrl("https://"));
     assert.ok(!allowedUrl("https://github.com.evil.example/x"));
+    assert.ok(
+      !allowedUrl(
+        "https://gitlab.example.com/o/r/-/releases/v1/downloads/tool.tar.gz",
+      ),
+    );
+    assert.ok(!allowedUrl("https://codeberg.org.evil.example/x.tar.gz"));
   });
 
   it("knows the aqua hosts, sorted", () => {
@@ -182,6 +203,10 @@ describe("allowedUrl", () => {
       "https:///x",
       "github.com/x",
       "https://objects.githubusercontent.com/x",
+      "https://gitlab.com/o/r/-/releases/v1/downloads/tool.tar.gz",
+      "https://codeberg.org/o/r/releases/download/v1/tool.tar.gz",
+      "https://code.forgejo.org/o/r/releases/download/v1/tool",
+      "https://gitlab.example.com/o/r/-/releases/v1/downloads/tool.tar.gz",
     ];
     for (const url of urls) {
       assert.equal(allowedUrl(url), reader.allowed(url, AQUA_HOSTS), url);
