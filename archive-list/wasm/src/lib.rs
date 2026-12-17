@@ -4,16 +4,25 @@
 //!
 //! Strings and byte arrays go in through memory from [`alloc`], and each call
 //! that returns text leaves it in a buffer read with [`result_ptr`] and the
-//! returned length. One instance serves one artifact: the Worker makes a new
-//! one per job, so the memory of a large artifact is not kept.
+//! returned length. An artifact is listed as it downloads: [`start`], then
+//! [`feed`] for each chunk, then [`finish`]. One instance serves one
+//! artifact: the Worker makes a new one per job.
 
 use std::cell::RefCell;
 
-use mise_archive_list::{Format, allowed_url, list_checked, registry_hosts};
+use mise_archive_list::{Format, Lister, allowed_url, registry_hosts};
 use serde_json::json;
+
+/// The artifact being listed.
+enum Listing {
+    Started(Lister),
+    /// A format this reader does not know, reported by [`finish`].
+    UnknownFormat(String),
+}
 
 thread_local! {
     static RESULT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static LISTING: RefCell<Option<Listing>> = const { RefCell::new(None) };
 }
 
 /// `len` zeroed bytes for the caller to fill; free them with [`dealloc`].
@@ -57,34 +66,67 @@ unsafe fn text<'a>(ptr: *const u8, len: usize) -> &'a str {
     std::str::from_utf8(unsafe { bytes(ptr, len) }).unwrap_or_default()
 }
 
-/// Lists the artifact at `data` read as the format named at `format`, after
-/// checking its sha256 against the hex at `sha256`. The result is JSON:
-/// `{"ok": <list>}` or `{"error": {"kind": ..., "message": ...}}`, with the
-/// kinds of `mise_archive_list::Error::kind`.
+/// Starts listing an artifact read as the format named at `format`, whose
+/// sha256 should be the hex at `sha256`. `size` is its length when known (a
+/// Content-Length), else negative. Replaces an artifact already started.
 ///
 /// # Safety
 ///
 /// Each pointer and length must describe memory from [`alloc`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn list(
+pub unsafe extern "C" fn start(
     format: *const u8,
     format_len: usize,
-    data: *const u8,
-    data_len: usize,
     sha256: *const u8,
     sha256_len: usize,
-) -> usize {
+    size: f64,
+) {
     let format_name = unsafe { text(format, format_len) };
-    let result = match Format::from_name(format_name) {
-        None => {
-            json!({"error": {"kind": "unsupported", "message": format!("format {format_name:?}")}})
+    let listing = match Format::from_name(format_name) {
+        Some(format) => {
+            // A Content-Length is a whole number well within f64's range.
+            let size = (size >= 0.0).then_some(size as u64);
+            Listing::Started(Lister::new(
+                format,
+                unsafe { text(sha256, sha256_len) },
+                size,
+            ))
         }
-        Some(format) => match list_checked(format, unsafe { bytes(data, data_len) }, unsafe {
-            text(sha256, sha256_len)
-        }) {
+        None => Listing::UnknownFormat(format_name.to_string()),
+    };
+    LISTING.set(Some(listing));
+}
+
+/// Feeds the next `len` bytes of the artifact, at `data`. The memory can be
+/// reused for the next chunk once this returns.
+///
+/// # Safety
+///
+/// The pointer and length must describe memory from [`alloc`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn feed(data: *const u8, len: usize) {
+    let chunk = unsafe { bytes(data, len) };
+    LISTING.with_borrow_mut(|listing| {
+        if let Some(Listing::Started(lister)) = listing {
+            lister.feed(chunk);
+        }
+    });
+}
+
+/// Ends the artifact [`start`] began and lists it. The result is JSON:
+/// `{"ok": <list>}` or `{"error": {"kind": ..., "message": ...}}`, with the
+/// kinds of `mise_archive_list::Error::kind`. A checksum that does not match
+/// is reported before anything else.
+#[unsafe(no_mangle)]
+pub extern "C" fn finish() -> usize {
+    let error = |kind: &str, message: String| json!({"error": {"kind": kind, "message": message}});
+    let result = match LISTING.take() {
+        Some(Listing::Started(lister)) => match lister.finish() {
             Ok(list) => json!({ "ok": list }),
-            Err(err) => json!({"error": {"kind": err.kind(), "message": err.to_string()}}),
+            Err(err) => error(err.kind(), err.to_string()),
         },
+        Some(Listing::UnknownFormat(name)) => error("unsupported", format!("format {name:?}")),
+        None => error("invalid", "no artifact was started".to_string()),
     };
     set_result(result.to_string())
 }

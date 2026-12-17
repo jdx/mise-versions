@@ -44,11 +44,24 @@ export const ARCHIVE_FORMATS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The largest artifact the consumer downloads. Workers have 128 MB of memory
- * and the artifact is held once, in the Wasm module's memory; larger ones are
- * unpacked by mise itself.
+ * The largest artifact the consumer downloads. It is listed as it streams in
+ * and never held, so what bounds it is the time a download and its decoding
+ * take (see `DOWNLOAD_TIMEOUT_MS` in consumer.ts). Larger ones are unpacked by
+ * mise itself.
  */
-export const MAX_ARTIFACT_BYTES = 64 * 1024 * 1024;
+export const MAX_ARTIFACT_BYTES = 256 * 1024 * 1024;
+
+/**
+ * The largest zip the consumer downloads. A zip names its entries at its end,
+ * so it is held whole in the Wasm module's memory, and Workers have 128 MB.
+ * mise's reader refuses a larger one too (`mise_archive_list::MAX_ZIP_BYTES`).
+ */
+export const MAX_ZIP_BYTES = 64 * 1024 * 1024;
+
+/** The most bytes the consumer downloads of an artifact in `format`. */
+export function maxArtifactBytes(format: string): number {
+  return format === "zip" ? MAX_ZIP_BYTES : MAX_ARTIFACT_BYTES;
+}
 
 /** How long a queued artifact is not queued again. */
 export const PENDING_TTL_MS = 60 * 60 * 1000;
@@ -231,7 +244,7 @@ export async function urlFailureKey(
 }
 
 /**
- * Why an artifact has no list. The first four are the reader's
+ * Why an artifact has no list. The first five are the reader's
  * (`mise_archive_list::Error::kind`); the consumer adds the others.
  */
 export type FailureKind =
@@ -239,6 +252,7 @@ export type FailureKind =
   | "too_large"
   | "invalid"
   | "checksum_mismatch"
+  | "unstreamable"
   | "fetch_failed"
   | "error";
 

@@ -6,8 +6,9 @@
 // - 200: the list, as JSON. Immutable, so cached at the edge and by clients.
 // - 202: not listed yet. It is queued for the consumer, so a later request
 //   gets the list; mise unpacks the artifact itself meanwhile.
-// - 404 (unsupported, too large, unreadable), 422 (the URL's bytes do not
-//   match the checksum), 502 (the download failed): a recorded failure.
+// - 404 (unsupported, too large, unreadable, not readable as it streams),
+//   422 (the URL's bytes do not match the checksum), 502 (the download
+//   failed): a recorded failure.
 // - 400, 403 (a URL mise would not send), 429 (too many misses from one
 //   client), 503 (no queue configured).
 //
@@ -54,6 +55,7 @@ const FAILURE_STATUS: Record<string, number> = {
   unsupported: 404,
   too_large: 404,
   invalid: 404,
+  unstreamable: 404,
   checksum_mismatch: 422,
   fetch_failed: 502,
   error: 502,
