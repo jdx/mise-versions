@@ -12,6 +12,10 @@ import {
   setupAnalytics,
 } from "../../../../../../src/analytics";
 import { rotateGitHubLatestReleaseGenerations } from "../../../../lib/github/release-generation";
+import {
+  findNewReleases,
+  prewarmNewReleases,
+} from "../../../../lib/archive-list-prewarm";
 
 interface VersionData {
   version: string;
@@ -107,6 +111,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
     for (const row of countResults.results) {
       beforeCounts.set(row.tool_id, row.count);
     }
+  }
+
+  // New GitHub releases, read before the upserts below make them known: their
+  // artifacts are queued for archive listing once the catalog is synced.
+  let newReleases: Awaited<ReturnType<typeof findNewReleases>> = [];
+  try {
+    newReleases = await findNewReleases(d1, toolIdMap, body.tools);
+  } catch (e) {
+    console.error("Failed to find new releases to pre-warm:", e);
   }
 
   let toolsProcessed = 0;
@@ -271,6 +284,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
     body.tools,
   );
 
+  // Pre-warm archive lists for `mise lock` (src/archive-list/prewarm.ts).
+  const archiveListPrewarm = await prewarmNewReleases(env, newReleases);
+
   return jsonResponse({
     success: true,
     tools_processed: toolsProcessed,
@@ -278,6 +294,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     versions_deleted: versionsDeleted,
     new_versions: newVersionsTotal,
     latest_cache_generations: latestCacheGenerations,
+    archive_list_prewarm: archiveListPrewarm,
     errors,
   });
 };

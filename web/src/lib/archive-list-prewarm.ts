@@ -1,0 +1,69 @@
+import {
+  type PrewarmEnv,
+  type PrewarmRelease,
+  type PrewarmResult,
+  type SyncedVersion,
+  prewarmReleases,
+  recentReleases,
+} from "../../../src/archive-list/prewarm";
+import { getCachedGitHubRelease } from "./github/mirror";
+
+// The catalog sync's part in pre-warming archive lists (see
+// src/archive-list/prewarm.ts): which of the synced versions are new
+// releases, and their assets from GitHub.
+
+/** Pairs checked per D1 query: two bound parameters each, under D1's 100. */
+const PAIRS_PER_QUERY = 40;
+/** Recent versions checked per sync, newest first. */
+const MAX_CANDIDATES = 200;
+
+/**
+ * The recent GitHub releases among `tools`' versions that the catalog does
+ * not have yet. Call before the sync writes them.
+ */
+export async function findNewReleases(
+  d1: D1Database,
+  toolIds: Map<string, number>,
+  tools: { tool: string; versions: SyncedVersion[] }[],
+  now = Date.now(),
+): Promise<PrewarmRelease[]> {
+  const candidates = recentReleases(tools, now)
+    .filter((release) => toolIds.has(release.tool))
+    .slice(0, MAX_CANDIDATES);
+  const known = new Set<string>();
+  for (let i = 0; i < candidates.length; i += PAIRS_PER_QUERY) {
+    const chunk = candidates.slice(i, i + PAIRS_PER_QUERY);
+    const rows = await d1
+      .prepare(
+        `SELECT tool_id, version FROM versions WHERE ${chunk
+          .map(() => "(tool_id = ? AND version = ?)")
+          .join(" OR ")}`,
+      )
+      .bind(...chunk.flatMap((c) => [toolIds.get(c.tool)!, c.version]))
+      .all<{ tool_id: number; version: string }>();
+    for (const row of rows.results) known.add(`${row.tool_id}\0${row.version}`);
+  }
+  return candidates.filter(
+    (c) => !known.has(`${toolIds.get(c.tool)!}\0${c.version}`),
+  );
+}
+
+/** Queues the listable artifacts of `releases`; never throws. */
+export async function prewarmNewReleases(
+  env: PrewarmEnv & { DB: D1Database; GITHUB_CACHE: KVNamespace },
+  releases: PrewarmRelease[],
+): Promise<PrewarmResult | { error: string }> {
+  try {
+    return await prewarmReleases(
+      env,
+      releases,
+      async ({ owner, repo, tag }) =>
+        (await getCachedGitHubRelease(env, owner, repo, tag)).assets,
+      Date.now(),
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("archive_list_prewarm_failed", { error: message });
+    return { error: message };
+  }
+}

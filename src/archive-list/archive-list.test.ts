@@ -9,6 +9,23 @@ import { AQUA_HOSTS } from "./aqua-hosts.js";
 import { type ConsumerDeps, MAX_ATTEMPTS, processJob } from "./consumer.js";
 import { handleArchiveListRequest } from "./endpoint.js";
 import {
+  PREWARM_HORIZON_MS,
+  PREWARM_MAX_AGE_MS,
+  PREWARM_MAX_JOBS,
+  PREWARM_MAX_JOBS_PER_RELEASE,
+  PREWARM_MAX_RELEASES,
+  PREWARM_SCHEDULE_KEY,
+  PREWARM_SPACING_SECONDS,
+  type PrewarmRelease,
+  type ReleaseAsset,
+  artifactFormat,
+  forLockedPlatform,
+  prewarmReleases,
+  recentReleases,
+  releaseFromUrl,
+  releaseJobs,
+} from "./prewarm.js";
+import {
   MAX_ARTIFACT_BYTES,
   PENDING_TTL_MS,
   allowedUrl,
@@ -891,5 +908,431 @@ describe("processJob", () => {
     assert.ok(cancelled, "the body is cancelled, not read");
     const marker = await bucket.get(await urlFailureKey(sha, "zip", URL_OK));
     assert.equal(JSON.parse(await marker!.text()).kind, "too_large");
+  });
+});
+
+describe("pre-warming", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const download = (tag: string, name: string) =>
+    `https://github.com/jdx/hk/releases/download/${tag}/${name}`;
+  const asset = (
+    name: string,
+    digest: string | null = `sha256:${sha256(name)}`,
+    tag = "v2.17.0",
+  ): ReleaseAsset => ({
+    name,
+    browser_download_url: download(tag, name),
+    digest,
+  });
+
+  it("reads a release URL's owner, repo and tag", () => {
+    assert.deepEqual(
+      releaseFromUrl("https://github.com/jdx/hk/releases/tag/v2.17.0"),
+      { owner: "jdx", repo: "hk", tag: "v2.17.0" },
+    );
+    assert.deepEqual(
+      releaseFromUrl(
+        "https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%402.3.0",
+      ),
+      { owner: "biomejs", repo: "biome", tag: "@biomejs/biome@2.3.0" },
+    );
+    for (const url of [
+      null,
+      "",
+      "https://gitlab.com/o/r/releases/tag/v1",
+      "http://github.com/o/r/releases/tag/v1",
+      "https://github.com/o/r/releases/download/v1/x.zip",
+      "https://github.com/../r/releases/tag/v1",
+      "https://github.com/o/r/releases/tag/v1?x=1",
+      "https://github.com/o/r/releases/tag/a%20b",
+    ]) {
+      assert.equal(releaseFromUrl(url), null, String(url));
+    }
+  });
+
+  it("picks recent, non-prerelease GitHub releases, newest first", () => {
+    const at = (ms: number) => new Date(ms).toISOString();
+    const releases = recentReleases(
+      [
+        {
+          tool: "hk",
+          versions: [
+            {
+              version: "2.16.0",
+              created_at: at(now - 2 * DAY_MS),
+              release_url: "https://github.com/jdx/hk/releases/tag/v2.16.0",
+            },
+            {
+              version: "2.17.0",
+              created_at: at(now - 60_000),
+              release_url: "https://github.com/jdx/hk/releases/tag/v2.17.0",
+            },
+            {
+              version: "1.0.0",
+              created_at: at(now - PREWARM_MAX_AGE_MS - 1),
+              release_url: "https://github.com/jdx/hk/releases/tag/v1.0.0",
+            },
+            {
+              version: "2.18.0-rc.1",
+              created_at: at(now - 60_000),
+              release_url:
+                "https://github.com/jdx/hk/releases/tag/v2.18.0-rc.1",
+              prerelease: true,
+            },
+            { version: "2.15.0", created_at: null },
+          ],
+        },
+        {
+          tool: "node",
+          versions: [{ version: "25.0.0", created_at: at(now - 60_000) }],
+        },
+      ],
+      now,
+    );
+    assert.deepEqual(
+      releases.map((r) => `${r.tool}@${r.version} ${r.tag}`),
+      ["hk@2.17.0 v2.17.0", "hk@2.16.0 v2.16.0"],
+    );
+  });
+
+  it("reads formats from file names as mise does", () => {
+    const cases: [string, string | null][] = [
+      ["hk-x86_64-unknown-linux-gnu.tar.gz", "tar.gz"],
+      ["hk-aarch64-apple-darwin.TGZ", "tar.gz"],
+      ["tool-1.2.3-linux-x64.tar.xz", "tar.xz"],
+      ["tool-linux-x64.tbz", "tar.bz2"],
+      ["tool-linux-x64.tar.zst", "tar.zst"],
+      ["tool-linux-x64.tar", "tar"],
+      ["tool-windows-x64.zip", "zip"],
+      ["tool-linux-x64.gz", "gz"],
+      ["tool-linux-x64.zst", "zst"],
+      ["tool_linux_amd64", "raw"],
+      ["tool-1.2.3-linux-amd64", "raw"],
+      ["tool-windows-amd64.exe", "raw"],
+      ["tool-linux-x64.tar.br", null],
+      ["tool-windows-x64.7z", null],
+      ["tool-windows-x64.msi", null],
+      ["tool-linux-x64.tar.gz.sha256", null],
+      ["tool-linux-x64.tar.gz.sig", null],
+      ["tool_linux_amd64.deb", null],
+      ["tool-macos.dmg", null],
+    ];
+    for (const [name, format] of cases) {
+      assert.equal(artifactFormat(name), format, name);
+    }
+  });
+
+  it("keeps the platforms mise locks by default", () => {
+    for (const name of [
+      "hk-x86_64-unknown-linux-gnu.tar.gz",
+      "hk-aarch64-unknown-linux-musl.tar.gz",
+      "hk-aarch64-apple-darwin.tar.gz",
+      "tool_Darwin_x86_64.tar.gz",
+      "tool-macos-universal.zip",
+      "tool-x86_64-pc-windows-msvc.zip",
+      "tool_windows_amd64.exe",
+      "tool-linux.tar.gz",
+      "tool-linux64",
+    ]) {
+      assert.ok(forLockedPlatform(name), name);
+    }
+    for (const name of [
+      "tool-1.0.0.tar.gz",
+      "tool-src.tar.gz",
+      "tool-freebsd-amd64.tar.gz",
+      "tool-linux-386.tar.gz",
+      "tool-linux-armv7.tar.gz",
+      "tool-linux-arm.tar.gz",
+      "tool-i686-pc-windows-msvc.zip",
+      "tool-linux-ppc64le.tar.gz",
+      "tool-linux-s390x.tar.gz",
+      "tool-linux-riscv64.tar.gz",
+      "tool-x86_64-unknown-linux-gnu-debug.tar.gz",
+      "tool-aarch64-apple-darwin.dSYM.zip",
+      "tool-android-arm64.tar.gz",
+    ]) {
+      assert.ok(!forLockedPlatform(name), name);
+    }
+  });
+
+  it("queues only artifacts with a GitHub digest that mise would ask about", () => {
+    const listed = asset("hk-x86_64-unknown-linux-gnu.tar.gz");
+    const jobs = releaseJobs([
+      listed,
+      asset("hk-aarch64-apple-darwin.tar.gz", null),
+      asset("hk-aarch64-apple-darwin.zip", "sha512:" + "ab".repeat(64)),
+      asset("hk-x86_64-pc-windows-msvc.zip", "sha256:xyz"),
+      asset("hk-x86_64-unknown-linux-gnu.tar.gz.sha256"),
+      asset("hk-x86_64-unknown-freebsd.tar.gz"),
+      asset("hk-1.0.0.tar.gz"),
+      {
+        ...asset("hk-x86_64-unknown-linux-musl.tar.gz"),
+        browser_download_url: "https://example.com/hk-linux-musl.tar.gz",
+      },
+      {
+        ...asset("hk-aarch64-unknown-linux-gnu.tar.gz"),
+        browser_download_url:
+          download("v2.17.0", "hk-aarch64-unknown-linux-gnu.tar.gz") + "?x=1",
+      },
+    ]);
+    assert.deepEqual(jobs, [
+      {
+        sha256: sha256(listed.name),
+        format: "tar.gz",
+        url: listed.browser_download_url,
+      },
+    ]);
+  });
+
+  it("queues at most a few artifacts per release", () => {
+    const assets = Array.from({ length: 30 }, (_, i) =>
+      asset(`tool-${i}-linux-x64.tar.gz`),
+    );
+    assert.equal(releaseJobs(assets).length, PREWARM_MAX_JOBS_PER_RELEASE);
+  });
+
+  const release = (tag: string, tool = "hk"): PrewarmRelease => ({
+    tool,
+    version: tag.replace(/^v/, ""),
+    owner: "jdx",
+    repo: tool,
+    tag,
+    createdAt: now,
+  });
+
+  function setup() {
+    const bucket = new FakeBucket();
+    const sent: { job: unknown; delaySeconds?: number }[] = [];
+    const env = {
+      ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket,
+      ARCHIVE_LIST_QUEUE: {
+        send: async (job: unknown, options?: { delaySeconds?: number }) => {
+          sent.push({ job, delaySeconds: options?.delaySeconds });
+        },
+      } as unknown as Queue,
+    };
+    return { bucket, sent, env };
+  }
+
+  it("queues a new release's artifacts, spaced out, once", async () => {
+    const { bucket, sent, env } = setup();
+    const assets = [
+      asset("hk-x86_64-unknown-linux-gnu.tar.gz"),
+      asset("hk-aarch64-apple-darwin.tar.gz"),
+      asset("hk-x86_64-pc-windows-msvc.zip"),
+    ];
+    const lookups: string[] = [];
+    const assetsOf = async (r: PrewarmRelease) => {
+      lookups.push(r.tag);
+      return assets;
+    };
+    const result = await prewarmReleases(
+      env,
+      [release("v2.17.0"), release("v2.17.0")],
+      assetsOf,
+      now,
+    );
+    assert.deepEqual(lookups, ["v2.17.0"], "a release is looked up once");
+    assert.equal(result.queued, 3);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, PREWARM_SPACING_SECONDS, 2 * PREWARM_SPACING_SECONDS],
+    );
+    assert.deepEqual(sent[0]!.job, {
+      sha256: sha256(assets[0]!.name),
+      format: "tar.gz",
+      url: assets[0]!.browser_download_url,
+    });
+    assert.ok(bucket.objects.has(pendingKey(sha256(assets[2]!.name), "zip")));
+
+    // Pending now, as an on-demand miss would find it too.
+    const again = await prewarmReleases(
+      env,
+      [release("v2.17.0")],
+      assetsOf,
+      now + 1,
+    );
+    assert.equal(again.queued, 0);
+    assert.equal(again.known, 3);
+    assert.equal(sent.length, 3);
+  });
+
+  it("skips artifacts already listed or failed", async () => {
+    const { bucket, sent, env } = setup();
+    const listed = asset("hk-x86_64-unknown-linux-gnu.tar.gz");
+    const broken = asset("hk-aarch64-apple-darwin.tar.gz");
+    const movedOn = asset("hk-x86_64-pc-windows-msvc.zip");
+    await bucket.put(listKey(sha256(listed.name), "tar.gz"), "list");
+    await bucket.put(
+      artifactFailureKey(sha256(broken.name), "tar.gz"),
+      JSON.stringify({
+        kind: "invalid",
+        message: "bad",
+        at: now,
+        expires_at: null,
+      }),
+    );
+    // A URL failure that has expired no longer holds the artifact back.
+    await bucket.put(
+      await urlFailureKey(
+        sha256(movedOn.name),
+        "zip",
+        movedOn.browser_download_url,
+      ),
+      JSON.stringify({
+        kind: "fetch_failed",
+        message: "HTTP 500",
+        at: now - 2 * DAY_MS,
+        expires_at: now - DAY_MS,
+      }),
+    );
+    const result = await prewarmReleases(
+      env,
+      [release("v2.17.0")],
+      async () => [listed, broken, movedOn],
+      now,
+    );
+    assert.equal(result.known, 2);
+    assert.equal(result.queued, 1);
+    assert.deepEqual(
+      sent.map((s) => (s.job as { format: string }).format),
+      ["zip"],
+    );
+  });
+
+  it("caps releases and jobs per run", async () => {
+    const { sent, env } = setup();
+    const releases = Array.from({ length: PREWARM_MAX_RELEASES + 3 }, (_, i) =>
+      release(`v1.${i}.0`, `tool${i}`),
+    );
+    const lookups: string[] = [];
+    const result = await prewarmReleases(
+      env,
+      releases,
+      async (r) => {
+        lookups.push(r.tag);
+        return Array.from({ length: PREWARM_MAX_JOBS_PER_RELEASE }, (_, i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        );
+      },
+      now,
+    );
+    assert.equal(lookups.length, PREWARM_MAX_RELEASES);
+    assert.equal(sent.length, PREWARM_MAX_JOBS);
+    assert.equal(result.queued, PREWARM_MAX_JOBS);
+    assert.equal(
+      result.capped,
+      3 +
+        PREWARM_MAX_RELEASES * PREWARM_MAX_JOBS_PER_RELEASE -
+        PREWARM_MAX_JOBS,
+    );
+    assert.equal(
+      sent.at(-1)!.delaySeconds,
+      (PREWARM_MAX_JOBS - 1) * PREWARM_SPACING_SECONDS,
+    );
+  });
+
+  it("keeps the spacing across runs, within the horizon", async () => {
+    const { bucket, sent, env } = setup();
+    const run = (tool: string, count: number, at: number) =>
+      prewarmReleases(
+        env,
+        [release("v1.0.0", tool)],
+        async (r) =>
+          Array.from({ length: count }, (_, i) =>
+            asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+          ),
+        at,
+      );
+    const slots = PREWARM_HORIZON_MS / 1000 / PREWARM_SPACING_SECONDS;
+
+    assert.equal((await run("a", 2, now)).queued, 2);
+    // A request a second later (another batch of the same sync) takes the
+    // slots after the first one's, not the same ones.
+    assert.equal((await run("b", 2, now + 1000)).queued, 2);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [
+        undefined,
+        PREWARM_SPACING_SECONDS,
+        2 * PREWARM_SPACING_SECONDS - 1,
+        3 * PREWARM_SPACING_SECONDS - 1,
+      ],
+    );
+
+    // Requests fill the horizon, then queue nothing until it frees up.
+    await run("c", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    await run("d", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    await run("e", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    await run("f", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    assert.equal(sent.length, slots);
+    const full = await run("g", 1, now + 1000);
+    assert.equal(full.queued, 0);
+    assert.equal(full.capped, 1);
+    assert.ok(
+      sent.every((s) => (s.delaySeconds ?? 0) * 1000 < PREWARM_HORIZON_MS),
+    );
+
+    // Once the horizon has moved on, jobs are ready at once again.
+    sent.length = 0;
+    await run("h", 1, now + 2 * PREWARM_HORIZON_MS);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined],
+    );
+    assert.ok(bucket.objects.has(PREWARM_SCHEDULE_KEY));
+  });
+
+  it("gives simultaneous requests different slots", async () => {
+    const { sent, env } = setup();
+    const run = (tool: string) =>
+      prewarmReleases(
+        env,
+        [release("v1.0.0", tool)],
+        async (r) =>
+          [0, 1, 2].map((i) =>
+            asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+          ),
+        now,
+      );
+    const results = await Promise.all([run("a"), run("b"), run("c")]);
+    const queued = results.reduce((sum, r) => sum + r.queued, 0);
+    assert.equal(queued, sent.length);
+    assert.ok(queued > 0);
+    const delays = sent.map((s) => s.delaySeconds ?? 0);
+    assert.equal(new Set(delays).size, delays.length, String(delays));
+  });
+
+  it("goes on past a release it cannot look up", async () => {
+    const { sent, env } = setup();
+    const result = await prewarmReleases(
+      env,
+      [release("v2.17.0"), release("v1.0.0", "other")],
+      async (r) => {
+        if (r.tool === "hk") throw new Error("HTTP 404");
+        return [asset("other-linux-x64.tar.gz", undefined, r.tag)];
+      },
+      now,
+    );
+    assert.equal(result.lookup_failures, 1);
+    assert.equal(result.releases, 1);
+    assert.equal(sent.length, 1);
+  });
+
+  it("queues nothing without a queue", async () => {
+    const { bucket } = setup();
+    let looked = false;
+    const result = await prewarmReleases(
+      { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket },
+      [release("v2.17.0")],
+      async () => {
+        looked = true;
+        return [];
+      },
+      now,
+    );
+    assert.equal(result.queued, 0);
+    assert.ok(!looked);
   });
 });

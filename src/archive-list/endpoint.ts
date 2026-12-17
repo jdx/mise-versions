@@ -143,8 +143,7 @@ export async function handleArchiveListRequest(
   const pending = await env.ARCHIVE_LIST_BUCKET.head(
     pendingKey(sha256, format),
   );
-  const queuedAt = Number(pending?.customMetadata?.queued_at);
-  if (pending && now - queuedAt < PENDING_TTL_MS) {
+  if (pendingFresh(pending, now)) {
     return problem(202, { status: "queued" });
   }
 
@@ -155,30 +154,54 @@ export async function handleArchiveListRequest(
     const { success } = await env.ARCHIVE_LIST_LIMITER.limit({ key: client });
     if (!success) return problem(429, { error: "too many lookups" });
   }
-  // Claim the artifact before queueing it, so simultaneous misses queue one
-  // job: the marker is written only if there is none, or only over the stale
-  // one seen above. A request that loses the race reports it queued.
+  // A request that loses the race to another reports it queued too.
+  await claimAndQueue(
+    env.ARCHIVE_LIST_BUCKET,
+    env.ARCHIVE_LIST_QUEUE,
+    { sha256, format, url },
+    pending,
+    now,
+  );
+  return problem(202, { status: "queued" });
+}
+
+/** Whether `pending` (an artifact's pending marker) was queued lately. */
+export function pendingFresh(pending: R2Object | null, now: number): boolean {
+  const queuedAt = Number(pending?.customMetadata?.queued_at);
+  return pending !== null && now - queuedAt < PENDING_TTL_MS;
+}
+
+/**
+ * Queues `job`, after claiming it with its pending marker so simultaneous
+ * misses queue one job: the marker is written only if there is none, or only
+ * over the stale `pending` seen before. Whether this call queued it (false:
+ * another claimed it first). `delaySeconds` holds the job back that long.
+ */
+export async function claimAndQueue(
+  bucket: Pick<R2Bucket, "put" | "delete">,
+  queue: Pick<Queue<ArchiveListJob>, "send">,
+  job: ArchiveListJob,
+  pending: R2Object | null,
+  now: number,
+  delaySeconds?: number,
+): Promise<boolean> {
+  const { sha256, format } = job;
   // The body is unique: R2's ETag is of the contents, so two claims over the
   // same stale marker with equal bodies would both match it.
   const claim = crypto.randomUUID();
-  const claimed = await env.ARCHIVE_LIST_BUCKET.put(
-    pendingKey(sha256, format),
-    claim,
-    {
-      customMetadata: { queued_at: String(now) },
-      onlyIf: pending
-        ? { etagMatches: pending.etag }
-        : { etagDoesNotMatch: "*" },
-    },
-  );
-  if (!claimed) return problem(202, { status: "queued" });
+  const claimed = await bucket.put(pendingKey(sha256, format), claim, {
+    customMetadata: { queued_at: String(now) },
+    onlyIf: pending ? { etagMatches: pending.etag } : { etagDoesNotMatch: "*" },
+  });
+  if (!claimed) return false;
   try {
-    await env.ARCHIVE_LIST_QUEUE.send({ sha256, format, url });
-  } catch (error) {
-    await env.ARCHIVE_LIST_BUCKET.delete(pendingKey(sha256, format)).catch(
-      () => {},
+    await queue.send(
+      { sha256, format, url: job.url },
+      delaySeconds ? { delaySeconds } : undefined,
     );
+  } catch (error) {
+    await bucket.delete(pendingKey(sha256, format)).catch(() => {});
     throw error;
   }
-  return problem(202, { status: "queued" });
+  return true;
 }
