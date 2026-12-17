@@ -12,7 +12,7 @@
   "main": "src/archive-list/worker.ts",
   "compatibility_date": "2025-04-18",
   "workers_dev": false,
-  // Reading a 64 MB artifact (sha256, decompression, hashing every entry)
+  // Reading a 256 MB artifact (sha256, decompression, hashing every entry)
   // takes seconds of CPU; the default 30 s leaves too little room for xz.
   "limits": { "cpu_ms": 300000 },
   "observability": { "enabled": true },

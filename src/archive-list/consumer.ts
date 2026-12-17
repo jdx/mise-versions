@@ -1,16 +1,16 @@
 // What the archive-list queue consumer (worker.ts) does with each job the
-// endpoint queued: download the artifact from an allowed host, check its
-// sha256, list it with mise's archive reader and store the list, or a
-// failure marker (see shared.ts).
+// endpoint queued: download the artifact from an allowed host, list it with
+// mise's archive reader as it streams in while checking its sha256, and store
+// the list, or a failure marker (see shared.ts).
 
 import {
   type ArchiveListJob,
   type FailureKind,
   type FailureMarker,
-  MAX_ARTIFACT_BYTES,
   allowedRedirect,
   artifactFailureKey,
   listKey,
+  maxArtifactBytes,
   parseJob,
   pendingKey,
   urlFailureKey,
@@ -25,10 +25,11 @@ export interface ArchiveListConsumerEnv {
 export const MAX_ATTEMPTS = 3;
 const MAX_REDIRECTS = 5;
 /**
- * How long one download may take, redirects and body included: 64 MB at
- * about 0.5 MB/s. A slower one gives up its consumer slot and is retried.
+ * How long one download may take, redirects, body and the listing done as it
+ * arrives included: 256 MB at about 1 MB/s. A slower one gives up its
+ * consumer slot and is retried.
  */
-export const DOWNLOAD_TIMEOUT_MS = 2 * 60 * 1000;
+export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -172,13 +173,16 @@ export async function processJob(
     encoding === null || encoding.trim().toLowerCase() === "identity"
       ? response.headers.get("content-length")
       : null;
-  const size = length === null ? null : Number(length);
+  const declared = length === null ? null : Number(length);
+  const size =
+    declared !== null && Number.isSafeInteger(declared) ? declared : null;
+  const max = maxArtifactBytes(format);
   let result;
   try {
     result = await new ArchiveReader(deps.module).list(
       response.body!,
-      size !== null && Number.isSafeInteger(size) ? size : null,
-      MAX_ARTIFACT_BYTES,
+      size,
+      max,
       format,
       sha256,
     );
@@ -189,7 +193,7 @@ export async function processJob(
         env,
         urlKey,
         "too_large",
-        `over ${MAX_ARTIFACT_BYTES} bytes`,
+        `over ${max} bytes`,
         now,
         null,
       );
@@ -234,6 +238,11 @@ export async function processJob(
   const { kind, message } = result.error;
   if (kind === "checksum_mismatch") {
     // The URL served other bytes. Another URL may still give the artifact.
+    await writeFailure(env, urlKey, kind, message, now, DAY_MS);
+  } else if (kind === "too_large" && size === null) {
+    // Without a length, how much the archive may unpack to is judged by the
+    // bytes read so far, which can refuse an archive whose start unpacks to
+    // far more than the rest. A URL that sends a length may still list it.
     await writeFailure(env, urlKey, kind, message, now, DAY_MS);
   } else {
     // The checksum matched, so this holds for the artifact itself.

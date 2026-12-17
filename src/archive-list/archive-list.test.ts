@@ -10,6 +10,7 @@ import { type ConsumerDeps, MAX_ATTEMPTS, processJob } from "./consumer.js";
 import { handleArchiveListRequest } from "./endpoint.js";
 import {
   MAX_ARTIFACT_BYTES,
+  MAX_ZIP_BYTES,
   PENDING_TTL_MS,
   allowedUrl,
   artifactFailureKey,
@@ -652,38 +653,113 @@ describe("processJob", () => {
     assert.equal(list.entries[0].sha256, sha);
   });
 
+  /**
+   * A tar holding one file of `size` zero bytes, as a stream of 64 KiB chunks
+   * made as they are read, so the test never holds it either.
+   */
+  function zerosTar(size: number): {
+    length: number;
+    stream(): ReadableStream<Uint8Array>;
+  } {
+    const header = tar({ big: "" }).slice(0, 512);
+    const put = (offset: number, text: string) =>
+      header.set(new TextEncoder().encode(text), offset);
+    put(124, size.toString(8).padStart(11, "0") + "\0");
+    put(148, "        ");
+    const sum = header.reduce((total, byte) => total + byte, 0);
+    put(148, sum.toString(8).padStart(6, "0") + "\0 ");
+    const length = 512 + Math.ceil(size / 512) * 512 + 1024;
+    return {
+      length,
+      stream() {
+        let at = 0;
+        return new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (at >= length) return controller.close();
+            const chunk = new Uint8Array(Math.min(64 * 1024, length - at));
+            if (at === 0) chunk.set(header);
+            controller.enqueue(chunk);
+            at += chunk.length;
+          },
+        });
+      },
+    };
+  }
+
+  async function sha256Of(stream: ReadableStream<Uint8Array>) {
+    const hash = createHash("sha256");
+    for await (const chunk of stream) hash.update(chunk);
+    return hash.digest("hex");
+  }
+
   it(
-    "grows memory with a body of unknown length instead of reserving the cap",
+    "lists an artifact larger than its memory as it streams in",
     needsWasm,
     async () => {
-      // Past 32 MiB, where growing through the allocator by doubling copied
-      // the bytes into a 64 MiB buffer and kept the old ones (128 MiB).
-      const artifact = new Uint8Array(33 * 1024 * 1024).fill(7);
+      // Over the 64 MB the consumer could hold when it read artifacts whole.
+      const size = 80 * 1024 * 1024;
+      const artifact = zerosTar(size);
+      const sha = await sha256Of(artifact.stream());
+      for (const declared of [artifact.length, null]) {
+        const reader = new ArchiveReader(wasm!);
+        const result = await reader.list(
+          artifact.stream(),
+          declared,
+          MAX_ARTIFACT_BYTES,
+          "tar",
+          sha,
+        );
+        assert.ok("ok" in result, JSON.stringify(result));
+        const list = (
+          result as { ok: { sha256: string; entries: { sha256: string }[] } }
+        ).ok;
+        assert.equal(list.sha256, sha);
+        assert.equal(
+          list.entries[0].sha256,
+          await sha256Of(
+            new Blob([
+              new Uint8Array(size),
+            ]).stream() as ReadableStream<Uint8Array>,
+          ),
+        );
+        assert.ok(
+          reader.memoryBytes < 8 * 1024 * 1024,
+          `${reader.memoryBytes} bytes of Wasm memory`,
+        );
+      }
+    },
+  );
+
+  it(
+    "marks an archive too large to unpack against the URL when it has no length",
+    needsWasm,
+    async () => {
+      // 300 MiB of zeros, over the 256 MiB any archive may unpack to, from a
+      // few hundred KB of gzip read without a Content-Length.
+      const artifact = gzipSync(
+        await new Response(zerosTar(300 * 1024 * 1024).stream()).bytes(),
+        { level: 9 },
+      );
       const sha = sha256(artifact);
-      const chunk = 64 * 1024;
-      let at = 0;
-      const body = new ReadableStream<Uint8Array>({
-        pull(controller) {
-          if (at >= artifact.length) return controller.close();
-          controller.enqueue(artifact.slice(at, at + chunk));
-          at += chunk;
-        },
+      const job = { sha256: sha, format: "tar.gz", url: URL_OK };
+      const bucket = new FakeBucket();
+      const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+      const unsized = deps({
+        [URL_OK]: () => new Response(new Blob([artifact]).stream()),
       });
-      const reader = new ArchiveReader(wasm!);
-      const result = await reader.list(
-        body,
-        null,
-        MAX_ARTIFACT_BYTES,
-        "raw",
-        sha,
+      assert.equal(await processJob(job, 1, env, unsized), "failed");
+      const marker = await bucket.get(
+        await urlFailureKey(sha, "tar.gz", URL_OK),
       );
-      assert.ok("ok" in result, JSON.stringify(result));
-      const list = (result as { ok: { entries: { sha256: string }[] } }).ok;
-      assert.equal(list.entries[0].sha256, sha);
-      assert.ok(
-        reader.memoryBytes < artifact.length + 8 * 1024 * 1024,
-        `${reader.memoryBytes} bytes of Wasm memory`,
-      );
+      assert.equal(JSON.parse(await marker!.text()).kind, "too_large");
+      assert.ok(!bucket.objects.has(artifactFailureKey(sha, "tar.gz")));
+
+      // With its length it is judged by its size, for good.
+      bucket.objects.clear();
+      const sized = deps({ [URL_OK]: bytesResponse(artifact) });
+      assert.equal(await processJob(job, 1, env, sized), "failed");
+      const failed = await bucket.get(artifactFailureKey(sha, "tar.gz"));
+      assert.equal(JSON.parse(await failed!.text()).kind, "too_large");
     },
   );
 
@@ -703,6 +779,29 @@ describe("processJob", () => {
     assert.equal(JSON.parse(await marker!.text()).kind, "checksum_mismatch");
     assert.ok(!bucket.objects.has(artifactFailureKey(sha, "gz")));
   });
+
+  it(
+    "reports wrong bytes as a mismatch even when they do not read",
+    needsWasm,
+    async () => {
+      const artifact = new TextEncoder().encode("not a tarball at all");
+      const sha = "0".repeat(64);
+      const bucket = new FakeBucket();
+      const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+      const outcome = await processJob(
+        { sha256: sha, format: "tar.gz", url: URL_OK },
+        1,
+        env,
+        deps({ [URL_OK]: bytesResponse(artifact) }),
+      );
+      assert.equal(outcome, "failed");
+      const marker = await bucket.get(
+        await urlFailureKey(sha, "tar.gz", URL_OK),
+      );
+      assert.equal(JSON.parse(await marker!.text()).kind, "checksum_mismatch");
+      assert.ok(!bucket.objects.has(artifactFailureKey(sha, "tar.gz")));
+    },
+  );
 
   it("marks an unreadable artifact for good", needsWasm, async () => {
     const artifact = new TextEncoder().encode("not a tarball at all");
@@ -869,27 +968,33 @@ describe("processJob", () => {
   });
 
   it("does not download an artifact over the size cap", needsWasm, async () => {
-    const sha = "3".repeat(64);
-    const bucket = new FakeBucket();
-    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
-    let cancelled = false;
-    const body = new ReadableStream({
-      cancel() {
-        cancelled = true;
-      },
-    });
-    const d = deps({
-      [URL_OK]: () =>
-        new Response(body, {
-          headers: { "content-length": String(MAX_ARTIFACT_BYTES + 1) },
-        }),
-    });
-    assert.equal(
-      await processJob({ sha256: sha, format: "zip", url: URL_OK }, 1, env, d),
-      "failed",
-    );
-    assert.ok(cancelled, "the body is cancelled, not read");
-    const marker = await bucket.get(await urlFailureKey(sha, "zip", URL_OK));
-    assert.equal(JSON.parse(await marker!.text()).kind, "too_large");
+    // A zip is held whole, so its cap is lower.
+    for (const [format, cap] of [
+      ["zip", MAX_ZIP_BYTES],
+      ["tar.gz", MAX_ARTIFACT_BYTES],
+    ] as const) {
+      const sha = "3".repeat(64);
+      const bucket = new FakeBucket();
+      const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+      let cancelled = false;
+      const body = new ReadableStream({
+        cancel() {
+          cancelled = true;
+        },
+      });
+      const d = deps({
+        [URL_OK]: () =>
+          new Response(body, {
+            headers: { "content-length": String(cap + 1) },
+          }),
+      });
+      assert.equal(
+        await processJob({ sha256: sha, format, url: URL_OK }, 1, env, d),
+        "failed",
+      );
+      assert.ok(cancelled, "the body is cancelled, not read");
+      const marker = await bucket.get(await urlFailureKey(sha, format, URL_OK));
+      assert.equal(JSON.parse(await marker!.text()).kind, "too_large");
+    }
   });
 });

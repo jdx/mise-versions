@@ -1,29 +1,28 @@
 // The JavaScript side of archive-list/wasm: mise's archive reader compiled to
-// WebAssembly with a plain C ABI. Small inputs are copied into memory from
-// `alloc`; an artifact goes into pages added to the end of memory;
-// calls that return text leave it at `result_ptr()` and return its length.
+// WebAssembly with a plain C ABI. Inputs are copied into memory from `alloc`;
+// an artifact is fed to the reader chunk by chunk as it downloads, and never
+// held whole; calls that return text leave it at `result_ptr()` and return
+// its length.
 
 import type { FailureKind } from "./shared.js";
 
-/** The size of a WebAssembly memory page. */
-const WASM_PAGE = 64 * 1024;
-
-/** How much memory a body of unknown length takes at a time. */
-const GROW_STEP = 1024 * 1024;
+/** The most of a body chunk copied into Wasm memory at once. */
+const FEED_CHUNK = 1024 * 1024;
 
 interface Exports {
   memory: WebAssembly.Memory;
   alloc(len: number): number;
   dealloc(ptr: number, len: number): void;
   result_ptr(): number;
-  list(
+  start(
     format: number,
     formatLen: number,
-    data: number,
-    dataLen: number,
     sha256: number,
     sha256Len: number,
-  ): number;
+    size: number,
+  ): void;
+  feed(data: number, len: number): void;
+  finish(): number;
   hosts(yaml: number, yamlLen: number): number;
   allowed(url: number, urlLen: number, hosts: number, hostsLen: number): number;
 }
@@ -38,7 +37,8 @@ export class ArtifactTooLarge extends Error {}
 
 /**
  * One instance of the reader. Make one per artifact: Wasm memory only grows,
- * so an instance keeps the memory of the largest artifact it has read.
+ * so an instance keeps the most memory one artifact took (its decoders'
+ * state, and a zip, which is read whole).
  */
 export class ArchiveReader {
   readonly #exports: Exports;
@@ -74,10 +74,12 @@ export class ArchiveReader {
   }
 
   /**
-   * Reads `body` straight into Wasm memory, so the artifact is held once, and
-   * lists it as `format` after checking its sha256. `size` is the
-   * Content-Length when known; at most `max` bytes are read. The body's
-   * memory is never given back, so this is called once per reader.
+   * Lists `body` as `format` as it arrives, checking that its sha256 is
+   * `sha256`: each chunk is hashed and decoded as it comes, so only the
+   * decoders' state is held (and a zip, which is read whole). `size` is the
+   * Content-Length when known; at most `max` bytes are read. A body that
+   * fails to read as `format` is read to its end anyway, since a checksum
+   * mismatch is reported first. Called once per reader.
    */
   async list(
     body: ReadableStream<Uint8Array>,
@@ -86,46 +88,21 @@ export class ArchiveReader {
     format: string,
     sha256: string,
   ): Promise<ListResult> {
-    const { ptr, len } = await this.#readBody(body, size, max);
-    return this.#withText(format, (formatPtr, formatLen) =>
-      this.#withText(sha256, (shaPtr, shaLen) =>
-        JSON.parse(
-          this.#result(
-            this.#exports.list(formatPtr, formatLen, ptr, len, shaPtr, shaLen),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /**
-   * Reads `body` into pages added to the end of Wasm memory as its chunks
-   * arrive, so the artifact is held once and never copied, whether or not
-   * its length is known. Growing through the allocator would copy the bytes
-   * read so far each time and keep the old buffers. The allocator only uses
-   * pages it adds itself, and nothing runs in the module while the body is
-   * read, so these pages are one region it never hands out. They stay the
-   * body's for the life of the instance.
-   */
-  async #readBody(
-    body: ReadableStream<Uint8Array>,
-    size: number | null,
-    max: number,
-  ): Promise<{ ptr: number; len: number }> {
     if (size !== null && size > max) {
       await body.cancel().catch(() => {});
       throw new ArtifactTooLarge();
     }
-    const { memory } = this.#exports;
-    const ptr = memory.buffer.byteLength;
-    const reserve = (bytes: number) => {
-      const missing = ptr + bytes - memory.buffer.byteLength;
-      if (missing > 0) memory.grow(Math.ceil(missing / WASM_PAGE));
-    };
+    const exports = this.#exports;
+    this.#withText(format, (formatPtr, formatLen) =>
+      this.#withText(sha256, (shaPtr, shaLen) =>
+        exports.start(formatPtr, formatLen, shaPtr, shaLen, size ?? -1),
+      ),
+    );
+    // One buffer for every chunk, so feeding allocates nothing.
+    const buffer = exports.alloc(FEED_CHUNK);
     const reader = body.getReader();
     let offset = 0;
     try {
-      if (size !== null) reserve(size);
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -136,11 +113,15 @@ export class ArchiveReader {
             ? new ArtifactTooLarge()
             : new Error(`body is longer than its Content-Length of ${size}`);
         }
-        // Without a length, take 1 MiB more at a time, never past `max`.
-        if (size === null && ptr + end > memory.buffer.byteLength) {
-          reserve(Math.min(max, end + GROW_STEP));
+        for (let at = 0; at < value.length; at += FEED_CHUNK) {
+          const piece = value.subarray(at, at + FEED_CHUNK);
+          // A fresh view each time: memory may have grown, detaching the
+          // last one.
+          new Uint8Array(exports.memory.buffer, buffer, piece.length).set(
+            piece,
+          );
+          exports.feed(buffer, piece.length);
         }
-        new Uint8Array(memory.buffer, ptr + offset).set(value);
         offset = end;
       }
       if (size !== null && offset !== size) {
@@ -149,8 +130,10 @@ export class ArchiveReader {
     } catch (error) {
       await reader.cancel().catch(() => {});
       throw error;
+    } finally {
+      exports.dealloc(buffer, FEED_CHUNK);
     }
-    return { ptr, len: offset };
+    return JSON.parse(this.#result(exports.finish()));
   }
 
   /** The bytes of Wasm memory this reader's instance holds. */
