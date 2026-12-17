@@ -80,7 +80,26 @@ async function getMigrationStatus(baseUrl, secret) {
 // fail the step so a person can check `migrate.js status` first.
 const RETRY_STATUSES = new Set([404, 408, 425, 429, 503]);
 const isRetryableStatus = (status) => RETRY_STATUSES.has(status);
-const CONNECT_ERROR_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+const CONNECT_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "ETIMEDOUT",
+]);
+
+// Node's dual-stack connect (autoSelectFamily) reports a failed attempt on
+// several addresses as an AggregateError, whose own `code` may be missing or
+// belong to just one address. Retry only if every underlying error is a
+// connect-phase error.
+function isConnectError(error) {
+  if (Array.isArray(error?.errors) && error.errors.length > 0) {
+    return error.errors.every(isConnectError);
+  }
+  return CONNECT_ERROR_CODES.has(error?.code);
+}
+
 const MAX_ATTEMPTS = Number(process.env.MIGRATE_MAX_ATTEMPTS || 6);
 const RETRY_DELAY_MS = Number(process.env.MIGRATE_RETRY_DELAY_MS || 5000);
 
@@ -112,7 +131,7 @@ async function runMigrations(baseUrl, secret) {
       );
     } catch (error) {
       // Only connect-phase errors are safe to retry; see above.
-      retryable = CONNECT_ERROR_CODES.has(error.code);
+      retryable = isConnectError(error);
       lastError = error;
     }
 
