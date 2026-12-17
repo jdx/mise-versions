@@ -72,7 +72,9 @@ async function getMigrationStatus(baseUrl, secret) {
 // to reach every edge location, so the first call may hit the old version
 // (404 for a route that only exists in the new one) or fail outright.
 // Migrations are tracked by id, so repeating the POST is safe.
-const RETRY_STATUSES = new Set([404, 408, 425, 429, 500, 502, 503, 504]);
+const RETRY_STATUSES = new Set([404, 408, 425, 429]);
+const isRetryableStatus = (status) =>
+  RETRY_STATUSES.has(status) || (status >= 500 && status <= 599);
 const MAX_ATTEMPTS = Number(process.env.MIGRATE_MAX_ATTEMPTS || 6);
 const RETRY_DELAY_MS = Number(process.env.MIGRATE_RETRY_DELAY_MS || 5000);
 
@@ -94,7 +96,7 @@ async function runMigrations(baseUrl, secret) {
         return response.data;
       }
 
-      retryable = RETRY_STATUSES.has(response.status);
+      retryable = isRetryableStatus(response.status);
       const body =
         typeof response.data === "string"
           ? response.data
