@@ -68,21 +68,115 @@ async function getMigrationStatus(baseUrl, secret) {
   return response.data;
 }
 
-async function runMigrations(baseUrl, secret) {
-  const response = await makeRequest(`${baseUrl}/api/admin/migrate`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${secret}`,
-    },
-  });
+// Right after `wrangler deploy` the new Worker version can take a few seconds
+// to reach every edge location, so the first call may hit the old version
+// (404 for a route that only exists in the new one) or fail to connect.
+//
+// The migration runner has no lock and records a migration only after it
+// finishes, so a retry must never overlap a request that may still be running.
+// Only retry failures where the handler provably did not start: statuses an
+// edge or router returns before the Worker runs, and errors raised while
+// connecting. Ambiguous failures (500, 502, 504, 52x, a reset mid-request)
+// fail the step so a person can check `migrate.js status` first.
+const RETRY_STATUSES = new Set([404, 408, 425, 429, 503]);
+const isRetryableStatus = (status) => RETRY_STATUSES.has(status);
+const CONNECT_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+]);
 
-  if (response.status !== 200) {
+// Node's dual-stack connect (autoSelectFamily) reports a failed attempt on
+// several addresses as an AggregateError, whose own `code` may be missing or
+// belong to just one address. Retry only if every underlying error is a
+// connect-phase error.
+function isConnectError(error) {
+  if (Array.isArray(error?.errors) && error.errors.length > 0) {
+    return error.errors.every(isConnectError);
+  }
+  // ETIMEDOUT is also raised for `read`/`write` on an established connection,
+  // after the request may have been received; only a connect timeout is safe.
+  if (error?.code === "ETIMEDOUT") return error.syscall === "connect";
+  return CONNECT_ERROR_CODES.has(error?.code);
+}
+
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+function readRetrySettings() {
+  const read = (name, fallback, valid, rule) => {
+    const raw = process.env[name];
+    if (raw === undefined || raw === "") return fallback;
+    const value = Number(raw);
+    if (!valid(value)) {
+      throw new Error(`Invalid ${name}=${JSON.stringify(raw)}: ${rule}`);
+    }
+    return value;
+  };
+  const maxAttempts = read(
+    "MIGRATE_MAX_ATTEMPTS",
+    6,
+    (n) => Number.isInteger(n) && n >= 1,
+    "must be a positive integer",
+  );
+  const delayMs = read(
+    "MIGRATE_RETRY_DELAY_MS",
+    5000,
+    (n) => Number.isFinite(n) && n >= 0,
+    "must be a non-negative number",
+  );
+  if (delayMs * maxAttempts > MAX_TIMER_MS) {
     throw new Error(
-      `Failed to run migrations: ${response.status} ${response.data}`,
+      "MIGRATE_RETRY_DELAY_MS * MIGRATE_MAX_ATTEMPTS is too large for a timer",
     );
   }
+  return { maxAttempts, delayMs };
+}
 
-  return response.data;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function runMigrations(baseUrl, secret) {
+  const { maxAttempts: MAX_ATTEMPTS, delayMs: RETRY_DELAY_MS } =
+    readRetrySettings();
+  let lastError;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let retryable = true;
+    try {
+      const response = await makeRequest(`${baseUrl}/api/admin/migrate`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret}`,
+        },
+      });
+
+      if (response.status === 200) {
+        return response.data;
+      }
+
+      retryable = isRetryableStatus(response.status);
+      const body =
+        typeof response.data === "string"
+          ? response.data
+          : JSON.stringify(response.data);
+      lastError = new Error(
+        `Failed to run migrations: ${response.status} ${body}`,
+      );
+    } catch (error) {
+      // Only connect-phase errors are safe to retry; see above.
+      retryable = isConnectError(error);
+      lastError = error;
+    }
+
+    if (!retryable || attempt === MAX_ATTEMPTS) break;
+
+    const delay = RETRY_DELAY_MS * attempt;
+    console.log(
+      `⏳ ${lastError.message} (attempt ${attempt}/${MAX_ATTEMPTS}); retrying in ${delay / 1000}s...`,
+    );
+    await sleep(delay);
+  }
+  throw lastError;
 }
 
 async function main() {
