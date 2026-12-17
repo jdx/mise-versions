@@ -150,21 +150,23 @@ export async function processJob(
   // should list the artifact without this one. Come back later rather than
   // drop this job, since a claim does not promise its job finishes (its
   // producer may have died before sending it); on its last delivery this
-  // job does the work itself, but records no failure, which would answer
-  // lookups of that URL while the newer job may still list it.
-  let superseded = false;
-  if (claim !== undefined) {
+  // job does the work itself. It records no failure while a newer claim
+  // holds, checked again when it has one to record (a lookup may claim the
+  // artifact during the download): lookups of that URL would get it while
+  // the newer job may still list the artifact.
+  const supersededNow = async () => {
+    if (claim === undefined) return false;
     const pending = await env.ARCHIVE_LIST_BUCKET.head(
       pendingKey(sha256, format),
     );
     const holder = pending?.customMetadata?.claim;
-    superseded =
-      !!holder && holder !== claim && pendingFresh(pending, deps.now());
-    if (superseded && attempt < MAX_ATTEMPTS) return "retry";
-  }
-  const recordFailure: typeof writeFailure = superseded
-    ? async () => {}
-    : writeFailure;
+    return !!holder && holder !== claim && pendingFresh(pending, deps.now());
+  };
+  if (attempt < MAX_ATTEMPTS && (await supersededNow())) return "retry";
+  const recordFailure: typeof writeFailure = async (...args) => {
+    if (await supersededNow()) return;
+    await writeFailure(...args);
+  };
   const urlKey = await urlFailureKey(sha256, format, url);
   const now = deps.now();
 

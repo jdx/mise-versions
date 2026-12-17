@@ -989,6 +989,36 @@ describe("processJob", () => {
     assert.ok(await bucket.get(await urlFailureKey(sha, "zip", URL_OK)));
   });
 
+  it("records no failure once a lookup has claimed the artifact meanwhile", async () => {
+    const sha = "6".repeat(64);
+    const bucket = new FakeBucket();
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+    await bucket.put(pendingKey(sha, "zip"), "mine", {
+      customMetadata: { queued_at: String(1_000), claim: "my-claim" },
+    });
+    // While this job downloads, its claim runs out and a lookup claims the
+    // artifact again; then the download fails for good.
+    const d = deps(
+      {
+        [URL_OK]: () => {
+          void bucket.put(pendingKey(sha, "zip"), "newer", {
+            customMetadata: { queued_at: String(1_000), claim: "newer-claim" },
+          });
+          return new Response("gone", { status: 404 });
+        },
+      },
+      {} as WebAssembly.Module,
+    );
+    const job = { sha256: sha, format: "zip", url: URL_OK, claim: "my-claim" };
+    assert.equal(await processJob(job, 1, env, d), "failed");
+    assert.equal(
+      await bucket.get(await urlFailureKey(sha, "zip", URL_OK)),
+      null,
+    );
+    const marker = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(marker?.customMetadata?.claim, "newer-claim");
+  });
+
   it("lets go of its own claim when it finds the list stored", async () => {
     const sha = "5".repeat(64);
     const bucket = new FakeBucket();
