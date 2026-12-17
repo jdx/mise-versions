@@ -18,8 +18,10 @@
   "observability": { "enabled": true },
   "r2_buckets": [
     {
-      "binding": "DATA_BUCKET",
-      "bucket_name": "mise-versions-data",
+      // Its own bucket: R2 bindings reach a whole bucket, and this Worker,
+      // which reads untrusted archives, needs nothing outside archive lists.
+      "binding": "ARCHIVE_LIST_BUCKET",
+      "bucket_name": "mise-archive-lists",
     },
   ],
   "queues": {

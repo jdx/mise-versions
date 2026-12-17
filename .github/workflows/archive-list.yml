@@ -4,6 +4,10 @@ name: archive-list
 # consumer Worker (wrangler.archive-list.jsonc). The main Worker's deploy
 # does not build Rust; it only uses the committed src/archive-list/aqua-hosts.ts,
 # which this workflow checks is what the pinned mise revision gives.
+#
+# Building compiles third-party crates, so it runs with no secrets. Deploying
+# runs in a job of its own, on a fresh runner, and takes only the built Wasm
+# module: nothing the build ran can reach the Cloudflare token.
 on:
   workflow_dispatch:
   pull_request:
@@ -46,8 +50,30 @@ jobs:
       - run: aube exec tsx --test src/archive-list/*.test.ts
       - name: Bundle the consumer
         run: aube exec wrangler deploy -c wrangler.archive-list.jsonc --dry-run --outdir dist/archive-list
-      - name: Deploy the consumer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: mise-archive-list-wasm
+          path: src/archive-list/mise_archive_list.wasm
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - run: aube ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mise-archive-list-wasm
+          path: src/archive-list
+      - name: Deploy the consumer
         run: aube exec wrangler deploy -c wrangler.archive-list.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -28,7 +28,7 @@ import {
 } from "./shared.js";
 
 export interface ArchiveListEndpointEnv {
-  DATA_BUCKET: Pick<R2Bucket, "get" | "head" | "put" | "delete">;
+  ARCHIVE_LIST_BUCKET: Pick<R2Bucket, "get" | "head" | "put" | "delete">;
   ARCHIVE_LIST_QUEUE?: Pick<Queue<ArchiveListJob>, "send">;
   ARCHIVE_LIST_LIMITER?: Pick<RateLimit, "limit">;
   ARCHIVE_LIST_READ_LIMITER?: Pick<RateLimit, "limit">;
@@ -59,9 +59,13 @@ const FAILURE_STATUS: Record<string, number> = {
   error: 502,
 };
 
+/** The Cache API cache lookups use: a named one, apart from the zone's. */
+export const ARCHIVE_LIST_CACHE = "archive-lists";
+
 /**
- * Answers a lookup. `cache` is the edge cache (`caches.default`), keyed by
- * checksum and format alone, since the list does not depend on the URL.
+ * Answers a lookup. `cache` is the edge cache (the [`ARCHIVE_LIST_CACHE`]
+ * named cache), keyed by checksum and format alone, since the list does not
+ * depend on the URL.
  */
 export async function handleArchiveListRequest(
   request: Request,
@@ -104,7 +108,7 @@ export async function handleArchiveListRequest(
     if (!success) return problem(429, { error: "too many lookups" });
   }
 
-  const stored = await env.DATA_BUCKET.get(listKey(sha256, format));
+  const stored = await env.ARCHIVE_LIST_BUCKET.get(listKey(sha256, format));
   if (stored) {
     // Stored gzipped; sent as plain JSON, which Cloudflare compresses on the
     // way to clients that accept it.
@@ -125,7 +129,7 @@ export async function handleArchiveListRequest(
     artifactFailureKey(sha256, format),
     await urlFailureKey(sha256, format, url),
   ]) {
-    const marker = await env.DATA_BUCKET.get(key);
+    const marker = await env.ARCHIVE_LIST_BUCKET.get(key);
     const failure = marker && activeFailure(await marker.text(), now);
     if (failure) {
       return problem(FAILURE_STATUS[failure.kind] ?? 502, {
@@ -136,7 +140,9 @@ export async function handleArchiveListRequest(
     }
   }
 
-  const pending = await env.DATA_BUCKET.head(pendingKey(sha256, format));
+  const pending = await env.ARCHIVE_LIST_BUCKET.head(
+    pendingKey(sha256, format),
+  );
   const queuedAt = Number(pending?.customMetadata?.queued_at);
   if (pending && now - queuedAt < PENDING_TTL_MS) {
     return problem(202, { status: "queued" });
@@ -155,15 +161,23 @@ export async function handleArchiveListRequest(
   // The body is unique: R2's ETag is of the contents, so two claims over the
   // same stale marker with equal bodies would both match it.
   const claim = crypto.randomUUID();
-  const claimed = await env.DATA_BUCKET.put(pendingKey(sha256, format), claim, {
-    customMetadata: { queued_at: String(now) },
-    onlyIf: pending ? { etagMatches: pending.etag } : { etagDoesNotMatch: "*" },
-  });
+  const claimed = await env.ARCHIVE_LIST_BUCKET.put(
+    pendingKey(sha256, format),
+    claim,
+    {
+      customMetadata: { queued_at: String(now) },
+      onlyIf: pending
+        ? { etagMatches: pending.etag }
+        : { etagDoesNotMatch: "*" },
+    },
+  );
   if (!claimed) return problem(202, { status: "queued" });
   try {
     await env.ARCHIVE_LIST_QUEUE.send({ sha256, format, url });
   } catch (error) {
-    await env.DATA_BUCKET.delete(pendingKey(sha256, format)).catch(() => {});
+    await env.ARCHIVE_LIST_BUCKET.delete(pendingKey(sha256, format)).catch(
+      () => {},
+    );
     throw error;
   }
   return problem(202, { status: "queued" });

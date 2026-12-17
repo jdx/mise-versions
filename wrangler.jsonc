@@ -89,6 +89,12 @@
       "binding": "DATA_BUCKET",
       "bucket_name": "mise-versions-data",
     },
+    {
+      // Archive lists (src/archive-list), kept apart from DATA_BUCKET so the
+      // consumer Worker that writes them is not bound to the data mise trusts.
+      "binding": "ARCHIVE_LIST_BUCKET",
+      "bucket_name": "mise-archive-lists",
+    },
   ],
   "analytics_engine_datasets": [
     {

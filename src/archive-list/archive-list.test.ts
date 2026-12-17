@@ -233,7 +233,7 @@ describe("handleArchiveListRequest", () => {
     const bucket = new FakeBucket();
     const sent: unknown[] = [];
     const env = {
-      DATA_BUCKET: bucket as unknown as R2Bucket,
+      ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket,
       ARCHIVE_LIST_QUEUE: {
         send: async (job: unknown) => {
           sent.push(job);
@@ -406,7 +406,7 @@ describe("handleArchiveListRequest", () => {
     const response = await handleArchiveListRequest(
       request(query),
       sha,
-      { DATA_BUCKET: env.DATA_BUCKET },
+      { ARCHIVE_LIST_BUCKET: env.ARCHIVE_LIST_BUCKET },
       null,
     );
     assert.equal(response.status, 503);
@@ -559,7 +559,7 @@ describe("processJob", () => {
       });
       const bucket = new FakeBucket();
       await bucket.put(pendingKey(sha, "tar.gz"), "");
-      const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+      const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
 
       const outcome = await processJob(
         { sha256: sha, format: "tar.gz", url: URL_OK },
@@ -618,7 +618,7 @@ describe("processJob", () => {
       [URL_OK]: () => new Response(new Blob([artifact]).stream()),
     });
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     assert.equal(
       await processJob({ sha256: sha, format: "raw", url: URL_OK }, 1, env, d),
       "listed",
@@ -666,7 +666,7 @@ describe("processJob", () => {
     const artifact = gzipSync("x");
     const sha = "0".repeat(64);
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     const outcome = await processJob(
       { sha256: sha, format: "gz", url: URL_OK },
       1,
@@ -683,7 +683,7 @@ describe("processJob", () => {
     const artifact = new TextEncoder().encode("not a tarball at all");
     const sha = sha256(artifact);
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     await processJob(
       { sha256: sha, format: "tar.gz", url: URL_OK },
       1,
@@ -700,7 +700,7 @@ describe("processJob", () => {
   it("refuses a redirect off the allowed hosts", async () => {
     const sha = "1".repeat(64);
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     const d = deps(
       {
         [URL_OK]: () =>
@@ -725,7 +725,7 @@ describe("processJob", () => {
     const url = "https://github.com/o/r/archive/refs/tags/v1.tar.gz";
     const codeload = "https://codeload.github.com/o/r/tar.gz/refs/tags/v1";
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     const d = deps(
       {
         [url]: () =>
@@ -751,7 +751,7 @@ describe("processJob", () => {
     const first = bucket.objects.get(listKey(sha, "tar.gz"))?.bytes;
     // This job checked before the other one stored its list.
     bucket.head = async () => null;
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     const d = deps({ [URL_OK]: bytesResponse(artifact) });
     const job = { sha256: sha, format: "tar.gz", url: URL_OK };
     assert.equal(await processJob(job, 1, env, d), "listed");
@@ -761,7 +761,7 @@ describe("processJob", () => {
   it("gives up on a download slower than its deadline", needsWasm, async () => {
     const sha = "5".repeat(64);
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     const d = deps({});
     // A body that sends one chunk, then nothing until the download is aborted.
     d.fetch = (async (_: RequestInfo | URL, init?: RequestInit) => {
@@ -797,7 +797,7 @@ describe("processJob", () => {
         }),
     });
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     assert.equal(
       await processJob({ sha256: sha, format: "raw", url: URL_OK }, 1, env, d),
       "listed",
@@ -815,7 +815,7 @@ describe("processJob", () => {
           new Response(artifact, { headers: { "content-length": "5" } }),
       });
       const bucket = new FakeBucket();
-      const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+      const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
       const job = { sha256: sha, format: "raw", url: URL_OK };
       assert.equal(await processJob(job, 1, env, d), "retry");
       assert.equal(
@@ -828,7 +828,7 @@ describe("processJob", () => {
   it("retries a server error, then records it for an hour", async () => {
     const sha = "2".repeat(64);
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     const d = deps(
       { [URL_OK]: () => new Response("busy", { status: 503 }) },
       {} as WebAssembly.Module,
@@ -846,7 +846,7 @@ describe("processJob", () => {
   it("does not download an artifact over the size cap", needsWasm, async () => {
     const sha = "3".repeat(64);
     const bucket = new FakeBucket();
-    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
     let cancelled = false;
     const body = new ReadableStream({
       cancel() {

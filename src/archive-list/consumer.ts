@@ -18,7 +18,7 @@ import {
 import { ArchiveReader, ArtifactTooLarge } from "./wasm.js";
 
 export interface ArchiveListConsumerEnv {
-  DATA_BUCKET: Pick<R2Bucket, "head" | "put" | "delete">;
+  ARCHIVE_LIST_BUCKET: Pick<R2Bucket, "head" | "put" | "delete">;
 }
 
 /** Deliveries of one job before a transient failure is recorded. */
@@ -107,7 +107,7 @@ async function writeFailure(
     at: now,
     expires_at: ttlMs === null ? null : now + ttlMs,
   };
-  await env.DATA_BUCKET.put(key, JSON.stringify(marker), {
+  await env.ARCHIVE_LIST_BUCKET.put(key, JSON.stringify(marker), {
     httpMetadata: { contentType: "application/json" },
   });
 }
@@ -136,10 +136,10 @@ export async function processJob(
   }
   const { sha256, format, url } = job;
   const done = async (outcome: JobOutcome) => {
-    await env.DATA_BUCKET.delete(pendingKey(sha256, format));
+    await env.ARCHIVE_LIST_BUCKET.delete(pendingKey(sha256, format));
     return outcome;
   };
-  if (await env.DATA_BUCKET.head(listKey(sha256, format))) {
+  if (await env.ARCHIVE_LIST_BUCKET.head(listKey(sha256, format))) {
     return done("skipped");
   }
   const urlKey = await urlFailureKey(sha256, format, url);
@@ -219,7 +219,7 @@ export async function processJob(
     // Written once: a job that overlapped this one may have stored the
     // list since the check above, and a stored list is never replaced.
     // A refused write (`null`) means it is there.
-    await env.DATA_BUCKET.put(
+    await env.ARCHIVE_LIST_BUCKET.put(
       listKey(sha256, format),
       await gzip(JSON.stringify(result.ok)),
       {

@@ -4,7 +4,7 @@
 // an install's tree digest from them without downloading the artifact.
 //
 // The lookup endpoint (`endpoint.ts`) and the queue consumer (`consumer.ts`)
-// share these rules. Storage is R2 only, under one prefix of DATA_BUCKET:
+// share these rules. Storage is R2 only, under one prefix of ARCHIVE_LIST_BUCKET:
 //
 //   archive-lists/v1/lists/sha256/<hex>/<format>.json.gz             the list (gzip JSON)
 //   archive-lists/v1/markers/sha256/<hex>/<format>.failed.json       the artifact can't be listed
