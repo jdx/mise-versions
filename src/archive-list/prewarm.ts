@@ -451,22 +451,22 @@ export async function prewarmReleases(
   for (const [i, { job, pending }] of todo.slice(0, slots).entries()) {
     const readyAt = reserved!.firstAt + i * SPACING_MS;
     // A slot this run fell behind on is given up rather than sent at once,
-    // where it would be ready together with the next slot's job.
-    if (clock() >= readyAt + SPACING_MS) {
+    // where it would be ready together with the next slot's job: checked
+    // before the claim, and again once it is written.
+    const giveUpAt = readyAt + SPACING_MS;
+    if (clock() >= giveUpAt) {
       result.capped++;
       continue;
     }
     // The delay is counted once the claim is written, from when it is sent.
-    if (
-      await claimAndQueue(bucket, queue, job, pending, clock(), {
-        readyAt,
-        clock,
-      })
-    ) {
-      result.queued++;
-    } else {
-      result.known++;
-    }
+    const outcome = await claimAndQueue(bucket, queue, job, pending, clock(), {
+      readyAt,
+      giveUpAt,
+      clock,
+    });
+    if (outcome === "queued") result.queued++;
+    else if (outcome === "late") result.capped++;
+    else result.known++;
   }
   return result;
 }

@@ -183,11 +183,14 @@ export function scheduledLater(pending: R2Object | null, now: number): boolean {
 /**
  * Queues `job`, after claiming it with its pending marker so simultaneous
  * misses queue one job: the marker is written only if there is none, or only
- * over the stale `pending` seen before. Whether this call queued it (false:
- * another claimed it first). With `schedule`, the job is held back until
- * `readyAt`, counted once the claim is written, so the time the write took
- * does not shorten the delay; the claim records `ready_at`, which lets an
- * on-demand miss queue the artifact now instead of waiting.
+ * over the stale `pending` seen before. "queued", or "taken" when another
+ * claimed it first.
+ *
+ * With `schedule`, the job is held back until `readyAt`, counted once the
+ * claim is written, so the time the write took does not shorten the delay;
+ * the claim records `ready_at`, which lets an on-demand miss queue the
+ * artifact now instead of waiting. If the claim is written at `giveUpAt` or
+ * later, the job is not sent and the claim is let go ("late").
  */
 export async function claimAndQueue(
   bucket: Pick<R2Bucket, "put" | "delete">,
@@ -195,30 +198,44 @@ export async function claimAndQueue(
   job: ArchiveListJob,
   pending: R2Object | null,
   now: number,
-  schedule?: { readyAt: number; clock: () => number },
-): Promise<boolean> {
+  schedule?: { readyAt: number; giveUpAt: number; clock: () => number },
+): Promise<"queued" | "taken" | "late"> {
   const { sha256, format } = job;
+  const key = pendingKey(sha256, format);
   // The body is unique: R2's ETag is of the contents, so two claims over the
   // same stale marker with equal bodies would both match it.
   const claim = crypto.randomUUID();
   const customMetadata: Record<string, string> = { queued_at: String(now) };
   if (schedule) customMetadata.ready_at = String(schedule.readyAt);
-  const claimed = await bucket.put(pendingKey(sha256, format), claim, {
+  const claimed = await bucket.put(key, claim, {
     customMetadata,
     onlyIf: pending ? { etagMatches: pending.etag } : { etagDoesNotMatch: "*" },
   });
-  if (!claimed) return false;
+  if (!claimed) return "taken";
+  const sentAt = schedule?.clock();
+  if (schedule && sentAt! >= schedule.giveUpAt) {
+    // Let go by marking it long expired, only if it is still this claim: an
+    // on-demand miss may have claimed the artifact over it meanwhile, and
+    // R2 cannot delete conditionally.
+    await bucket
+      .put(key, crypto.randomUUID(), {
+        customMetadata: { queued_at: "0" },
+        onlyIf: { etagMatches: claimed.etag },
+      })
+      .catch(() => {});
+    return "late";
+  }
   try {
     const delay = schedule
-      ? Math.max(0, Math.ceil((schedule.readyAt - schedule.clock()) / 1000))
+      ? Math.max(0, Math.ceil((schedule.readyAt - sentAt!) / 1000))
       : 0;
     await queue.send(
       { sha256, format, url: job.url },
       delay ? { delaySeconds: delay } : undefined,
     );
   } catch (error) {
-    await bucket.delete(pendingKey(sha256, format)).catch(() => {});
+    await bucket.delete(key).catch(() => {});
     throw error;
   }
-  return true;
+  return "queued";
 }

@@ -1425,8 +1425,9 @@ describe("pre-warming", () => {
     // A run that is a whole slot late for one gives it up.
     sent.length = 0;
     clock = now + 2 * PREWARM_HORIZON_MS;
+    // Claims take 70 seconds; letting one go is quick.
     bucket.put = async (key, value, options) => {
-      if (key.endsWith(".pending")) clock += 70_000;
+      if (options?.customMetadata?.ready_at) clock += 70_000;
       return put(key, value, options);
     };
     const late = await prewarmReleases(
@@ -1438,11 +1439,20 @@ describe("pre-warming", () => {
         ),
       () => clock,
     );
-    // Slots at +0, +30 and +60 s. The first claim ends at +70 s; by then
-    // the second slot (+30 s) is a slot behind and is given up, and the
-    // third (+60 s) is claimed until +140 s and sent at once.
-    assert.equal(late.queued, 2);
-    assert.equal(late.capped, 1);
+    // Slots at +0, +30 and +60 s. The first claim is written at +70 s, a
+    // slot late: it is let go, not sent. The second (+30 s) is a slot behind
+    // before its claim and is given up; the third (+60 s) is claimed until
+    // +140 s, late again. Nothing is sent to be ready at once together.
+    assert.equal(late.queued, 0);
+    assert.equal(late.capped, 3);
+    assert.equal(sent.length, 0);
+    // The claims let go no longer hold the artifacts back.
+    for (const i of [0, 2]) {
+      const marker = await bucket.head(
+        pendingKey(sha256(`b-${i}-linux-x64.tar.gz`), "tar.gz"),
+      );
+      assert.equal(marker?.customMetadata?.queued_at, "0");
+    }
   });
 
   it("lets an on-demand miss queue an artifact whose pre-warm job waits", async () => {
