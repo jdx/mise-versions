@@ -14,11 +14,6 @@ crate-type = ["cdylib"]
 mise-archive-list = { path = "../.mise-src/crates/mise-archive-list" }
 serde_json = "1"
 
-# jdx-tar 1.1.3, the latest release, does not build for wasm32. Its main
-# branch does (jdx/jdx-tar#55); drop this once a release includes it.
-[patch.crates-io]
-jdx-tar = { git = "https://github.com/jdx/jdx-tar", rev = "423f8467d91f46d2fe6cc75d73ed062dff8eeca2" }
-
 [profile.release]
 opt-level = "s"
 lto = true
