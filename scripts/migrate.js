@@ -70,11 +70,17 @@ async function getMigrationStatus(baseUrl, secret) {
 
 // Right after `wrangler deploy` the new Worker version can take a few seconds
 // to reach every edge location, so the first call may hit the old version
-// (404 for a route that only exists in the new one) or fail outright.
-// Migrations are tracked by id, so repeating the POST is safe.
-const RETRY_STATUSES = new Set([404, 408, 425, 429]);
-const isRetryableStatus = (status) =>
-  RETRY_STATUSES.has(status) || (status >= 500 && status <= 599);
+// (404 for a route that only exists in the new one) or fail to connect.
+//
+// The migration runner has no lock and records a migration only after it
+// finishes, so a retry must never overlap a request that may still be running.
+// Only retry failures where the handler provably did not start: statuses an
+// edge or router returns before the Worker runs, and errors raised while
+// connecting. Ambiguous failures (500, 502, 504, 52x, a reset mid-request)
+// fail the step so a person can check `migrate.js status` first.
+const RETRY_STATUSES = new Set([404, 408, 425, 429, 503]);
+const isRetryableStatus = (status) => RETRY_STATUSES.has(status);
+const CONNECT_ERROR_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 const MAX_ATTEMPTS = Number(process.env.MIGRATE_MAX_ATTEMPTS || 6);
 const RETRY_DELAY_MS = Number(process.env.MIGRATE_RETRY_DELAY_MS || 5000);
 
@@ -105,7 +111,8 @@ async function runMigrations(baseUrl, secret) {
         `Failed to run migrations: ${response.status} ${body}`,
       );
     } catch (error) {
-      // Network-level failure (connection reset, DNS, TLS): retry.
+      // Only connect-phase errors are safe to retry; see above.
+      retryable = CONNECT_ERROR_CODES.has(error.code);
       lastError = error;
     }
 
