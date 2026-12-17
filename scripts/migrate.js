@@ -68,21 +68,54 @@ async function getMigrationStatus(baseUrl, secret) {
   return response.data;
 }
 
+// Right after `wrangler deploy` the new Worker version can take a few seconds
+// to reach every edge location, so the first call may hit the old version
+// (404 for a route that only exists in the new one) or fail outright.
+// Migrations are tracked by id, so repeating the POST is safe.
+const RETRY_STATUSES = new Set([404, 408, 425, 429, 500, 502, 503, 504]);
+const MAX_ATTEMPTS = Number(process.env.MIGRATE_MAX_ATTEMPTS || 6);
+const RETRY_DELAY_MS = Number(process.env.MIGRATE_RETRY_DELAY_MS || 5000);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function runMigrations(baseUrl, secret) {
-  const response = await makeRequest(`${baseUrl}/api/admin/migrate`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${secret}`,
-    },
-  });
+  let lastError;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let retryable = true;
+    try {
+      const response = await makeRequest(`${baseUrl}/api/admin/migrate`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret}`,
+        },
+      });
 
-  if (response.status !== 200) {
-    throw new Error(
-      `Failed to run migrations: ${response.status} ${response.data}`,
+      if (response.status === 200) {
+        return response.data;
+      }
+
+      retryable = RETRY_STATUSES.has(response.status);
+      const body =
+        typeof response.data === "string"
+          ? response.data
+          : JSON.stringify(response.data);
+      lastError = new Error(
+        `Failed to run migrations: ${response.status} ${body}`,
+      );
+    } catch (error) {
+      // Network-level failure (connection reset, DNS, TLS): retry.
+      lastError = error;
+    }
+
+    if (!retryable || attempt === MAX_ATTEMPTS) break;
+
+    const delay = RETRY_DELAY_MS * attempt;
+    console.log(
+      `⏳ ${lastError.message} (attempt ${attempt}/${MAX_ATTEMPTS}); retrying in ${delay / 1000}s...`,
     );
+    await sleep(delay);
   }
-
-  return response.data;
+  throw lastError;
 }
 
 async function main() {
