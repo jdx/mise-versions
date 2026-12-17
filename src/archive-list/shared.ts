@@ -202,7 +202,7 @@ export async function urlFailureKey(
 }
 
 /**
- * Why an artifact has no list. The first four are the reader's
+ * Why an artifact has no list. The first five are the reader's
  * (`mise_archive_list::Error::kind`); the consumer adds the others.
  */
 export type FailureKind =
@@ -210,6 +210,7 @@ export type FailureKind =
   | "too_large"
   | "invalid"
   | "checksum_mismatch"
+  | "unstreamable"
   | "fetch_failed"
   | "error";
 

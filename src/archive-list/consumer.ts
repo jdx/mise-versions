@@ -34,6 +34,13 @@ const MAX_REDIRECTS = 5;
  */
 export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long a URL waits after the reader could not read its artifact as it
+ * streamed in, though mise reads it whole: long enough not to fetch it again
+ * and again, short enough that a newer reader gets to try.
+ */
+const UNSTREAMABLE_RETRY_MS = 7 * DAY_MS;
 const HOUR_MS = 60 * 60 * 1000;
 
 /** What became of a job: done (stored a list or a marker), or retry later. */
@@ -247,6 +254,11 @@ export async function processJob(
     // bytes read so far, which can refuse an archive whose start unpacks to
     // far more than the rest. A URL that sends a length may still list it.
     await writeFailure(env, urlKey, kind, message, now, DAY_MS);
+  } else if (kind === "unstreamable") {
+    // The reader's limit, not the artifact's (an xz block that chains
+    // filters, found too late to read the xz whole): mise still unpacks it,
+    // so nothing is said about the artifact itself.
+    await writeFailure(env, urlKey, kind, message, now, UNSTREAMABLE_RETRY_MS);
   } else {
     // The checksum matched, so this holds for the artifact itself.
     await writeFailure(

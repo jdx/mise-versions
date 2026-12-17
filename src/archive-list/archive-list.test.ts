@@ -867,6 +867,50 @@ describe("processJob", () => {
     },
   );
 
+  it(
+    "marks an artifact the reader cannot stream against the URL for a week",
+    needsWasm,
+    async () => {
+      // Made with xz 5.8: a 66,000-byte block of noise, then a block that
+      // chains x86 and delta filters, past the start the reader keeps.
+      const artifact = readFileSync(
+        join(dirname(WASM_PATH), "fixtures", "late-chained-filters.xz"),
+      );
+      const sha = sha256(artifact);
+      const bucket = new FakeBucket();
+      const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+      let at = 0;
+      const chunked = () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (at >= artifact.length) return controller.close();
+              controller.enqueue(artifact.slice(at, at + 1000));
+              at += 1000;
+            },
+          }),
+          { headers: { "content-length": String(artifact.length) } },
+        );
+      assert.equal(
+        await processJob(
+          { sha256: sha, format: "xz", url: URL_OK },
+          1,
+          env,
+          deps({ [URL_OK]: chunked }),
+        ),
+        "failed",
+      );
+      assert.equal(await bucket.get(artifactFailureKey(sha, "xz")), null);
+      const marker = JSON.parse(
+        await (await bucket.get(
+          await urlFailureKey(sha, "xz", URL_OK),
+        ))!.text(),
+      );
+      assert.equal(marker.kind, "unstreamable");
+      assert.equal(marker.expires_at, 1_000 + 7 * 24 * 60 * 60 * 1000);
+    },
+  );
+
   it("marks an unreadable artifact for good", needsWasm, async () => {
     const artifact = new TextEncoder().encode("not a tarball at all");
     const sha = sha256(artifact);
