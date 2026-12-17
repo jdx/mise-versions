@@ -223,6 +223,12 @@ const OTHER_ARCHES = new Set([
   "sparc",
   "sparc64",
   "sparcv9",
+  "ia64",
+  "itanium",
+  "alpha",
+  "hppa",
+  "m68k",
+  "e2k",
 ]);
 
 /** Names of things nobody installs a tool from. */
@@ -248,8 +254,11 @@ const NOT_INSTALLS = new Set([
 
 /**
  * Whether an artifact named `name` is for a platform `mise lock` records by
- * default: Linux, macOS or Windows (named in the file name) on x64 or arm64
- * (or no architecture named), and not debug symbols, sources or docs.
+ * default, as far as its name tells: Linux, macOS or Windows must be named,
+ * and other OSes, the architectures mise does not lock (a denylist: 32-bit,
+ * armv5-7, ppc, mips, s390x, riscv, ia64, ...), debug symbols, sources and
+ * docs must not. An architecture the denylist lacks is let through; it costs
+ * at most one of a release's job slots.
  */
 export function forLockedPlatform(name: string): boolean {
   const tokens = name

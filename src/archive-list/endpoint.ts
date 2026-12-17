@@ -157,14 +157,22 @@ export async function handleArchiveListRequest(
     const { success } = await env.ARCHIVE_LIST_LIMITER.limit({ key: client });
     if (!success) return problem(429, { error: "too many lookups" });
   }
-  // A request that loses the race to another reports it queued too.
-  await claimAndQueue(
-    env.ARCHIVE_LIST_BUCKET,
-    env.ARCHIVE_LIST_QUEUE,
-    { sha256, format, url },
-    pending,
-    now,
-  );
+  // A request that loses the race to an immediate job reports it queued too.
+  // One that loses it to a pre-warm claim held back for later (written
+  // between the read above and this claim) takes over from that one too.
+  let seen = pending;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const outcome = await claimAndQueue(
+      env.ARCHIVE_LIST_BUCKET,
+      env.ARCHIVE_LIST_QUEUE,
+      { sha256, format, url },
+      seen,
+      now,
+    );
+    if (outcome !== "taken") break;
+    seen = await env.ARCHIVE_LIST_BUCKET.head(pendingKey(sha256, format));
+    if (pendingFresh(seen, now) && !scheduledLater(seen, now)) break;
+  }
   return problem(202, { status: "queued" });
 }
 

@@ -439,6 +439,67 @@ describe("handleArchiveListRequest", () => {
     assert.ok(!pendingFresh(marker, Date.now()));
   });
 
+  it("takes over from a held-back pre-warm claim that won the race", async () => {
+    const { bucket, sent, env } = setup();
+    const now = Date.now();
+    // A pre-warm run claims the artifact for a slot a minute away just
+    // after this request saw no marker.
+    const put = bucket.put.bind(bucket);
+    let raced = false;
+    bucket.put = async (key, value, options) => {
+      if (!raced && key === pendingKey(sha, "tar.gz")) {
+        raced = true;
+        await put(key, "prewarm", {
+          customMetadata: {
+            queued_at: String(now),
+            ready_at: String(now + 60_000),
+            claim: "prewarm-claim",
+          },
+        });
+      }
+      return put(key, value, options);
+    };
+    const response = await handleArchiveListRequest(
+      request(query),
+      sha,
+      env,
+      null,
+      now,
+    );
+    assert.equal(response.status, 202);
+    assert.equal(sent.length, 1, "queued now, not left to the pre-warm job");
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.notEqual(marker?.customMetadata?.claim, "prewarm-claim");
+    assert.equal(marker?.customMetadata?.ready_at, undefined);
+  });
+
+  it("leaves a race it lost to an immediate job to that job", async () => {
+    const { bucket, sent, env } = setup();
+    const now = Date.now();
+    const put = bucket.put.bind(bucket);
+    let raced = false;
+    bucket.put = async (key, value, options) => {
+      if (!raced && key === pendingKey(sha, "tar.gz")) {
+        raced = true;
+        await put(key, "other", {
+          customMetadata: { queued_at: String(now), claim: "other-claim" },
+        });
+      }
+      return put(key, value, options);
+    };
+    const response = await handleArchiveListRequest(
+      request(query),
+      sha,
+      env,
+      null,
+      now,
+    );
+    assert.equal(response.status, 202);
+    assert.equal(sent.length, 0);
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.equal(marker?.customMetadata?.claim, "other-claim");
+  });
+
   it("lets go of its own claim only when the queue refuses the job", async () => {
     const { bucket, env } = setup();
     // Another request claims the artifact before this one's send fails.
@@ -1120,6 +1181,7 @@ describe("pre-warming", () => {
       "tool-x86_64-unknown-linux-gnu-debug.tar.gz",
       "tool-aarch64-apple-darwin.dSYM.zip",
       "tool-android-arm64.tar.gz",
+      "tool-linux-ia64.tar.gz",
     ]) {
       assert.ok(!forLockedPlatform(name), name);
     }
