@@ -14,8 +14,13 @@ import { getCachedGitHubRelease } from "./github/mirror";
 
 /** Pairs checked per D1 query: two bound parameters each, under D1's 100. */
 const PAIRS_PER_QUERY = 40;
-/** Recent versions checked per sync, newest first. */
-const MAX_CANDIDATES = 200;
+/**
+ * Recent versions checked per sync request, newest first: a safety bound
+ * only. A request carries the whole history of 100 tools, but only versions
+ * from the last few days are candidates, already-known ones included, so
+ * this is far more than one ever has.
+ */
+const MAX_CANDIDATES = 2000;
 
 /**
  * The recent GitHub releases among `tools`' versions that the catalog does
@@ -59,7 +64,7 @@ export async function prewarmNewReleases(
       releases,
       async ({ owner, repo, tag }) =>
         (await getCachedGitHubRelease(env, owner, repo, tag)).assets,
-      Date.now(),
+      () => Date.now(),
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

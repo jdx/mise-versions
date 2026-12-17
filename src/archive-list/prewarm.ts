@@ -332,16 +332,35 @@ export const PREWARM_SCHEDULE_KEY = `${MARKERS_PREFIX}prewarm-schedule`;
  */
 export const PREWARM_HORIZON_MS = 30 * 60 * 1000;
 
+/** How long one release lookup may take before it counts as failed. */
+export const PREWARM_LOOKUP_TIMEOUT_MS = 5 * 1000;
+/**
+ * How long a run may spend looking releases up: no lookup starts after this,
+ * so optional pre-warming holds the sync's response for about this long at
+ * most.
+ */
+export const PREWARM_LOOKUP_BUDGET_MS = 15 * 1000;
+/** Conditional writes a run tries before leaving the schedule to others. */
+const SCHEDULE_ATTEMPTS = 10;
+
+export interface PrewarmOptions {
+  /** Overrides PREWARM_LOOKUP_TIMEOUT_MS, for tests. */
+  lookupTimeoutMs?: number;
+}
+
 /**
  * Queues the artifacts of `releases` (new ones, newest first) for listing.
- * `assetsOf` looks a release up on GitHub; one that throws is skipped. A
- * queue or R2 error ends the run by throwing.
+ * `assetsOf` looks a release up on GitHub; one that throws or takes longer
+ * than PREWARM_LOOKUP_TIMEOUT_MS is skipped. `clock` gives the current time:
+ * a job's delay is counted from when it is sent, not from when the run
+ * started. A queue or R2 error ends the run by throwing.
  */
 export async function prewarmReleases(
   env: PrewarmEnv,
   releases: readonly PrewarmRelease[],
   assetsOf: (release: PrewarmRelease) => Promise<readonly ReleaseAsset[]>,
-  now: number,
+  clock: () => number,
+  options: PrewarmOptions = {},
 ): Promise<PrewarmResult> {
   const result: PrewarmResult = {
     releases: 0,
@@ -355,20 +374,30 @@ export async function prewarmReleases(
   const bucket = env.ARCHIVE_LIST_BUCKET;
   const seen = new Set<string>();
   const unique = releases.filter((release) => {
-    const key = `${release.owner}/${release.repo}@${release.tag}`.toLowerCase();
+    // Owners and repos are case-insensitive on GitHub; tags are not.
+    const key = `${release.owner.toLowerCase()}/${release.repo.toLowerCase()}@${release.tag}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
-  result.capped += Math.max(0, unique.length - PREWARM_MAX_RELEASES);
+  const lookups = unique.slice(0, PREWARM_MAX_RELEASES);
+  result.capped += unique.length - lookups.length;
 
   // What needs queueing, and the pending marker each claim must replace.
   const todo: { job: ArchiveListJob; pending: R2Object | null }[] = [];
   const artifacts = new Set<string>();
-  for (const release of unique.slice(0, PREWARM_MAX_RELEASES)) {
+  const lookupsEndAt = clock() + PREWARM_LOOKUP_BUDGET_MS;
+  for (const [index, release] of lookups.entries()) {
+    if (clock() >= lookupsEndAt) {
+      result.capped += lookups.length - index;
+      break;
+    }
     let assets: readonly ReleaseAsset[];
     try {
-      assets = await assetsOf(release);
+      assets = await withTimeout(
+        assetsOf(release),
+        options.lookupTimeoutMs ?? PREWARM_LOOKUP_TIMEOUT_MS,
+      );
     } catch (error) {
       result.lookup_failures++;
       console.warn("archive_list_prewarm_lookup_failed", {
@@ -387,12 +416,12 @@ export async function prewarmReleases(
         result.capped++;
         continue;
       }
-      if (await alreadyKnown(bucket, job, now)) {
+      if (await alreadyKnown(bucket, job, clock())) {
         result.known++;
         continue;
       }
       const pending = await bucket.head(pendingKey(job.sha256, job.format));
-      if (pendingFresh(pending, now)) {
+      if (pendingFresh(pending, clock())) {
         result.known++;
         continue;
       }
@@ -401,18 +430,13 @@ export async function prewarmReleases(
   }
   if (todo.length === 0) return result;
 
-  const firstAt = await reserveSlots(bucket, todo.length, now);
-  const slots =
-    firstAt === null
-      ? 0
-      : Math.min(
-          todo.length,
-          Math.floor((now + PREWARM_HORIZON_MS - firstAt) / SPACING_MS),
-        );
+  const reserved = await reserveSlots(bucket, todo.length, clock);
+  const slots = reserved?.take ?? 0;
   result.capped += todo.length - slots;
   for (const [i, { job, pending }] of todo.slice(0, slots).entries()) {
-    const readyAt = firstAt! + i * SPACING_MS;
-    const delaySeconds = Math.ceil((readyAt - now) / 1000);
+    const readyAt = reserved!.firstAt + i * SPACING_MS;
+    const now = clock();
+    const delaySeconds = Math.max(0, Math.ceil((readyAt - now) / 1000));
     if (await claimAndQueue(bucket, queue, job, pending, now, delaySeconds)) {
       result.queued++;
     } else {
@@ -424,18 +448,36 @@ export async function prewarmReleases(
 
 const SPACING_MS = PREWARM_SPACING_SECONDS * 1000;
 
+/** `promise`, or a rejection once `ms` have passed. */
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Reserves up to `wanted` slots, PREWARM_SPACING_SECONDS apart and within
- * PREWARM_HORIZON_MS of `now`, in the shared schedule. The time of the first
- * one, or null when none is free or another request kept changing the
- * schedule. Unused reservations only leave gaps.
+ * PREWARM_HORIZON_MS of the current time, in the shared schedule: the time
+ * of the first one and how many, or null when none is free or other requests
+ * kept changing the schedule. Unused reservations only leave gaps.
  */
 async function reserveSlots(
   bucket: Pick<R2Bucket, "head" | "put">,
   wanted: number,
-  now: number,
-): Promise<number | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  clock: () => number,
+): Promise<{ firstAt: number; take: number } | null> {
+  for (let attempt = 0; attempt < SCHEDULE_ATTEMPTS; attempt++) {
+    if (attempt > 0) {
+      // A full sync posts four requests at once: spread their retries out.
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 50));
+    }
+    const now = clock();
     const current = await bucket.head(PREWARM_SCHEDULE_KEY);
     const stored = Number(current?.customMetadata?.next_at);
     const firstAt = Number.isFinite(stored) ? Math.max(now, stored) : now;
@@ -453,8 +495,9 @@ async function reserveSlots(
           : { etagDoesNotMatch: "*" },
       },
     );
-    if (written) return firstAt;
+    if (written) return { firstAt, take };
   }
+  console.warn("archive_list_prewarm_schedule_contended", { wanted });
   return null;
 }
 

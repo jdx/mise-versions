@@ -10,6 +10,7 @@ import { type ConsumerDeps, MAX_ATTEMPTS, processJob } from "./consumer.js";
 import { handleArchiveListRequest } from "./endpoint.js";
 import {
   PREWARM_HORIZON_MS,
+  PREWARM_LOOKUP_BUDGET_MS,
   PREWARM_MAX_AGE_MS,
   PREWARM_MAX_JOBS,
   PREWARM_MAX_JOBS_PER_RELEASE,
@@ -1131,7 +1132,7 @@ describe("pre-warming", () => {
       env,
       [release("v2.17.0"), release("v2.17.0")],
       assetsOf,
-      now,
+      () => now,
     );
     assert.deepEqual(lookups, ["v2.17.0"], "a release is looked up once");
     assert.equal(result.queued, 3);
@@ -1151,7 +1152,7 @@ describe("pre-warming", () => {
       env,
       [release("v2.17.0")],
       assetsOf,
-      now + 1,
+      () => now + 1,
     );
     assert.equal(again.queued, 0);
     assert.equal(again.known, 3);
@@ -1191,7 +1192,7 @@ describe("pre-warming", () => {
       env,
       [release("v2.17.0")],
       async () => [listed, broken, movedOn],
-      now,
+      () => now,
     );
     assert.equal(result.known, 2);
     assert.equal(result.queued, 1);
@@ -1216,7 +1217,7 @@ describe("pre-warming", () => {
           asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
         );
       },
-      now,
+      () => now,
     );
     assert.equal(lookups.length, PREWARM_MAX_RELEASES);
     assert.equal(sent.length, PREWARM_MAX_JOBS);
@@ -1243,7 +1244,7 @@ describe("pre-warming", () => {
           Array.from({ length: count }, (_, i) =>
             asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
           ),
-        at,
+        () => at,
       );
     const slots = PREWARM_HORIZON_MS / 1000 / PREWARM_SPACING_SECONDS;
 
@@ -1294,14 +1295,84 @@ describe("pre-warming", () => {
           [0, 1, 2].map((i) =>
             asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
           ),
-        now,
+        () => now,
       );
     const results = await Promise.all([run("a"), run("b"), run("c")]);
     const queued = results.reduce((sum, r) => sum + r.queued, 0);
     assert.equal(queued, sent.length);
-    assert.ok(queued > 0);
+    // Each retries until it gets slots, rather than queueing nothing.
+    assert.equal(queued, 9);
     const delays = sent.map((s) => s.delaySeconds ?? 0);
     assert.equal(new Set(delays).size, delays.length, String(delays));
+  });
+
+  it("counts delays from when each job is sent", async () => {
+    const { sent, env } = setup();
+    // Lookups that take 20 seconds: the first slot is when the job is sent,
+    // so it is ready at once, and the next is 30 seconds after that.
+    let clock = now;
+    const result = await prewarmReleases(
+      env,
+      [release("v1.0.0", "a")],
+      async (r) => {
+        clock += 20_000;
+        return [0, 1].map((i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        );
+      },
+      () => clock,
+    );
+    assert.equal(result.queued, 2);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, PREWARM_SPACING_SECONDS],
+    );
+  });
+
+  it("gives up on slow lookups, and stops looking up past its budget", async () => {
+    const { sent, env } = setup();
+    let clock = now;
+    const lookups: string[] = [];
+    const result = await prewarmReleases(
+      env,
+      [
+        release("v1.0.0", "slow"),
+        release("v1.0.0", "a"),
+        release("v1.0.0", "b"),
+      ],
+      async (r) => {
+        lookups.push(r.tool);
+        if (r.tool === "slow") return new Promise(() => {});
+        clock += PREWARM_LOOKUP_BUDGET_MS;
+        return [asset(`${r.tool}-linux-x64.tar.gz`, undefined, r.tag)];
+      },
+      () => clock,
+      { lookupTimeoutMs: 10 },
+    );
+    assert.deepEqual(lookups, ["slow", "a"]);
+    assert.equal(result.lookup_failures, 1);
+    assert.equal(result.releases, 1);
+    assert.equal(result.capped, 1);
+    assert.equal(sent.length, 1);
+  });
+
+  it("keeps releases whose tags differ only in case apart", async () => {
+    const { env } = setup();
+    const lookups: string[] = [];
+    await prewarmReleases(
+      env,
+      [
+        release("v1.0"),
+        release("V1.0"),
+        { ...release("v1.0"), owner: "JDX", repo: "HK" },
+      ],
+      async (r) => {
+        lookups.push(r.tag);
+        return [];
+      },
+      () => now,
+    );
+    assert.deepEqual(lookups, ["v1.0", "V1.0"]);
   });
 
   it("goes on past a release it cannot look up", async () => {
@@ -1313,7 +1384,7 @@ describe("pre-warming", () => {
         if (r.tool === "hk") throw new Error("HTTP 404");
         return [asset("other-linux-x64.tar.gz", undefined, r.tag)];
       },
-      now,
+      () => now,
     );
     assert.equal(result.lookup_failures, 1);
     assert.equal(result.releases, 1);
@@ -1330,7 +1401,7 @@ describe("pre-warming", () => {
         looked = true;
         return [];
       },
-      now,
+      () => now,
     );
     assert.equal(result.queued, 0);
     assert.ok(!looked);
