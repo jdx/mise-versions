@@ -89,6 +89,12 @@
       "binding": "DATA_BUCKET",
       "bucket_name": "mise-versions-data",
     },
+    {
+      // Archive lists (src/archive-list), kept apart from DATA_BUCKET so the
+      // consumer Worker that writes them is not bound to the data mise trusts.
+      "binding": "ARCHIVE_LIST_BUCKET",
+      "bucket_name": "mise-archive-lists",
+    },
   ],
   "analytics_engine_datasets": [
     {
@@ -123,7 +129,30 @@
       "namespace_id": "1001",
       "simple": { "limit": 60, "period": 60 },
     },
+    // Archive-list lookups that queue work, per client IP
+    // (src/archive-list/endpoint.ts). Hits and known failures are not
+    // counted. The binding only takes 10- or 60-second periods.
+    {
+      "name": "ARCHIVE_LIST_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 10, "period": 60 },
+    },
+    // Archive-list lookups the edge cache could not answer, which read R2,
+    // per client IP (src/archive-list/endpoint.ts).
+    {
+      "name": "ARCHIVE_LIST_READ_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 600, "period": 60 },
+    },
   ],
+  // Artifacts to list for mise's verify_installs, consumed by the
+  // mise-archive-list Worker (wrangler.archive-list.jsonc). The queue must
+  // exist before this deploys: `wrangler queues create mise-archive-list`.
+  "queues": {
+    "producers": [
+      { "binding": "ARCHIVE_LIST_QUEUE", "queue": "mise-archive-list" },
+    ],
+  },
   "triggers": {
     // */10: the GitHub version-list refresher (web/src/lib/github/versions.ts).
     "crons": ["*/15 * * * *", "7,37 * * * *", "23 4 * * *", "*/10 * * * *"],

@@ -1,0 +1,38 @@
+// The archive-list queue consumer (src/archive-list/worker.ts): downloads
+// the artifacts the main Worker queues and lists them with mise's archive
+// reader as WebAssembly. A Worker of its own, so its CPU limit and the Wasm
+// module stay out of the main site.
+//
+// Build the module first (archive-list/build.sh), then:
+//   aube exec wrangler deploy -c wrangler.archive-list.jsonc
+// .github/workflows/archive-list.yml does both on pushes to main.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mise-archive-list",
+  "main": "src/archive-list/worker.ts",
+  "compatibility_date": "2025-04-18",
+  "workers_dev": false,
+  // Reading a 64 MB artifact (sha256, decompression, hashing every entry)
+  // takes seconds of CPU; the default 30 s leaves too little room for xz.
+  "limits": { "cpu_ms": 300000 },
+  "observability": { "enabled": true },
+  "r2_buckets": [
+    {
+      // Its own bucket: R2 bindings reach a whole bucket, and this Worker,
+      // which reads untrusted archives, needs nothing outside archive lists.
+      "binding": "ARCHIVE_LIST_BUCKET",
+      "bucket_name": "mise-archive-lists",
+    },
+  ],
+  "queues": {
+    "consumers": [
+      {
+        "queue": "mise-archive-list",
+        // One artifact per invocation, so each gets the whole memory limit.
+        "max_batch_size": 1,
+        "max_retries": 3,
+        "max_concurrency": 5,
+      },
+    ],
+  },
+}

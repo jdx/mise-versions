@@ -1,0 +1,20 @@
+[package]
+name = "mise-archive-list-wasm"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "mise's archive reader (crates/mise-archive-list) as a WebAssembly module for the archive-list Worker"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Fetched by archive-list/build.sh from the mise revision in archive-list/mise-rev.
+mise-archive-list = { path = "../.mise-src/crates/mise-archive-list" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
