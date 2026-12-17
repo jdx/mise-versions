@@ -136,17 +136,59 @@ export interface ArchiveListJob {
   sha256: string;
   format: string;
   url: string;
+  /**
+   * The id of the pending marker's claim that queued it, so the consumer
+   * lets go of that claim only, never a newer one. Missing on jobs queued
+   * before claims carried one.
+   */
+  claim?: string;
 }
 
 /** The job in `value`, checked, or null if it is not a valid one. */
 export function parseJob(value: unknown): ArchiveListJob | null {
   if (typeof value !== "object" || value === null) return null;
-  const { sha256, format, url } = value as Record<string, unknown>;
+  const { sha256, format, url, claim } = value as Record<string, unknown>;
   if (typeof sha256 !== "string" || typeof format !== "string") return null;
   if (typeof url !== "string") return null;
   const sha = normalizeSha256(sha256);
   if (!sha || !ARCHIVE_FORMATS.has(format) || !allowedUrl(url)) return null;
-  return { sha256: sha, format, url };
+  const job: ArchiveListJob = { sha256: sha, format, url };
+  if (typeof claim === "string" && /^[A-Za-z0-9-]{1,64}$/.test(claim)) {
+    job.claim = claim;
+  }
+  return job;
+}
+
+/** Whether `pending` (an artifact's pending marker) was queued lately. */
+export function pendingFresh(pending: R2Object | null, now: number): boolean {
+  const queuedAt = Number(pending?.customMetadata?.queued_at);
+  return pending !== null && now - queuedAt < PENDING_TTL_MS;
+}
+
+/**
+ * Lets go of the pending marker of `sha256` and `format` if it still holds
+ * `claim` (any marker, for a job without one): rewritten as long expired,
+ * conditionally, since R2 cannot delete conditionally. A newer claim, by an
+ * on-demand miss that queued the artifact over a held-back pre-warm job, is
+ * left alone.
+ */
+export async function releaseClaim(
+  bucket: Pick<R2Bucket, "head" | "put" | "delete">,
+  sha256: string,
+  format: string,
+  claim: string | undefined,
+): Promise<void> {
+  const key = pendingKey(sha256, format);
+  if (claim === undefined) {
+    await bucket.delete(key);
+    return;
+  }
+  const marker = await bucket.head(key);
+  if (!marker || marker.customMetadata?.claim !== claim) return;
+  await bucket.put(key, crypto.randomUUID(), {
+    customMetadata: { queued_at: "0" },
+    onlyIf: { etagMatches: marker.etag },
+  });
 }
 
 /** Where lists are kept, for good. */

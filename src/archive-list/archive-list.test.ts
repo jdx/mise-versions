@@ -9,12 +9,31 @@ import { AQUA_HOSTS } from "./aqua-hosts.js";
 import { type ConsumerDeps, MAX_ATTEMPTS, processJob } from "./consumer.js";
 import { handleArchiveListRequest } from "./endpoint.js";
 import {
+  PREWARM_HORIZON_MS,
+  PREWARM_LOOKUP_BUDGET_MS,
+  PREWARM_MAX_AGE_MS,
+  PREWARM_MAX_JOBS,
+  PREWARM_MAX_JOBS_PER_RELEASE,
+  PREWARM_MAX_RELEASES,
+  PREWARM_SCHEDULE_KEY,
+  PREWARM_SPACING_SECONDS,
+  type PrewarmRelease,
+  type ReleaseAsset,
+  artifactFormat,
+  forLockedPlatform,
+  prewarmReleases,
+  recentReleases,
+  releaseFromUrl,
+  releaseJobs,
+} from "./prewarm.js";
+import {
   MAX_ARTIFACT_BYTES,
   PENDING_TTL_MS,
   allowedUrl,
   artifactFailureKey,
   listKey,
   parseJob,
+  pendingFresh,
   pendingKey,
   urlFailureKey,
 } from "./shared.js";
@@ -293,8 +312,13 @@ describe("handleArchiveListRequest", () => {
       now,
     );
     assert.equal(first.status, 202);
-    assert.deepEqual(sent, [{ sha256: sha, format: "tar.gz", url: URL_OK }]);
-    assert.ok(bucket.objects.has(pendingKey(sha, "tar.gz")));
+    // The job names the claim it was queued under, as the marker does.
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    const claim = marker?.customMetadata?.claim;
+    assert.ok(claim);
+    assert.deepEqual(sent, [
+      { sha256: sha, format: "tar.gz", url: URL_OK, claim },
+    ]);
 
     const again = await handleArchiveListRequest(
       request(query),
@@ -411,7 +435,88 @@ describe("handleArchiveListRequest", () => {
       handleArchiveListRequest(request(query), sha, env, null),
       /queue unavailable/,
     );
-    assert.ok(!bucket.objects.has(pendingKey(sha, "tar.gz")));
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.ok(!pendingFresh(marker, Date.now()));
+  });
+
+  it("takes over from a held-back pre-warm claim that won the race", async () => {
+    const { bucket, sent, env } = setup();
+    const now = Date.now();
+    // A pre-warm run claims the artifact for a slot a minute away just
+    // after this request saw no marker.
+    const put = bucket.put.bind(bucket);
+    let raced = false;
+    bucket.put = async (key, value, options) => {
+      if (!raced && key === pendingKey(sha, "tar.gz")) {
+        raced = true;
+        await put(key, "prewarm", {
+          customMetadata: {
+            queued_at: String(now),
+            ready_at: String(now + 60_000),
+            claim: "prewarm-claim",
+          },
+        });
+      }
+      return put(key, value, options);
+    };
+    const response = await handleArchiveListRequest(
+      request(query),
+      sha,
+      env,
+      null,
+      now,
+    );
+    assert.equal(response.status, 202);
+    assert.equal(sent.length, 1, "queued now, not left to the pre-warm job");
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.notEqual(marker?.customMetadata?.claim, "prewarm-claim");
+    assert.equal(marker?.customMetadata?.ready_at, undefined);
+  });
+
+  it("leaves a race it lost to an immediate job to that job", async () => {
+    const { bucket, sent, env } = setup();
+    const now = Date.now();
+    const put = bucket.put.bind(bucket);
+    let raced = false;
+    bucket.put = async (key, value, options) => {
+      if (!raced && key === pendingKey(sha, "tar.gz")) {
+        raced = true;
+        await put(key, "other", {
+          customMetadata: { queued_at: String(now), claim: "other-claim" },
+        });
+      }
+      return put(key, value, options);
+    };
+    const response = await handleArchiveListRequest(
+      request(query),
+      sha,
+      env,
+      null,
+      now,
+    );
+    assert.equal(response.status, 202);
+    assert.equal(sent.length, 0);
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.equal(marker?.customMetadata?.claim, "other-claim");
+  });
+
+  it("lets go of its own claim only when the queue refuses the job", async () => {
+    const { bucket, env } = setup();
+    // Another request claims the artifact before this one's send fails.
+    env.ARCHIVE_LIST_QUEUE = {
+      send: async () => {
+        await bucket.put(pendingKey(sha, "tar.gz"), "newer", {
+          customMetadata: { queued_at: String(Date.now()), claim: "newer" },
+        });
+        throw new Error("queue unavailable");
+      },
+    } as unknown as Queue;
+    await assert.rejects(
+      handleArchiveListRequest(request(query), sha, env, null),
+      /queue unavailable/,
+    );
+    const marker = await bucket.head(pendingKey(sha, "tar.gz"));
+    assert.equal(marker?.customMetadata?.claim, "newer");
   });
 
   it("limits misses per client", async () => {
@@ -850,6 +955,85 @@ describe("processJob", () => {
     },
   );
 
+  it("puts off a job whose claim a newer one replaced, then does it", async () => {
+    const sha = "4".repeat(64);
+    const bucket = new FakeBucket();
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+    const d = deps({}, {} as WebAssembly.Module);
+    // An on-demand miss queued the artifact over a held-back pre-warm job.
+    await bucket.put(pendingKey(sha, "zip"), "newer", {
+      customMetadata: { queued_at: String(1_000), claim: "newer-claim" },
+    });
+    const job = { sha256: sha, format: "zip", url: URL_OK, claim: "old-claim" };
+    assert.equal(await processJob(job, 1, env, d), "retry");
+    assert.deepEqual(d.fetched, [], "nothing is downloaded");
+    const marker = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(marker?.customMetadata?.claim, "newer-claim");
+
+    // On its last delivery it does the work itself, in case the newer
+    // claim's job never runs; its failure leaves the newer marker alone and
+    // is not recorded, so lookups of the URL wait for the newer job.
+    assert.equal(await processJob(job, MAX_ATTEMPTS, env, d), "failed");
+    assert.deepEqual(d.fetched, [URL_OK]);
+    const after = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(after?.customMetadata?.claim, "newer-claim");
+    assert.equal(
+      await bucket.get(await urlFailureKey(sha, "zip", URL_OK)),
+      null,
+    );
+
+    // Once the newer claim has run out, it does not wait for it, and its
+    // failure is recorded as usual.
+    const stale = { ...d, now: () => 1_000 + PENDING_TTL_MS };
+    assert.equal(await processJob(job, 1, env, stale), "failed");
+    assert.ok(await bucket.get(await urlFailureKey(sha, "zip", URL_OK)));
+  });
+
+  it("records no failure once a lookup has claimed the artifact meanwhile", async () => {
+    const sha = "6".repeat(64);
+    const bucket = new FakeBucket();
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+    await bucket.put(pendingKey(sha, "zip"), "mine", {
+      customMetadata: { queued_at: String(1_000), claim: "my-claim" },
+    });
+    // While this job downloads, its claim runs out and a lookup claims the
+    // artifact again; then the download fails for good.
+    const d = deps(
+      {
+        [URL_OK]: () => {
+          void bucket.put(pendingKey(sha, "zip"), "newer", {
+            customMetadata: { queued_at: String(1_000), claim: "newer-claim" },
+          });
+          return new Response("gone", { status: 404 });
+        },
+      },
+      {} as WebAssembly.Module,
+    );
+    const job = { sha256: sha, format: "zip", url: URL_OK, claim: "my-claim" };
+    assert.equal(await processJob(job, 1, env, d), "failed");
+    assert.equal(
+      await bucket.get(await urlFailureKey(sha, "zip", URL_OK)),
+      null,
+    );
+    const marker = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(marker?.customMetadata?.claim, "newer-claim");
+  });
+
+  it("lets go of its own claim when it finds the list stored", async () => {
+    const sha = "5".repeat(64);
+    const bucket = new FakeBucket();
+    const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
+    const d = deps({}, {} as WebAssembly.Module);
+    await bucket.put(listKey(sha, "zip"), "list");
+    await bucket.put(pendingKey(sha, "zip"), "mine", {
+      customMetadata: { queued_at: String(1_000), claim: "my-claim" },
+    });
+    const job = { sha256: sha, format: "zip", url: URL_OK, claim: "my-claim" };
+    assert.equal(await processJob(job, 1, env, d), "skipped");
+    const marker = await bucket.head(pendingKey(sha, "zip"));
+    assert.equal(marker?.customMetadata?.queued_at, "0", "let go");
+  });
+
   it("retries a server error, then records it for an hour", async () => {
     const sha = "2".repeat(64);
     const bucket = new FakeBucket();
@@ -891,5 +1075,624 @@ describe("processJob", () => {
     assert.ok(cancelled, "the body is cancelled, not read");
     const marker = await bucket.get(await urlFailureKey(sha, "zip", URL_OK));
     assert.equal(JSON.parse(await marker!.text()).kind, "too_large");
+  });
+});
+
+describe("pre-warming", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const download = (tag: string, name: string) =>
+    `https://github.com/jdx/hk/releases/download/${tag}/${name}`;
+  const asset = (
+    name: string,
+    digest: string | null = `sha256:${sha256(name)}`,
+    tag = "v2.17.0",
+  ): ReleaseAsset => ({
+    name,
+    browser_download_url: download(tag, name),
+    digest,
+  });
+
+  it("reads a release URL's owner, repo and tag", () => {
+    assert.deepEqual(
+      releaseFromUrl("https://github.com/jdx/hk/releases/tag/v2.17.0"),
+      { owner: "jdx", repo: "hk", tag: "v2.17.0" },
+    );
+    assert.deepEqual(
+      releaseFromUrl(
+        "https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%402.3.0",
+      ),
+      { owner: "biomejs", repo: "biome", tag: "@biomejs/biome@2.3.0" },
+    );
+    for (const url of [
+      null,
+      "",
+      "https://gitlab.com/o/r/releases/tag/v1",
+      "http://github.com/o/r/releases/tag/v1",
+      "https://github.com/o/r/releases/download/v1/x.zip",
+      "https://github.com/../r/releases/tag/v1",
+      "https://github.com/o/r/releases/tag/v1?x=1",
+      "https://github.com/o/r/releases/tag/a%20b",
+    ]) {
+      assert.equal(releaseFromUrl(url), null, String(url));
+    }
+  });
+
+  it("picks recent, non-prerelease GitHub releases, newest first", () => {
+    const at = (ms: number) => new Date(ms).toISOString();
+    const releases = recentReleases(
+      [
+        {
+          tool: "hk",
+          versions: [
+            {
+              version: "2.16.0",
+              created_at: at(now - 2 * DAY_MS),
+              release_url: "https://github.com/jdx/hk/releases/tag/v2.16.0",
+            },
+            {
+              version: "2.17.0",
+              created_at: at(now - 60_000),
+              release_url: "https://github.com/jdx/hk/releases/tag/v2.17.0",
+            },
+            {
+              version: "1.0.0",
+              created_at: at(now - PREWARM_MAX_AGE_MS - 1),
+              release_url: "https://github.com/jdx/hk/releases/tag/v1.0.0",
+            },
+            {
+              version: "2.18.0-rc.1",
+              created_at: at(now - 60_000),
+              release_url:
+                "https://github.com/jdx/hk/releases/tag/v2.18.0-rc.1",
+              prerelease: true,
+            },
+            { version: "2.15.0", created_at: null },
+          ],
+        },
+        {
+          tool: "node",
+          versions: [{ version: "25.0.0", created_at: at(now - 60_000) }],
+        },
+      ],
+      now,
+    );
+    assert.deepEqual(
+      releases.map((r) => `${r.tool}@${r.version} ${r.tag}`),
+      ["hk@2.17.0 v2.17.0", "hk@2.16.0 v2.16.0"],
+    );
+  });
+
+  it("reads formats from file names as mise does", () => {
+    const cases: [string, string | null][] = [
+      ["hk-x86_64-unknown-linux-gnu.tar.gz", "tar.gz"],
+      ["hk-aarch64-apple-darwin.TGZ", "tar.gz"],
+      ["tool-1.2.3-linux-x64.tar.xz", "tar.xz"],
+      ["tool-linux-x64.tbz", "tar.bz2"],
+      ["tool-linux-x64.tar.zst", "tar.zst"],
+      ["tool-linux-x64.tar", "tar"],
+      ["tool-windows-x64.zip", "zip"],
+      ["tool-linux-x64.gz", "gz"],
+      ["tool-linux-x64.zst", "zst"],
+      ["tool_linux_amd64", "raw"],
+      ["tool-1.2.3-linux-amd64", "raw"],
+      ["tool-windows-amd64.exe", "raw"],
+      ["tool-linux-x64.tar.br", null],
+      ["tool-windows-x64.7z", null],
+      ["tool-windows-x64.msi", null],
+      ["tool-linux-x64.tar.gz.sha256", null],
+      ["tool-linux-x64.tar.gz.sig", null],
+      ["tool_linux_amd64.deb", null],
+      ["tool-macos.dmg", null],
+    ];
+    for (const [name, format] of cases) {
+      assert.equal(artifactFormat(name), format, name);
+    }
+  });
+
+  it("keeps the platforms mise locks by default", () => {
+    for (const name of [
+      "hk-x86_64-unknown-linux-gnu.tar.gz",
+      "hk-aarch64-unknown-linux-musl.tar.gz",
+      "hk-aarch64-apple-darwin.tar.gz",
+      "tool_Darwin_x86_64.tar.gz",
+      "tool-macos-universal.zip",
+      "tool-x86_64-pc-windows-msvc.zip",
+      "tool_windows_amd64.exe",
+      "tool-linux.tar.gz",
+      "tool-linux64",
+    ]) {
+      assert.ok(forLockedPlatform(name), name);
+    }
+    for (const name of [
+      "tool-1.0.0.tar.gz",
+      "tool-src.tar.gz",
+      "tool-freebsd-amd64.tar.gz",
+      "tool-linux-386.tar.gz",
+      "tool-linux-armv7.tar.gz",
+      "tool-linux-arm.tar.gz",
+      "tool-i686-pc-windows-msvc.zip",
+      "tool-linux-ppc64le.tar.gz",
+      "tool-linux-s390x.tar.gz",
+      "tool-linux-riscv64.tar.gz",
+      "tool-x86_64-unknown-linux-gnu-debug.tar.gz",
+      "tool-aarch64-apple-darwin.dSYM.zip",
+      "tool-android-arm64.tar.gz",
+      "tool-linux-ia64.tar.gz",
+    ]) {
+      assert.ok(!forLockedPlatform(name), name);
+    }
+  });
+
+  it("queues only artifacts with a GitHub digest that mise would ask about", () => {
+    const listed = asset("hk-x86_64-unknown-linux-gnu.tar.gz");
+    const { jobs, overflow } = releaseJobs([
+      listed,
+      asset("hk-aarch64-apple-darwin.tar.gz", null),
+      asset("hk-aarch64-apple-darwin.zip", "sha512:" + "ab".repeat(64)),
+      asset("hk-x86_64-pc-windows-msvc.zip", "sha256:xyz"),
+      asset("hk-x86_64-unknown-linux-gnu.tar.gz.sha256"),
+      asset("hk-x86_64-unknown-freebsd.tar.gz"),
+      asset("hk-1.0.0.tar.gz"),
+      {
+        ...asset("hk-x86_64-unknown-linux-musl.tar.gz"),
+        browser_download_url: "https://example.com/hk-linux-musl.tar.gz",
+      },
+      {
+        ...asset("hk-aarch64-unknown-linux-gnu.tar.gz"),
+        browser_download_url:
+          download("v2.17.0", "hk-aarch64-unknown-linux-gnu.tar.gz") + "?x=1",
+      },
+    ]);
+    assert.equal(overflow, 0);
+    assert.deepEqual(jobs, [
+      {
+        sha256: sha256(listed.name),
+        format: "tar.gz",
+        url: listed.browser_download_url,
+      },
+    ]);
+  });
+
+  it("queues at most a few artifacts per release", () => {
+    const assets = Array.from({ length: 30 }, (_, i) =>
+      asset(`tool-${i}-linux-x64.tar.gz`),
+    );
+    // Ineligible assets past the cap are not counted as left out.
+    assets.push(asset("tool-freebsd-x64.tar.gz"), asset("tool.tar.gz.sig"));
+    const { jobs, overflow } = releaseJobs(assets);
+    assert.equal(jobs.length, PREWARM_MAX_JOBS_PER_RELEASE);
+    assert.equal(overflow, 30 - PREWARM_MAX_JOBS_PER_RELEASE);
+  });
+
+  const release = (tag: string, tool = "hk"): PrewarmRelease => ({
+    tool,
+    version: tag.replace(/^v/, ""),
+    owner: "jdx",
+    repo: tool,
+    tag,
+    createdAt: now,
+  });
+
+  function setup() {
+    const bucket = new FakeBucket();
+    const sent: { job: unknown; delaySeconds?: number }[] = [];
+    const env = {
+      ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket,
+      ARCHIVE_LIST_QUEUE: {
+        send: async (job: unknown, options?: { delaySeconds?: number }) => {
+          sent.push({ job, delaySeconds: options?.delaySeconds });
+        },
+      } as unknown as Queue,
+    };
+    return { bucket, sent, env };
+  }
+
+  it("queues a new release's artifacts, spaced out, once", async () => {
+    const { bucket, sent, env } = setup();
+    const assets = [
+      asset("hk-x86_64-unknown-linux-gnu.tar.gz"),
+      asset("hk-aarch64-apple-darwin.tar.gz"),
+      asset("hk-x86_64-pc-windows-msvc.zip"),
+    ];
+    const lookups: string[] = [];
+    const assetsOf = async (r: PrewarmRelease) => {
+      lookups.push(r.tag);
+      return assets;
+    };
+    const result = await prewarmReleases(
+      env,
+      [release("v2.17.0"), release("v2.17.0")],
+      assetsOf,
+      () => now,
+    );
+    assert.deepEqual(lookups, ["v2.17.0"], "a release is looked up once");
+    assert.equal(result.queued, 3);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, PREWARM_SPACING_SECONDS, 2 * PREWARM_SPACING_SECONDS],
+    );
+    const { claim, ...job } = sent[0]!.job as { claim?: string };
+    assert.deepEqual(job, {
+      sha256: sha256(assets[0]!.name),
+      format: "tar.gz",
+      url: assets[0]!.browser_download_url,
+    });
+    const marker = await bucket.head(
+      pendingKey(sha256(assets[0]!.name), "tar.gz"),
+    );
+    assert.equal(marker?.customMetadata?.claim, claim);
+    assert.ok(bucket.objects.has(pendingKey(sha256(assets[2]!.name), "zip")));
+
+    // Pending now, as an on-demand miss would find it too.
+    const again = await prewarmReleases(
+      env,
+      [release("v2.17.0")],
+      assetsOf,
+      () => now + 1,
+    );
+    assert.equal(again.queued, 0);
+    assert.equal(again.known, 3);
+    assert.equal(sent.length, 3);
+  });
+
+  it("skips artifacts already listed or failed", async () => {
+    const { bucket, sent, env } = setup();
+    const listed = asset("hk-x86_64-unknown-linux-gnu.tar.gz");
+    const broken = asset("hk-aarch64-apple-darwin.tar.gz");
+    const movedOn = asset("hk-x86_64-pc-windows-msvc.zip");
+    await bucket.put(listKey(sha256(listed.name), "tar.gz"), "list");
+    await bucket.put(
+      artifactFailureKey(sha256(broken.name), "tar.gz"),
+      JSON.stringify({
+        kind: "invalid",
+        message: "bad",
+        at: now,
+        expires_at: null,
+      }),
+    );
+    // A URL failure that has expired no longer holds the artifact back.
+    await bucket.put(
+      await urlFailureKey(
+        sha256(movedOn.name),
+        "zip",
+        movedOn.browser_download_url,
+      ),
+      JSON.stringify({
+        kind: "fetch_failed",
+        message: "HTTP 500",
+        at: now - 2 * DAY_MS,
+        expires_at: now - DAY_MS,
+      }),
+    );
+    const result = await prewarmReleases(
+      env,
+      [release("v2.17.0")],
+      async () => [listed, broken, movedOn],
+      () => now,
+    );
+    assert.equal(result.known, 2);
+    assert.equal(result.queued, 1);
+    assert.deepEqual(
+      sent.map((s) => (s.job as { format: string }).format),
+      ["zip"],
+    );
+  });
+
+  it("caps releases and jobs per run", async () => {
+    const { sent, env } = setup();
+    const releases = Array.from({ length: PREWARM_MAX_RELEASES + 3 }, (_, i) =>
+      release(`v1.${i}.0`, `tool${i}`),
+    );
+    const lookups: string[] = [];
+    const result = await prewarmReleases(
+      env,
+      releases,
+      async (r) => {
+        lookups.push(r.tag);
+        return Array.from({ length: PREWARM_MAX_JOBS_PER_RELEASE }, (_, i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        );
+      },
+      () => now,
+    );
+    assert.equal(lookups.length, PREWARM_MAX_RELEASES);
+    assert.equal(sent.length, PREWARM_MAX_JOBS);
+    assert.equal(result.queued, PREWARM_MAX_JOBS);
+    assert.equal(
+      result.capped,
+      3 +
+        PREWARM_MAX_RELEASES * PREWARM_MAX_JOBS_PER_RELEASE -
+        PREWARM_MAX_JOBS,
+    );
+    assert.equal(
+      sent.at(-1)!.delaySeconds,
+      (PREWARM_MAX_JOBS - 1) * PREWARM_SPACING_SECONDS,
+    );
+  });
+
+  it("keeps the spacing across runs, within the horizon", async () => {
+    const { bucket, sent, env } = setup();
+    const run = (tool: string, count: number, at: number) =>
+      prewarmReleases(
+        env,
+        [release("v1.0.0", tool)],
+        async (r) =>
+          Array.from({ length: count }, (_, i) =>
+            asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+          ),
+        () => at,
+      );
+    const slots = PREWARM_HORIZON_MS / 1000 / PREWARM_SPACING_SECONDS;
+
+    assert.equal((await run("a", 2, now)).queued, 2);
+    // A request a second later (another batch of the same sync) takes the
+    // slots after the first one's, not the same ones.
+    assert.equal((await run("b", 2, now + 1000)).queued, 2);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [
+        undefined,
+        PREWARM_SPACING_SECONDS,
+        2 * PREWARM_SPACING_SECONDS - 1,
+        3 * PREWARM_SPACING_SECONDS - 1,
+      ],
+    );
+
+    // Requests fill the horizon, then queue nothing until it frees up.
+    await run("c", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    await run("d", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    await run("e", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    await run("f", PREWARM_MAX_JOBS_PER_RELEASE, now + 1000);
+    assert.equal(sent.length, slots);
+    const full = await run("g", 1, now + 1000);
+    assert.equal(full.queued, 0);
+    assert.equal(full.capped, 1);
+    assert.ok(
+      sent.every((s) => (s.delaySeconds ?? 0) * 1000 < PREWARM_HORIZON_MS),
+    );
+
+    // Once the horizon has moved on, jobs are ready at once again.
+    sent.length = 0;
+    await run("h", 1, now + 2 * PREWARM_HORIZON_MS);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined],
+    );
+    assert.ok(bucket.objects.has(PREWARM_SCHEDULE_KEY));
+  });
+
+  it("gives simultaneous requests different slots", async () => {
+    const { sent, env } = setup();
+    const run = (tool: string) =>
+      prewarmReleases(
+        env,
+        [release("v1.0.0", tool)],
+        async (r) =>
+          [0, 1, 2].map((i) =>
+            asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+          ),
+        () => now,
+      );
+    const results = await Promise.all([run("a"), run("b"), run("c")]);
+    const queued = results.reduce((sum, r) => sum + r.queued, 0);
+    assert.equal(queued, sent.length);
+    // Each retries until it gets slots, rather than queueing nothing.
+    assert.equal(queued, 9);
+    const delays = sent.map((s) => s.delaySeconds ?? 0);
+    assert.equal(new Set(delays).size, delays.length, String(delays));
+  });
+
+  it("counts delays from when each job is sent", async () => {
+    const { sent, env } = setup();
+    // Lookups that take 20 seconds: the first slot is when the job is sent,
+    // so it is ready at once, and the next is 30 seconds after that.
+    let clock = now;
+    const result = await prewarmReleases(
+      env,
+      [release("v1.0.0", "a")],
+      async (r) => {
+        clock += 20_000;
+        return [0, 1].map((i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        );
+      },
+      () => clock,
+    );
+    assert.equal(result.queued, 2);
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, PREWARM_SPACING_SECONDS],
+    );
+  });
+
+  it("gives up on slow lookups, and stops looking up past its budget", async () => {
+    const { sent, env } = setup();
+    let clock = now;
+    const lookups: string[] = [];
+    const result = await prewarmReleases(
+      env,
+      [
+        release("v1.0.0", "slow"),
+        release("v1.0.0", "a"),
+        release("v1.0.0", "b"),
+      ],
+      async (r) => {
+        lookups.push(r.tool);
+        if (r.tool === "slow") return new Promise(() => {});
+        clock += PREWARM_LOOKUP_BUDGET_MS;
+        return [asset(`${r.tool}-linux-x64.tar.gz`, undefined, r.tag)];
+      },
+      () => clock,
+      { lookupTimeoutMs: 10 },
+    );
+    assert.deepEqual(lookups, ["slow", "a"]);
+    assert.equal(result.lookup_failures, 1);
+    assert.equal(result.releases, 1);
+    assert.equal(result.capped, 1);
+    assert.equal(sent.length, 1);
+  });
+
+  it("keeps releases whose tags differ only in case apart", async () => {
+    const { env } = setup();
+    const lookups: string[] = [];
+    await prewarmReleases(
+      env,
+      [
+        release("v1.0"),
+        release("V1.0"),
+        { ...release("v1.0"), owner: "JDX", repo: "HK" },
+      ],
+      async (r) => {
+        lookups.push(r.tag);
+        return [];
+      },
+      () => now,
+    );
+    assert.deepEqual(lookups, ["v1.0", "V1.0"]);
+  });
+
+  it("reports a release's eligible assets past its cap as capped", async () => {
+    const { env } = setup();
+    const result = await prewarmReleases(
+      env,
+      [release("v1.0.0")],
+      async (r) =>
+        Array.from({ length: PREWARM_MAX_JOBS_PER_RELEASE + 2 }, (_, i) =>
+          asset(`hk-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        ),
+      () => now,
+    );
+    assert.equal(result.queued, PREWARM_MAX_JOBS_PER_RELEASE);
+    assert.equal(result.capped, 2);
+  });
+
+  it("counts the delay after the claim, and gives up slots it fell behind on", async () => {
+    const { bucket, sent, env } = setup();
+    let clock = now;
+    // Each claim's write takes 20 seconds.
+    const put = bucket.put.bind(bucket);
+    bucket.put = async (key, value, options) => {
+      if (key.endsWith(".pending")) clock += 20_000;
+      return put(key, value, options);
+    };
+    const result = await prewarmReleases(
+      env,
+      [release("v1.0.0", "a")],
+      async (r) =>
+        [0, 1, 2, 3].map((i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        ),
+      () => clock,
+    );
+    // Slots at 0, 30, 60 and 90 s. Claims end at 20 s (slot 0 is ready at
+    // once), 40 s (slot 30 s: ready at once), 60 s (slot 60 s: at once);
+    // the fourth starts at 60 s, ends at 80 s, and waits for its slot.
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, undefined, undefined, 10],
+    );
+    assert.equal(result.queued, 4);
+
+    // A run that is a whole slot late for one gives it up.
+    sent.length = 0;
+    clock = now + 2 * PREWARM_HORIZON_MS;
+    // Claims take 70 seconds; letting one go is quick.
+    bucket.put = async (key, value, options) => {
+      if (options?.customMetadata?.ready_at) clock += 70_000;
+      return put(key, value, options);
+    };
+    const late = await prewarmReleases(
+      env,
+      [release("v2.0.0", "b")],
+      async (r) =>
+        [0, 1, 2].map((i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        ),
+      () => clock,
+    );
+    // Slots at +0, +30 and +60 s. The first claim is written at +70 s, a
+    // slot late: it is let go, not sent. The second (+30 s) is a slot behind
+    // before its claim and is given up; the third (+60 s) is claimed until
+    // +140 s, late again. Nothing is sent to be ready at once together.
+    assert.equal(late.queued, 0);
+    assert.equal(late.capped, 3);
+    assert.equal(sent.length, 0);
+    // The claims let go no longer hold the artifacts back.
+    for (const i of [0, 2]) {
+      const marker = await bucket.head(
+        pendingKey(sha256(`b-${i}-linux-x64.tar.gz`), "tar.gz"),
+      );
+      assert.equal(marker?.customMetadata?.queued_at, "0");
+    }
+  });
+
+  it("lets an on-demand miss queue an artifact whose pre-warm job waits", async () => {
+    const { sent, env } = setup();
+    const assets = [0, 1].map((i) =>
+      asset(`hk-${i}-linux-x64.tar.gz`, undefined, "v2.17.0"),
+    );
+    await prewarmReleases(
+      env,
+      [release("v2.17.0")],
+      async () => assets,
+      () => now,
+    );
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, PREWARM_SPACING_SECONDS],
+    );
+    const lookup = (a: ReleaseAsset, at: number) =>
+      handleArchiveListRequest(
+        new Request(
+          `https://mise-versions.jdx.dev/api/archive-list/v1/sha256/${sha256(a.name)}?format=tar.gz&url=${encodeURIComponent(a.browser_download_url)}`,
+        ),
+        sha256(a.name),
+        env,
+        null,
+        at,
+      );
+
+    // The first job is ready: a lookup waits for it.
+    assert.equal((await lookup(assets[0]!, now + 1000)).status, 202);
+    assert.equal(sent.length, 2);
+    // The second is held back 30 s: a lookup queues it now, once.
+    assert.equal((await lookup(assets[1]!, now + 1000)).status, 202);
+    assert.equal(sent.length, 3);
+    assert.equal(sent[2]!.delaySeconds, undefined);
+    assert.equal((await lookup(assets[1]!, now + 2000)).status, 202);
+    assert.equal(sent.length, 3);
+  });
+
+  it("goes on past a release it cannot look up", async () => {
+    const { sent, env } = setup();
+    const result = await prewarmReleases(
+      env,
+      [release("v2.17.0"), release("v1.0.0", "other")],
+      async (r) => {
+        if (r.tool === "hk") throw new Error("HTTP 404");
+        return [asset("other-linux-x64.tar.gz", undefined, r.tag)];
+      },
+      () => now,
+    );
+    assert.equal(result.lookup_failures, 1);
+    assert.equal(result.releases, 1);
+    assert.equal(sent.length, 1);
+  });
+
+  it("queues nothing without a queue", async () => {
+    const { bucket } = setup();
+    let looked = false;
+    const result = await prewarmReleases(
+      { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket },
+      [release("v2.17.0")],
+      async () => {
+        looked = true;
+        return [];
+      },
+      () => now,
+    );
+    assert.equal(result.queued, 0);
+    assert.ok(!looked);
   });
 });
