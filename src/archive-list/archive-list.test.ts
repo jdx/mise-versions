@@ -971,15 +971,22 @@ describe("processJob", () => {
     assert.equal(marker?.customMetadata?.claim, "newer-claim");
 
     // On its last delivery it does the work itself, in case the newer
-    // claim's job never runs; its failure leaves the newer marker alone.
+    // claim's job never runs; its failure leaves the newer marker alone and
+    // is not recorded, so lookups of the URL wait for the newer job.
     assert.equal(await processJob(job, MAX_ATTEMPTS, env, d), "failed");
     assert.deepEqual(d.fetched, [URL_OK]);
     const after = await bucket.head(pendingKey(sha, "zip"));
     assert.equal(after?.customMetadata?.claim, "newer-claim");
+    assert.equal(
+      await bucket.get(await urlFailureKey(sha, "zip", URL_OK)),
+      null,
+    );
 
-    // Once the newer claim has run out, it does not wait for it.
+    // Once the newer claim has run out, it does not wait for it, and its
+    // failure is recorded as usual.
     const stale = { ...d, now: () => 1_000 + PENDING_TTL_MS };
-    assert.notEqual(await processJob(job, 1, env, stale), "retry");
+    assert.equal(await processJob(job, 1, env, stale), "failed");
+    assert.ok(await bucket.get(await urlFailureKey(sha, "zip", URL_OK)));
   });
 
   it("lets go of its own claim when it finds the list stored", async () => {

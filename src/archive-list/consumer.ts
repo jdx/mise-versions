@@ -146,20 +146,25 @@ export async function processJob(
   if (await env.ARCHIVE_LIST_BUCKET.head(listKey(sha256, format))) {
     return done("skipped");
   }
-  if (claim !== undefined && attempt < MAX_ATTEMPTS) {
-    // A newer claim that still holds: its job is queued or running, and
-    // should list the artifact without this one. Come back later rather
-    // than drop this job, since a claim does not promise its job finishes
-    // (its producer may have died before sending it); on its last delivery
-    // this job does the work itself.
+  // A newer claim that still holds: its job is queued or running, and
+  // should list the artifact without this one. Come back later rather than
+  // drop this job, since a claim does not promise its job finishes (its
+  // producer may have died before sending it); on its last delivery this
+  // job does the work itself, but records no failure, which would answer
+  // lookups of that URL while the newer job may still list it.
+  let superseded = false;
+  if (claim !== undefined) {
     const pending = await env.ARCHIVE_LIST_BUCKET.head(
       pendingKey(sha256, format),
     );
     const holder = pending?.customMetadata?.claim;
-    if (holder && holder !== claim && pendingFresh(pending, deps.now())) {
-      return "retry";
-    }
+    superseded =
+      !!holder && holder !== claim && pendingFresh(pending, deps.now());
+    if (superseded && attempt < MAX_ATTEMPTS) return "retry";
   }
+  const recordFailure: typeof writeFailure = superseded
+    ? async () => {}
+    : writeFailure;
   const urlKey = await urlFailureKey(sha256, format, url);
   const now = deps.now();
 
@@ -172,7 +177,7 @@ export async function processJob(
   } catch (error) {
     if (!(error instanceof FetchFailed)) throw error;
     if (error.transient && attempt < MAX_ATTEMPTS) return "retry";
-    await writeFailure(
+    await recordFailure(
       env,
       urlKey,
       "fetch_failed",
@@ -203,7 +208,7 @@ export async function processJob(
   } catch (error) {
     if (error instanceof ArtifactTooLarge) {
       // Too large as this URL serves it; the checksum was never checked.
-      await writeFailure(
+      await recordFailure(
         env,
         urlKey,
         "too_large",
@@ -216,7 +221,7 @@ export async function processJob(
     if (deadline.aborted) {
       // Too slow from this URL: a download error, tried again later.
       if (attempt < MAX_ATTEMPTS) return "retry";
-      await writeFailure(
+      await recordFailure(
         env,
         urlKey,
         "fetch_failed",
@@ -229,7 +234,7 @@ export async function processJob(
     // A broken download, or the reader trapping (a bug in it).
     const message = error instanceof Error ? error.message : String(error);
     if (attempt < MAX_ATTEMPTS) return "retry";
-    await writeFailure(env, urlKey, "error", message, now, DAY_MS);
+    await recordFailure(env, urlKey, "error", message, now, DAY_MS);
     return done("failed");
   }
 
@@ -252,10 +257,10 @@ export async function processJob(
   const { kind, message } = result.error;
   if (kind === "checksum_mismatch") {
     // The URL served other bytes. Another URL may still give the artifact.
-    await writeFailure(env, urlKey, kind, message, now, DAY_MS);
+    await recordFailure(env, urlKey, kind, message, now, DAY_MS);
   } else {
     // The checksum matched, so this holds for the artifact itself.
-    await writeFailure(
+    await recordFailure(
       env,
       artifactFailureKey(sha256, format),
       kind,
