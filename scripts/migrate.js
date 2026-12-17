@@ -86,7 +86,6 @@ const CONNECT_ERROR_CODES = new Set([
   "EAI_AGAIN",
   "ENETUNREACH",
   "EHOSTUNREACH",
-  "ETIMEDOUT",
 ]);
 
 // Node's dual-stack connect (autoSelectFamily) reports a failed attempt on
@@ -97,15 +96,49 @@ function isConnectError(error) {
   if (Array.isArray(error?.errors) && error.errors.length > 0) {
     return error.errors.every(isConnectError);
   }
+  // ETIMEDOUT is also raised for `read`/`write` on an established connection,
+  // after the request may have been received; only a connect timeout is safe.
+  if (error?.code === "ETIMEDOUT") return error.syscall === "connect";
   return CONNECT_ERROR_CODES.has(error?.code);
 }
 
-const MAX_ATTEMPTS = Number(process.env.MIGRATE_MAX_ATTEMPTS || 6);
-const RETRY_DELAY_MS = Number(process.env.MIGRATE_RETRY_DELAY_MS || 5000);
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+function readRetrySettings() {
+  const read = (name, fallback, valid, rule) => {
+    const raw = process.env[name];
+    if (raw === undefined || raw === "") return fallback;
+    const value = Number(raw);
+    if (!valid(value)) {
+      throw new Error(`Invalid ${name}=${JSON.stringify(raw)}: ${rule}`);
+    }
+    return value;
+  };
+  const maxAttempts = read(
+    "MIGRATE_MAX_ATTEMPTS",
+    6,
+    (n) => Number.isInteger(n) && n >= 1,
+    "must be a positive integer",
+  );
+  const delayMs = read(
+    "MIGRATE_RETRY_DELAY_MS",
+    5000,
+    (n) => Number.isFinite(n) && n >= 0,
+    "must be a non-negative number",
+  );
+  if (delayMs * maxAttempts > MAX_TIMER_MS) {
+    throw new Error(
+      "MIGRATE_RETRY_DELAY_MS * MIGRATE_MAX_ATTEMPTS is too large for a timer",
+    );
+  }
+  return { maxAttempts, delayMs };
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function runMigrations(baseUrl, secret) {
+  const { maxAttempts: MAX_ATTEMPTS, delayMs: RETRY_DELAY_MS } =
+    readRetrySettings();
   let lastError;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let retryable = true;
