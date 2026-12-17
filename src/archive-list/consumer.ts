@@ -146,15 +146,18 @@ export async function processJob(
   if (await env.ARCHIVE_LIST_BUCKET.head(listKey(sha256, format))) {
     return done("skipped");
   }
-  if (claim !== undefined) {
+  if (claim !== undefined && attempt < MAX_ATTEMPTS) {
     // A newer claim that still holds: its job is queued or running, and
-    // lists the artifact (or records why not) without this one.
+    // should list the artifact without this one. Come back later rather
+    // than drop this job, since a claim does not promise its job finishes
+    // (its producer may have died before sending it); on its last delivery
+    // this job does the work itself.
     const pending = await env.ARCHIVE_LIST_BUCKET.head(
       pendingKey(sha256, format),
     );
     const holder = pending?.customMetadata?.claim;
     if (holder && holder !== claim && pendingFresh(pending, deps.now())) {
-      return "skipped";
+      return "retry";
     }
   }
   const urlKey = await urlFailureKey(sha256, format, url);

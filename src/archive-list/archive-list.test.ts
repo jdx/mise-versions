@@ -894,7 +894,7 @@ describe("processJob", () => {
     },
   );
 
-  it("skips a job whose claim a newer one replaced, and keeps that claim", async () => {
+  it("puts off a job whose claim a newer one replaced, then does it", async () => {
     const sha = "4".repeat(64);
     const bucket = new FakeBucket();
     const env = { ARCHIVE_LIST_BUCKET: bucket as unknown as R2Bucket };
@@ -904,17 +904,21 @@ describe("processJob", () => {
       customMetadata: { queued_at: String(1_000), claim: "newer-claim" },
     });
     const job = { sha256: sha, format: "zip", url: URL_OK, claim: "old-claim" };
-    assert.equal(await processJob(job, 1, env, d), "skipped");
+    assert.equal(await processJob(job, 1, env, d), "retry");
     assert.deepEqual(d.fetched, [], "nothing is downloaded");
     const marker = await bucket.head(pendingKey(sha, "zip"));
     assert.equal(marker?.customMetadata?.claim, "newer-claim");
 
-    // Once that claim has run out, the old job does the work after all.
-    const stale = { ...d, now: () => 1_000 + PENDING_TTL_MS };
-    assert.equal(await processJob(job, MAX_ATTEMPTS, env, stale), "failed");
-    // Its failure leaves the newer marker alone.
+    // On its last delivery it does the work itself, in case the newer
+    // claim's job never runs; its failure leaves the newer marker alone.
+    assert.equal(await processJob(job, MAX_ATTEMPTS, env, d), "failed");
+    assert.deepEqual(d.fetched, [URL_OK]);
     const after = await bucket.head(pendingKey(sha, "zip"));
     assert.equal(after?.customMetadata?.claim, "newer-claim");
+
+    // Once the newer claim has run out, it does not wait for it.
+    const stale = { ...d, now: () => 1_000 + PENDING_TTL_MS };
+    assert.notEqual(await processJob(job, 1, env, stale), "retry");
   });
 
   it("lets go of its own claim when it finds the list stored", async () => {
