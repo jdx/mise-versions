@@ -1059,7 +1059,7 @@ describe("pre-warming", () => {
 
   it("queues only artifacts with a GitHub digest that mise would ask about", () => {
     const listed = asset("hk-x86_64-unknown-linux-gnu.tar.gz");
-    const jobs = releaseJobs([
+    const { jobs, overflow } = releaseJobs([
       listed,
       asset("hk-aarch64-apple-darwin.tar.gz", null),
       asset("hk-aarch64-apple-darwin.zip", "sha512:" + "ab".repeat(64)),
@@ -1077,6 +1077,7 @@ describe("pre-warming", () => {
           download("v2.17.0", "hk-aarch64-unknown-linux-gnu.tar.gz") + "?x=1",
       },
     ]);
+    assert.equal(overflow, 0);
     assert.deepEqual(jobs, [
       {
         sha256: sha256(listed.name),
@@ -1090,7 +1091,11 @@ describe("pre-warming", () => {
     const assets = Array.from({ length: 30 }, (_, i) =>
       asset(`tool-${i}-linux-x64.tar.gz`),
     );
-    assert.equal(releaseJobs(assets).length, PREWARM_MAX_JOBS_PER_RELEASE);
+    // Ineligible assets past the cap are not counted as left out.
+    assets.push(asset("tool-freebsd-x64.tar.gz"), asset("tool.tar.gz.sig"));
+    const { jobs, overflow } = releaseJobs(assets);
+    assert.equal(jobs.length, PREWARM_MAX_JOBS_PER_RELEASE);
+    assert.equal(overflow, 30 - PREWARM_MAX_JOBS_PER_RELEASE);
   });
 
   const release = (tag: string, tool = "hk"): PrewarmRelease => ({
@@ -1373,6 +1378,71 @@ describe("pre-warming", () => {
       () => now,
     );
     assert.deepEqual(lookups, ["v1.0", "V1.0"]);
+  });
+
+  it("reports a release's eligible assets past its cap as capped", async () => {
+    const { env } = setup();
+    const result = await prewarmReleases(
+      env,
+      [release("v1.0.0")],
+      async (r) =>
+        Array.from({ length: PREWARM_MAX_JOBS_PER_RELEASE + 2 }, (_, i) =>
+          asset(`hk-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        ),
+      () => now,
+    );
+    assert.equal(result.queued, PREWARM_MAX_JOBS_PER_RELEASE);
+    assert.equal(result.capped, 2);
+  });
+
+  it("counts the delay after the claim, and gives up slots it fell behind on", async () => {
+    const { bucket, sent, env } = setup();
+    let clock = now;
+    // Each claim's write takes 20 seconds.
+    const put = bucket.put.bind(bucket);
+    bucket.put = async (key, value, options) => {
+      if (key.endsWith(".pending")) clock += 20_000;
+      return put(key, value, options);
+    };
+    const result = await prewarmReleases(
+      env,
+      [release("v1.0.0", "a")],
+      async (r) =>
+        [0, 1, 2, 3].map((i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        ),
+      () => clock,
+    );
+    // Slots at 0, 30, 60 and 90 s. Claims end at 20 s (slot 0 is ready at
+    // once), 40 s (slot 30 s: ready at once), 60 s (slot 60 s: at once);
+    // the fourth starts at 60 s, ends at 80 s, and waits for its slot.
+    assert.deepEqual(
+      sent.map((s) => s.delaySeconds),
+      [undefined, undefined, undefined, 10],
+    );
+    assert.equal(result.queued, 4);
+
+    // A run that is a whole slot late for one gives it up.
+    sent.length = 0;
+    clock = now + 2 * PREWARM_HORIZON_MS;
+    bucket.put = async (key, value, options) => {
+      if (key.endsWith(".pending")) clock += 70_000;
+      return put(key, value, options);
+    };
+    const late = await prewarmReleases(
+      env,
+      [release("v2.0.0", "b")],
+      async (r) =>
+        [0, 1, 2].map((i) =>
+          asset(`${r.tool}-${i}-linux-x64.tar.gz`, undefined, r.tag),
+        ),
+      () => clock,
+    );
+    // Slots at +0, +30 and +60 s. The first claim ends at +70 s; by then
+    // the second slot (+30 s) is a slot behind and is given up, and the
+    // third (+60 s) is claimed until +140 s and sent at once.
+    assert.equal(late.queued, 2);
+    assert.equal(late.capped, 1);
   });
 
   it("goes on past a release it cannot look up", async () => {

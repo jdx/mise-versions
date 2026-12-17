@@ -7,6 +7,7 @@ import {
   recentReleases,
 } from "../../../src/archive-list/prewarm";
 import { getCachedGitHubRelease } from "./github/mirror";
+import { checkGitHubMirrorAccessVerified } from "./github/visibility";
 
 // The catalog sync's part in pre-warming archive lists (see
 // src/archive-list/prewarm.ts): which of the synced versions are new
@@ -55,15 +56,25 @@ export async function findNewReleases(
 
 /** Queues the listable artifacts of `releases`; never throws. */
 export async function prewarmNewReleases(
-  env: PrewarmEnv & { DB: D1Database; GITHUB_CACHE: KVNamespace },
+  env: PrewarmEnv &
+    Parameters<typeof checkGitHubMirrorAccessVerified>[0] &
+    Parameters<typeof getCachedGitHubRelease>[0],
   releases: PrewarmRelease[],
 ): Promise<PrewarmResult | { error: string }> {
   try {
     return await prewarmReleases(
       env,
       releases,
-      async ({ owner, repo, tag }) =>
-        (await getCachedGitHubRelease(env, owner, repo, tag)).assets,
+      async ({ owner, repo, tag }) => {
+        // The mirror's release cache is public: fill it only for what the
+        // mirror itself would serve (a public repo, under
+        // GITHUB_MIRROR_ACCESS), as its own routes check first.
+        const access = await checkGitHubMirrorAccessVerified(env, owner, repo);
+        if (access.denied) {
+          throw new Error(`mirror access denied (${access.denied.status})`);
+        }
+        return (await getCachedGitHubRelease(env, owner, repo, tag)).assets;
+      },
       () => Date.now(),
     );
   } catch (error) {

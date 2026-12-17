@@ -175,7 +175,9 @@ export function pendingFresh(pending: R2Object | null, now: number): boolean {
  * Queues `job`, after claiming it with its pending marker so simultaneous
  * misses queue one job: the marker is written only if there is none, or only
  * over the stale `pending` seen before. Whether this call queued it (false:
- * another claimed it first). `delaySeconds` holds the job back that long.
+ * another claimed it first). `delaySeconds` holds the job back that long; a
+ * function is asked once the claim is written, so the time the write took
+ * does not shorten the delay.
  */
 export async function claimAndQueue(
   bucket: Pick<R2Bucket, "put" | "delete">,
@@ -183,7 +185,7 @@ export async function claimAndQueue(
   job: ArchiveListJob,
   pending: R2Object | null,
   now: number,
-  delaySeconds?: number,
+  delaySeconds?: number | (() => number),
 ): Promise<boolean> {
   const { sha256, format } = job;
   // The body is unique: R2's ETag is of the contents, so two claims over the
@@ -195,9 +197,11 @@ export async function claimAndQueue(
   });
   if (!claimed) return false;
   try {
+    const delay =
+      typeof delaySeconds === "function" ? delaySeconds() : delaySeconds;
     await queue.send(
       { sha256, format, url: job.url },
-      delaySeconds ? { delaySeconds } : undefined,
+      delay ? { delaySeconds: delay } : undefined,
     );
   } catch (error) {
     await bucket.delete(pendingKey(sha256, format)).catch(() => {});

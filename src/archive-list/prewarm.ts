@@ -281,24 +281,36 @@ export function forLockedPlatform(name: string): boolean {
 /**
  * The jobs to queue for a release's `assets`: those with a sha256 digest from
  * GitHub, an allowed URL with no query, a format mise asks about and a
- * platform it locks, at most PREWARM_MAX_JOBS_PER_RELEASE of them.
+ * platform it locks, at most PREWARM_MAX_JOBS_PER_RELEASE of them, and how
+ * many more were eligible past that cap.
  */
-export function releaseJobs(assets: readonly ReleaseAsset[]): ArchiveListJob[] {
+export function releaseJobs(assets: readonly ReleaseAsset[]): {
+  jobs: ArchiveListJob[];
+  overflow: number;
+} {
   const jobs: ArchiveListJob[] = [];
+  let overflow = 0;
   for (const asset of assets) {
-    if (jobs.length >= PREWARM_MAX_JOBS_PER_RELEASE) break;
-    const digest = asset.digest ?? "";
-    if (!digest.startsWith("sha256:")) continue;
-    const sha256 = normalizeSha256(digest.slice("sha256:".length));
-    const url = asset.browser_download_url;
-    if (!sha256 || typeof url !== "string") continue;
-    if (!allowedUrl(url) || /[?#]/.test(url)) continue;
-    if (!forLockedPlatform(asset.name)) continue;
-    const format = artifactFormat(asset.name);
-    if (format === null || !ARCHIVE_FORMATS.has(format)) continue;
-    jobs.push({ sha256, format, url });
+    const job = assetJob(asset);
+    if (job === null) continue;
+    if (jobs.length < PREWARM_MAX_JOBS_PER_RELEASE) jobs.push(job);
+    else overflow++;
   }
-  return jobs;
+  return { jobs, overflow };
+}
+
+/** The job for `asset`, or null if it is not one to queue. */
+function assetJob(asset: ReleaseAsset): ArchiveListJob | null {
+  const digest = asset.digest ?? "";
+  if (!digest.startsWith("sha256:")) return null;
+  const sha256 = normalizeSha256(digest.slice("sha256:".length));
+  const url = asset.browser_download_url;
+  if (!sha256 || typeof url !== "string") return null;
+  if (!allowedUrl(url) || /[?#]/.test(url)) return null;
+  if (!forLockedPlatform(asset.name)) return null;
+  const format = artifactFormat(asset.name);
+  if (format === null || !ARCHIVE_FORMATS.has(format)) return null;
+  return { sha256, format, url };
 }
 
 export interface PrewarmEnv {
@@ -408,7 +420,9 @@ export async function prewarmReleases(
       continue;
     }
     result.releases++;
-    for (const job of releaseJobs(assets)) {
+    const { jobs, overflow } = releaseJobs(assets);
+    result.capped += overflow;
+    for (const job of jobs) {
       const key = `${job.sha256}/${job.format}`;
       if (artifacts.has(key)) continue;
       artifacts.add(key);
@@ -435,9 +449,18 @@ export async function prewarmReleases(
   result.capped += todo.length - slots;
   for (const [i, { job, pending }] of todo.slice(0, slots).entries()) {
     const readyAt = reserved!.firstAt + i * SPACING_MS;
-    const now = clock();
-    const delaySeconds = Math.max(0, Math.ceil((readyAt - now) / 1000));
-    if (await claimAndQueue(bucket, queue, job, pending, now, delaySeconds)) {
+    // A slot this run fell behind on is given up rather than sent at once,
+    // where it would be ready together with the next slot's job.
+    if (clock() >= readyAt + SPACING_MS) {
+      result.capped++;
+      continue;
+    }
+    // The delay is counted once the claim is written, from when it is sent.
+    const delaySeconds = () =>
+      Math.max(0, Math.ceil((readyAt - clock()) / 1000));
+    if (
+      await claimAndQueue(bucket, queue, job, pending, clock(), delaySeconds)
+    ) {
       result.queued++;
     } else {
       result.known++;
