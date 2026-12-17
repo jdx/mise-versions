@@ -31,6 +31,7 @@ export interface ArchiveListEndpointEnv {
   DATA_BUCKET: Pick<R2Bucket, "get" | "head" | "put" | "delete">;
   ARCHIVE_LIST_QUEUE?: Pick<Queue<ArchiveListJob>, "send">;
   ARCHIVE_LIST_LIMITER?: Pick<RateLimit, "limit">;
+  ARCHIVE_LIST_READ_LIMITER?: Pick<RateLimit, "limit">;
 }
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -92,6 +93,17 @@ export async function handleArchiveListRequest(
   const cached = await cache?.match(cacheKey);
   if (cached) return cached;
 
+  // Past the edge cache, every lookup reads R2, so those are limited per IP
+  // too, generously: a lock of many tools on many platforms asks once per
+  // artifact. mise unpacks the artifact itself on a 429.
+  const client = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (env.ARCHIVE_LIST_READ_LIMITER) {
+    const { success } = await env.ARCHIVE_LIST_READ_LIMITER.limit({
+      key: client,
+    });
+    if (!success) return problem(429, { error: "too many lookups" });
+  }
+
   const stored = await env.DATA_BUCKET.get(listKey(sha256, format));
   if (stored) {
     // Stored gzipped; sent as plain JSON, which Cloudflare compresses on the
@@ -134,7 +146,6 @@ export async function handleArchiveListRequest(
     return problem(503, { error: "archive listing is not configured" });
   }
   if (env.ARCHIVE_LIST_LIMITER) {
-    const client = request.headers.get("cf-connecting-ip") ?? "unknown";
     const { success } = await env.ARCHIVE_LIST_LIMITER.limit({ key: client });
     if (!success) return problem(429, { error: "too many lookups" });
   }

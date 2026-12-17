@@ -287,6 +287,40 @@ describe("handleArchiveListRequest", () => {
     assert.equal(sent.length, 2);
   });
 
+  it("limits lookups that read R2, but not edge-cache hits", async () => {
+    const { bucket, sent, env } = setup();
+    let reads = 0;
+    const get = bucket.get.bind(bucket);
+    const head = bucket.head.bind(bucket);
+    bucket.get = async (key: string) => (reads++, get(key));
+    bucket.head = async (key: string) => (reads++, head(key));
+    const limited = {
+      ...env,
+      ARCHIVE_LIST_READ_LIMITER: {
+        limit: async () => ({ success: false }),
+      } as unknown as RateLimit,
+    };
+    const response = await handleArchiveListRequest(
+      request(query),
+      sha,
+      limited,
+      null,
+    );
+    assert.equal(response.status, 429);
+    assert.equal(reads, 0);
+    assert.equal(sent.length, 0);
+
+    const hit = new Response("{}");
+    const cache = { match: async () => hit, put: async () => {} };
+    const cached = await handleArchiveListRequest(
+      request(query),
+      sha,
+      limited,
+      cache as unknown as Cache,
+    );
+    assert.equal(cached, hit);
+  });
+
   it("queues simultaneous misses once", async () => {
     const { bucket, sent, env } = setup();
     // Every request finds no marker before any writes one.
@@ -597,7 +631,9 @@ describe("processJob", () => {
     "grows memory with a body of unknown length instead of reserving the cap",
     needsWasm,
     async () => {
-      const artifact = new Uint8Array(3 * 1024 * 1024).fill(7);
+      // Past 32 MiB, where growing through the allocator by doubling copied
+      // the bytes into a 64 MiB buffer and kept the old ones (128 MiB).
+      const artifact = new Uint8Array(33 * 1024 * 1024).fill(7);
       const sha = sha256(artifact);
       const chunk = 64 * 1024;
       let at = 0;
@@ -620,7 +656,7 @@ describe("processJob", () => {
       const list = (result as { ok: { entries: { sha256: string }[] } }).ok;
       assert.equal(list.entries[0].sha256, sha);
       assert.ok(
-        reader.memoryBytes < 16 * 1024 * 1024,
+        reader.memoryBytes < artifact.length + 8 * 1024 * 1024,
         `${reader.memoryBytes} bytes of Wasm memory`,
       );
     },
@@ -705,6 +741,35 @@ describe("processJob", () => {
     assert.deepEqual(d.fetched, [url, codeload]);
     // A redirect target is not a URL mise may ask about.
     assert.ok(!allowedUrl(codeload));
+  });
+
+  it("gives up on a download slower than its deadline", needsWasm, async () => {
+    const sha = "5".repeat(64);
+    const bucket = new FakeBucket();
+    const env = { DATA_BUCKET: bucket as unknown as R2Bucket };
+    const d = deps({});
+    // A body that sends one chunk, then nothing until the download is aborted.
+    d.fetch = (async (_: RequestInfo | URL, init?: RequestInit) => {
+      const signal = init!.signal!;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(16));
+          signal.addEventListener("abort", () =>
+            controller.error(signal.reason),
+          );
+        },
+      });
+      return new Response(body);
+    }) as typeof fetch;
+    d.timeoutMs = 50;
+    const job = { sha256: sha, format: "tar.gz", url: URL_OK };
+    assert.equal(await processJob(job, 1, env, d), "retry");
+    assert.equal(await processJob(job, MAX_ATTEMPTS, env, d), "failed");
+    const marker = await bucket.get(await urlFailureKey(sha, "tar.gz", URL_OK));
+    assert.ok(marker);
+    const failure = JSON.parse(await marker.text());
+    assert.equal(failure.kind, "fetch_failed");
+    assert.match(failure.message, /longer than 0.05 seconds/);
   });
 
   it("ignores the Content-Length of an encoded body", needsWasm, async () => {

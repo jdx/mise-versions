@@ -131,6 +131,13 @@
       "namespace_id": "1002",
       "simple": { "limit": 10, "period": 60 },
     },
+    // Archive-list lookups the edge cache could not answer, which read R2,
+    // per client IP (src/archive-list/endpoint.ts).
+    {
+      "name": "ARCHIVE_LIST_READ_LIMITER",
+      "namespace_id": "1003",
+      "simple": { "limit": 600, "period": 60 },
+    },
   ],
   // Artifacts to list for mise's verify_installs, consumed by the
   // mise-archive-list Worker (wrangler.archive-list.jsonc). The queue must

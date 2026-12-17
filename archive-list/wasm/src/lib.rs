@@ -22,28 +22,11 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
     Box::into_raw(vec![0u8; len].into_boxed_slice()).cast()
 }
 
-/// Resizes `len` bytes from [`alloc`] (or `grow`) to `new_len`, keeping their
-/// contents, and returns where they now are. The allocation is the last one
-/// made while a body is read, so it usually grows in place.
-///
-/// # Safety
-///
-/// `ptr` and `len` must come from one [`alloc`] or `grow` call, not used
-/// again after this one.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn grow(ptr: *mut u8, len: usize, new_len: usize) -> *mut u8 {
-    let mut bytes =
-        unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) }.into_vec();
-    bytes.reserve_exact(new_len.saturating_sub(len));
-    bytes.resize(new_len, 0);
-    Box::into_raw(bytes.into_boxed_slice()).cast()
-}
-
 /// Frees `len` bytes from [`alloc`].
 ///
 /// # Safety
 ///
-/// `ptr` and `len` must come from one [`alloc`] or [`grow`] call, freed once.
+/// `ptr` and `len` must come from one [`alloc`] call, freed once.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn dealloc(ptr: *mut u8, len: usize) {
     drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) });

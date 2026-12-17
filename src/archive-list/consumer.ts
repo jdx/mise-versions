@@ -24,6 +24,11 @@ export interface ArchiveListConsumerEnv {
 /** Deliveries of one job before a transient failure is recorded. */
 export const MAX_ATTEMPTS = 3;
 const MAX_REDIRECTS = 5;
+/**
+ * How long one download may take, redirects and body included: 64 MB at
+ * about 0.5 MB/s. A slower one gives up its consumer slot and is retried.
+ */
+export const DOWNLOAD_TIMEOUT_MS = 2 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -34,6 +39,8 @@ export interface ConsumerDeps {
   fetch: typeof fetch;
   module: WebAssembly.Module;
   now(): number;
+  /** Overrides [`DOWNLOAD_TIMEOUT_MS`], for tests. */
+  timeoutMs?: number;
 }
 
 class FetchFailed extends Error {
@@ -49,12 +56,13 @@ class FetchFailed extends Error {
 async function fetchArtifact(
   url: string,
   doFetch: typeof fetch,
+  signal: AbortSignal,
 ): Promise<Response> {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let response: Response;
     try {
-      response = await doFetch(current, { redirect: "manual" });
+      response = await doFetch(current, { redirect: "manual", signal });
     } catch (error) {
       throw new FetchFailed(
         error instanceof Error ? error.message : String(error),
@@ -137,9 +145,12 @@ export async function processJob(
   const urlKey = await urlFailureKey(sha256, format, url);
   const now = deps.now();
 
+  // One deadline for the whole download: aborting it also ends the body.
+  const timeoutMs = deps.timeoutMs ?? DOWNLOAD_TIMEOUT_MS;
+  const deadline = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
-    response = await fetchArtifact(url, deps.fetch);
+    response = await fetchArtifact(url, deps.fetch, deadline);
   } catch (error) {
     if (!(error instanceof FetchFailed)) throw error;
     if (error.transient && attempt < MAX_ATTEMPTS) return "retry";
@@ -181,6 +192,19 @@ export async function processJob(
         `over ${MAX_ARTIFACT_BYTES} bytes`,
         now,
         null,
+      );
+      return done("failed");
+    }
+    if (deadline.aborted) {
+      // Too slow from this URL: a download error, tried again later.
+      if (attempt < MAX_ATTEMPTS) return "retry";
+      await writeFailure(
+        env,
+        urlKey,
+        "fetch_failed",
+        `the download took longer than ${timeoutMs / 1000} seconds`,
+        now,
+        HOUR_MS,
       );
       return done("failed");
     }
