@@ -34,8 +34,8 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: aube ci
       - run: mise run types:check
-      # Online checks run in CI only; locally: JACTIONLINT_ONLINE=1 hk check --all
+      # Online checks run in CI only; locally: ARBITRE_ONLINE=1 hk check --all
       - run: hk check
         env:
-          JACTIONLINT_ONLINE: 1
+          ARBITRE_ONLINE: 1
           GITHUB_TOKEN: ${{ github.token }}
