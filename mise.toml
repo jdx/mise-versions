@@ -28,7 +28,7 @@ aube = { version = "latest", minimum_release_age = "0s" }
 fd = "latest"
 s5cmd = "latest"
 hk = { version = "latest", minimum_release_age = "0s" }
-arbitre = "latest"
+arbitre = { version = "latest", minimum_release_age = "0s" }
 node = "24"
 shellcheck = "latest"
 shfmt = "latest"
