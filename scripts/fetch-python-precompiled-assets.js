@@ -18,7 +18,7 @@
  *
  * Usage: node scripts/fetch-python-precompiled-assets.js [outputDir...]
  *   Each list is written to every outputDir; the default is
- *   web/dist/client/data (run after the web build, which clears
+ *   web/.cloudflare/output/v1/workers/default/assets/data (run after the web build, which clears
  *   web/public/data).
  *
  * Environment:
@@ -27,7 +27,7 @@
  *                                          mise-versions-data
  *   PYTHON_PRECOMPILED_R2_SECRET_ACCESS_KEY  R2 S3 secret key
  *   PYTHON_PRECOMPILED_R2_BUCKET           Optional; defaults to mise-versions-data
- * Without the R2 credentials the script fails: wrangler.jsonc serves
+ * Without the R2 credentials the script fails: web/cloudflare.config.ts serves
  * /tools/python-precompiled*.gz from these copies only, so a deploy without
  * them would answer older clients with 404s.
  */
@@ -62,7 +62,19 @@ export function r2ObjectKey(name) {
 export async function fetchPythonPrecompiledAssets({
   r2,
   docsDir = join(REPO_ROOT, "docs"),
-  outputDirs = [join(REPO_ROOT, "web", "dist", "client", "data")],
+  outputDirs = [
+    join(
+      REPO_ROOT,
+      "web",
+      ".cloudflare",
+      "output",
+      "v1",
+      "workers",
+      "default",
+      "assets",
+      "data",
+    ),
+  ],
 }) {
   const names = pythonPrecompiledNames(docsDir);
   if (!names.includes(MAIN_LIST)) {

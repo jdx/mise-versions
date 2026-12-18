@@ -22,10 +22,6 @@ jobs:
     permissions:
       contents: write
     uses: jdx/renovate-config/.github/workflows/aube-lock.yml@bb61ec162a7eda99a0d0d56acf8d3fcb21927339 # v1.2.4
-    with:
-      post_update_task: types
-      post_update_paths: |
-        worker-configuration.d.ts
     secrets:
       AUBE_LOCK_APP_CLIENT_ID: Iv23ct0esfAqqzDuwjhI
       AUBE_LOCK_APP_PRIVATE_KEY: ${{ secrets.AUBE_LOCK_APP_PRIVATE_KEY }}

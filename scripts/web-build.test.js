@@ -12,7 +12,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DIST_CLIENT_DIR = fileURLToPath(
-  new URL("../web/dist/client", import.meta.url),
+  new URL(
+    "../web/.cloudflare/output/v1/workers/default/assets",
+    import.meta.url,
+  ),
 );
 const ASTRO_ASSET_DIR = join(DIST_CLIENT_DIR, "_astro");
 

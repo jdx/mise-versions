@@ -5,7 +5,7 @@
  * docs/ checkout so the index is never staler than the per-tool files.
  *
  * Each <tool>.toml is also copied byte-for-byte to the legacy /tools/*.toml
- * URLs used by mise clients older than v2026.6.6. wrangler.jsonc excludes
+ * URLs used by mise clients older than v2026.6.6. web/cloudflare.config.ts excludes
  * /tools/*.toml from run_worker_first, so those requests are answered by the
  * asset worker alone and never invoke the Worker. The index is only published
  * under /data.

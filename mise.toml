@@ -1,10 +1,9 @@
 # cache-break: 2025-12-15
-tasks.build = "aube exec tsc"
-tasks.dev = "aube exec wrangler dev"
+tasks.build = { depends = ["types"], run = "aube exec tsc" }
+tasks.dev = "aube --dir web exec cf dev"
 tasks.lint = "aube exec eslint . --ext .ts && oxfmt --check ."
 tasks."lint:fix" = "aube exec eslint . --ext .ts --fix && oxfmt ."
-tasks.types = "aube exec wrangler types --env-file .env.example"
-tasks."types:check" = "aube exec wrangler types --env-file .env.example --check"
+tasks.types = "aube --dir web exec cf workers types"
 tasks."archive-list:build" = { description = "Build mise's archive reader as WebAssembly for the archive-list Worker (needs rustup's wasm32-unknown-unknown target)", run = "bash archive-list/build.sh" }
 
 tasks.gen.run = [
@@ -14,13 +13,13 @@ tasks.gen.run = [
 
 [tasks.deploy]
 depends = ["build"]
-# Mirrors .github/workflows/deploy.yml: wrangler.jsonc serves
+# Mirrors .github/workflows/deploy.yml: web/cloudflare.config.ts serves
 # /tools/python-precompiled*.gz from static copies only, so the copy step
 # (which fails without the PYTHON_PRECOMPILED_R2_* credentials) must run first.
 run = [
   "aube --dir web run build",
-  "node scripts/fetch-python-precompiled-assets.js web/dist/client/data web/dist/client/tools",
-  "aube exec wrangler deploy",
+  "node scripts/fetch-python-precompiled-assets.js web/.cloudflare/output/v1/workers/default/assets/data web/.cloudflare/output/v1/workers/default/assets/tools",
+  "aube --dir web exec cf deploy --prebuilt",
 ]
 
 [tools]

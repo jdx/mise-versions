@@ -53,9 +53,12 @@ test("fails the scheduled event when GitHub rejects the dispatch", async () => {
   );
 });
 
-test("configures the update dispatch cron in Wrangler", () => {
+test("configures the update dispatch cron in cloudflare.config.ts", () => {
   const config = readFileSync(
-    resolve(dirname(fileURLToPath(import.meta.url)), "../wrangler.jsonc"),
+    resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../web/cloudflare.config.ts",
+    ),
     "utf8",
   );
 

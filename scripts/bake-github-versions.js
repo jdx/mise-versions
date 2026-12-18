@@ -18,7 +18,7 @@
  * Usage:
  *   node scripts/bake-github-versions.js [assetsDir]
  *     Update the cached tree and copy it under assetsDir/data/github/
- *     (default web/dist/client). Run after the web build.
+ *     (default web/.cloudflare/output/v1/workers/default/assets). Run after the web build.
  *   node scripts/bake-github-versions.js --ack
  *     After the deploy: tell the Worker what was published, so its refresher
  *     dispatches deploys only for later changes.
@@ -420,7 +420,9 @@ if (process.argv[1] && resolve(process.argv[1]) === SCRIPT_PATH) {
       );
       return;
     }
-    const assetsDir = args[0] ?? join(REPO_ROOT, "web/dist/client");
+    const assetsDir =
+      args[0] ??
+      join(REPO_ROOT, "web/.cloudflare/output/v1/workers/default/assets");
     const deadline = Number(process.env.BAKE_DEADLINE_SECONDS);
     const existing = countFiles(assetsDir);
     const maxFiles = Math.min(

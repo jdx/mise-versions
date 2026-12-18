@@ -47,10 +47,10 @@ yet covered the whole pool, do not warn on their own; the dashboard still
 shows them.
 
 Alerts use Resend. `TOKEN_ALERT_TO` and `TOKEN_ALERT_FROM` are non-secret Worker
-variables in `wrangler.jsonc`; configure `RESEND_API_KEY` as a Worker secret:
+variables in `web/cloudflare.config.ts`; configure `RESEND_API_KEY` as a Worker secret:
 
 ```sh
-aube exec wrangler secret put RESEND_API_KEY
+aube exec wrangler secret put RESEND_API_KEY --name mise-versions
 ```
 
 Alerts are sent on warning/critical transitions, repeated after 12 hours while

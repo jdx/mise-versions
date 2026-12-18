@@ -1,8 +1,7 @@
-/// <reference path="./astro-worker.d.ts" />
+// Custom worker wrapper for Astro's request handler (@astrojs/cloudflare);
+// web/cloudflare.config.ts makes it the Worker's entrypoint.
 
-// Custom worker wrapper for Astro's worker bundle.
-
-import astroWorker from "../web/dist/server/entry.mjs";
+import { handle } from "@astrojs/cloudflare/handler";
 import { drizzle } from "drizzle-orm/d1";
 import { ensureTokenObservabilitySchema } from "./migrations.js";
 import {
@@ -39,7 +38,7 @@ async function observeWithSchemaRetry(env: Env): Promise<void> {
 }
 
 export default {
-  fetch: astroWorker.fetch,
+  fetch: handle,
   async scheduled(controller, env, ctx) {
     switch (controller.cron) {
       case TOKEN_OBSERVABILITY_CRON:
@@ -82,7 +81,7 @@ export default {
         // Handled in-process by the Astro bundle: no network request.
         ctx.waitUntil(
           Promise.resolve(
-            astroWorker.fetch(
+            handle(
               new Request(GITHUB_VERSIONS_REFRESH_URL, {
                 method: "POST",
                 headers: { Authorization: `Bearer ${env.API_SECRET}` },

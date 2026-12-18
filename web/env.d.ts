@@ -1,5 +1,5 @@
 /// <reference path="./.astro/types.d.ts" />
-/// <reference path="../worker-configuration.d.ts" />
+/// <reference path="./.cloudflare/types/index.d.ts" />
 /// <reference path="../src/optional-worker-env.d.ts" />
 /// <reference types="astro/client" />
 

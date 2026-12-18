@@ -8,7 +8,6 @@ on:
       - "docs/*.toml"
       - "web/**"
       - "src/**"
-      - "wrangler.jsonc"
       - "package.json"
       - "aube-lock.yaml"
       - ".config/aube/config.toml"
@@ -69,7 +68,7 @@ jobs:
       # (no Worker invocation), byte-identical to the R2 objects. Read from R2
       # directly: the Worker route's responses are edge-cached.
       - name: Copy python-precompiled lists into static assets
-        run: node scripts/fetch-python-precompiled-assets.js web/dist/client/data web/dist/client/tools
+        run: node scripts/fetch-python-precompiled-assets.js web/.cloudflare/output/v1/workers/default/assets/data web/.cloudflare/output/v1/workers/default/assets/tools
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID: ${{ secrets.PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID }}
@@ -94,7 +93,7 @@ jobs:
           restore-keys: github-versions-
 
       - name: Bake GitHub version lists into static assets
-        run: node scripts/bake-github-versions.js web/dist/client
+        run: node scripts/bake-github-versions.js web/.cloudflare/output/v1/workers/default/assets
         env:
           API_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
 
@@ -108,7 +107,7 @@ jobs:
       - name: Deploy to Cloudflare Workers
         run: |
           for attempt in 1 2 3; do
-            if aube exec wrangler deploy; then
+            if aube --dir web exec cf deploy --prebuilt; then
               exit 0
             fi
 
@@ -138,7 +137,7 @@ jobs:
             echo "::warning::RESEND_API_KEY is not configured; preserving the existing Worker secret"
             exit 0
           fi
-          printf '%s' "$RESEND_API_KEY" | aube exec wrangler secret put RESEND_API_KEY
+          printf '%s' "$RESEND_API_KEY" | aube exec wrangler secret put RESEND_API_KEY --name mise-versions
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -150,7 +149,7 @@ jobs:
             echo "::error::MISE_GITHUB_TOKEN is required for the Cloudflare update scheduler"
             exit 1
           fi
-          printf '%s' "$GITHUB_ACTIONS_TOKEN" | aube exec wrangler secret put GITHUB_ACTIONS_TOKEN
+          printf '%s' "$GITHUB_ACTIONS_TOKEN" | aube exec wrangler secret put GITHUB_ACTIONS_TOKEN --name mise-versions
         env:
           GITHUB_ACTIONS_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
