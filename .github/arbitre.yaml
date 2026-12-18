@@ -12,3 +12,9 @@ ignores:
     file: .github/workflows/python.yml
     job: update
     reason: scripts/python.sh pushes the regenerated python-precompiled catalog with the persisted checkout credential
+  # workflow_run fires only after the `maintenance` workflow, which runs on a
+  # schedule or a manual dispatch and never on a fork's pull request, and the
+  # job is limited to runs whose triggering event was `schedule`.
+  - rule: dangerous-triggers
+    file: .github/workflows/daily-digest.yml
+    reason: workflow_run follows only the scheduled maintenance workflow, which no fork can trigger, and the job skips any other triggering event
