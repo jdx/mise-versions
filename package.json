@@ -11,6 +11,7 @@
     "test:shell": "bash scripts/update.test.sh"
   },
   "devDependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
     "@types/node": "^26.0.0",
     "@typescript-eslint/eslint-plugin": "^8.38.0",
     "@typescript-eslint/parser": "^8.38.0",

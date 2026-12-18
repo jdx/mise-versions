@@ -33,7 +33,8 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       - run: aube ci
-      - run: mise run types:check
+      # hk's tsc step needs the generated Worker types (gitignored).
+      - run: mise run types
       # Online checks run in CI only; locally: ARBITRE_ONLINE=1 hk check --all
       - run: hk check
         env:

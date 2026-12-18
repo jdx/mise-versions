@@ -190,3 +190,6 @@ docs/metadata-cache.json
 web/public/data/
 web/public/tools/
 /src/archive-list/mise_archive_list.wasm
+
+# cf / Cloudflare Vite plugin build output
+.cloudflare
