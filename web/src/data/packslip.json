@@ -1,10 +1,10 @@
 {
   "aquaproj/aqua": {
     "project": "github.com/aquaproj/aqua",
-    "version": "2.66.2",
-    "publishedAt": "2026-12-17T06:33:55.159740159Z",
-    "manifestUrl": "https://github.com/aquaproj/aqua/releases/download/v2.66.2/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aquaproj/aqua/releases/tag/v2.66.2",
+    "version": "2.66.6",
+    "publishedAt": "2026-12-19T14:30:49.199807799Z",
+    "manifestUrl": "https://github.com/aquaproj/aqua/releases/download/v2.66.6/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aquaproj/aqua/releases/tag/v2.66.6",
     "publisher": "aquaproj",
     "capabilities": [],
     "platforms": [
@@ -247,6 +247,31 @@
     "artifactCount": 8,
     "provenanceCount": 8
   },
+  "jdx/arbitre": {
+    "project": "github.com/jdx/arbitre",
+    "version": "3.1.0",
+    "publishedAt": "2026-12-18T23:02:10.192647316Z",
+    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.1.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.1.0",
+    "publisher": "jdx",
+    "capabilities": [],
+    "platforms": [
+      "Linux / aarch64",
+      "Linux / armv6",
+      "Linux / i686",
+      "Linux / x86_64",
+      "Windows / aarch64",
+      "Windows / i686",
+      "Windows / x86_64",
+      "freebsd / i686",
+      "freebsd / x86_64",
+      "macOS / aarch64",
+      "macOS / x86_64"
+    ],
+    "binaries": ["arbitre", "arbitre.exe"],
+    "artifactCount": 11,
+    "provenanceCount": 11
+  },
   "jdx/aube": {
     "project": "github.com/aubepkg/aube",
     "version": "2.12.1",
@@ -317,10 +342,10 @@
   },
   "jdx/fnox": {
     "project": "github.com/jdx/fnox",
-    "version": "1.53.0",
-    "publishedAt": "2026-12-15T07:30:27.080907293Z",
-    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.53.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.53.0",
+    "version": "1.54.0",
+    "publishedAt": "2026-12-19T00:21:25.133445581Z",
+    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.54.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.54.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -352,10 +377,10 @@
   },
   "jdx/hk": {
     "project": "github.com/jdx/hk",
-    "version": "2.17.0",
-    "publishedAt": "2026-12-15T07:36:36.016949664Z",
-    "manifestUrl": "https://github.com/jdx/hk/releases/download/v2.17.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/hk/releases/tag/v2.17.0",
+    "version": "2.18.0",
+    "publishedAt": "2026-12-18T21:13:20.144180122Z",
+    "manifestUrl": "https://github.com/jdx/hk/releases/download/v2.18.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/hk/releases/tag/v2.18.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -386,10 +411,10 @@
   },
   "jdx/jactionlint": {
     "project": "github.com/jdx/arbitre",
-    "version": "3.0.0",
-    "publishedAt": "2026-12-17T14:36:01.103614576Z",
-    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.0.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.0.0",
+    "version": "3.1.0",
+    "publishedAt": "2026-12-18T23:02:10.192647316Z",
+    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.1.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.1.0",
     "publisher": "jdx",
     "capabilities": [],
     "platforms": [
@@ -445,10 +470,10 @@
   },
   "jdx/mr-boxington": {
     "project": "github.com/jdx/mr-boxington",
-    "version": "2.2.0",
-    "publishedAt": "2026-12-16T04:22:17.244178384Z",
-    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.2.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.2.0",
+    "version": "2.3.0",
+    "publishedAt": "2026-12-19T00:42:01.727071886Z",
+    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.3.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.3.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -694,10 +719,10 @@
   },
   "recyclarr/recyclarr": {
     "project": "github.com/recyclarr/recyclarr",
-    "version": "9.1.0",
-    "publishedAt": "2026-12-12T17:20:09.238373295Z",
-    "manifestUrl": "https://github.com/recyclarr/recyclarr/releases/download/v9.1.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/recyclarr/recyclarr/releases/tag/v9.1.0",
+    "version": "9.2.0",
+    "publishedAt": "2026-12-19T05:02:53.896921303Z",
+    "manifestUrl": "https://github.com/recyclarr/recyclarr/releases/download/v9.2.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/recyclarr/recyclarr/releases/tag/v9.2.0",
     "publisher": "recyclarr",
     "capabilities": [],
     "platforms": [
