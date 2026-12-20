@@ -21,10 +21,10 @@
   },
   "aubepkg/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.12.1",
-    "publishedAt": "2026-12-16T23:27:11.444071849Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.12.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.12.1",
+    "version": "2.13.0",
+    "publishedAt": "2026-12-20T01:10:32.162546283Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.13.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.13.0",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -119,10 +119,10 @@
   },
   "dagucloud/dagu": {
     "project": "github.com/dagucloud/dagu",
-    "version": "2.30.1",
-    "publishedAt": "2026-12-16T15:04:22.204333468Z",
-    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.30.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.30.1",
+    "version": "2.31.1",
+    "publishedAt": "2026-12-20T14:22:26.102812627Z",
+    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.31.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.31.1",
     "publisher": "dagucloud",
     "capabilities": [
       {
@@ -274,10 +274,10 @@
   },
   "jdx/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.12.1",
-    "publishedAt": "2026-12-16T23:27:11.444071849Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.12.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.12.1",
+    "version": "2.13.0",
+    "publishedAt": "2026-12-20T01:10:32.162546283Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.13.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.13.0",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -470,10 +470,10 @@
   },
   "jdx/mr-boxington": {
     "project": "github.com/jdx/mr-boxington",
-    "version": "2.3.0",
-    "publishedAt": "2026-12-19T00:42:01.727071886Z",
-    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.3.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.3.0",
+    "version": "2.4.0",
+    "publishedAt": "2026-12-19T16:59:28.741484292Z",
+    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.4.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.4.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -685,10 +685,10 @@
   },
   "nubjs/nub": {
     "project": "github.com/nubjs/nub",
-    "version": "0.11.4",
-    "publishedAt": "2026-12-05T16:30:46.76526935Z",
-    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.4/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.4",
+    "version": "0.11.5",
+    "publishedAt": "2026-12-20T04:05:28.568680668Z",
+    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.5/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.5",
     "publisher": "nubjs",
     "capabilities": [
       {
