@@ -974,3 +974,11 @@
 "sdk/rust/v0.21.12" = { created_at = 2026-11-17T21:19:49.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/rust/v0.21.12" }
 "sdk/typescript/v0.21.12" = { created_at = 2026-11-17T21:17:50.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/typescript/v0.21.12" }
 "0.21.12" = { created_at = 2026-11-17T21:16:50.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/v0.21.12" }
+"helm/chart/v1.0.0" = { created_at = 2026-12-21T19:53:18.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/helm/chart/v1.0.0" }
+"sdk/elixir/v1.0.0" = { created_at = 2026-12-21T19:54:34.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/elixir/v1.0.0" }
+"sdk/go/v1.0.0" = { created_at = 2026-12-21T19:53:31.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/go/v1.0.0" }
+"sdk/php/v1.0.0" = { created_at = 2026-12-21T19:53:45.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/php/v1.0.0" }
+"sdk/python/v1.0.0" = { created_at = 2026-12-21T19:53:43.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/python/v1.0.0" }
+"sdk/rust/v1.0.0" = { created_at = 2026-12-21T19:55:10.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/rust/v1.0.0" }
+"sdk/typescript/v1.0.0" = { created_at = 2026-12-21T19:53:18.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/sdk/typescript/v1.0.0" }
+"1.0.0" = { created_at = 2026-12-21T19:51:43.000Z, release_url = "https://github.com/dagger/dagger/releases/tag/v1.0.0" }
