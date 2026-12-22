@@ -4132,11 +4132,16 @@
 "oracle-25.0.5" = { created_at = 2026-10-20T22:12:27.967Z }
 "oracle-25.0.5.0.2" = { created_at = 2026-10-24T22:09:55.631Z }
 "oracle-25.0.5.0.3" = { created_at = 2026-11-18T03:20:09.972Z }
+"oracle-25.0.5.1" = { created_at = 2026-12-22T01:39:43.309Z }
 "oracle-26.0.0" = { created_at = 2026-03-17T22:10:11.887Z }
 "oracle-26.0.1" = { created_at = 2026-04-21T22:17:02.762Z }
 "oracle-26.0.2" = { created_at = 2026-07-21T22:23:53.837Z }
+"oracle-26.0.2.1" = { created_at = 2026-12-22T01:39:43.309Z }
 "oracle-27.0.0" = { created_at = 2026-09-15T22:13:40.221Z }
 "oracle-27.0.1" = { created_at = 2026-10-20T22:12:27.967Z }
+"oracle-27.0.1.0.2" = { created_at = 2026-12-22T01:39:43.309Z }
+"oracle-27.0.1.0.3" = { created_at = 2026-12-22T01:39:43.309Z }
+"oracle-27.0.1.1" = { created_at = 2026-12-22T01:39:43.309Z }
 "redhat-jre-17.0.15+6_1" = { created_at = 2025-06-14T22:03:13.543Z }
 "redhat-jre-17.0.16+8_1" = { created_at = 2025-07-23T22:04:56.837Z }
 "redhat-jre-21.0.7+6_1" = { created_at = 2025-06-14T22:03:13.543Z }
