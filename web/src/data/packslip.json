@@ -154,10 +154,10 @@
   },
   "dprint/dprint": {
     "project": "github.com/dprint/dprint",
-    "version": "0.67.1",
-    "publishedAt": "2026-12-12T22:57:37.659439021Z",
-    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.67.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.67.1",
+    "version": "0.67.2",
+    "publishedAt": "2026-12-21T18:36:28.626678709Z",
+    "manifestUrl": "https://github.com/dprint/dprint/releases/download/0.67.2/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dprint/dprint/releases/tag/0.67.2",
     "publisher": "dprint",
     "capabilities": [],
     "platforms": [
@@ -504,10 +504,10 @@
   },
   "jdx/pitchfork": {
     "project": "github.com/jdx/pitchfork",
-    "version": "2.39.0",
-    "publishedAt": "2026-12-15T07:30:07.777847944Z",
-    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.39.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.39.0",
+    "version": "2.40.0",
+    "publishedAt": "2026-12-21T20:03:58.966083197Z",
+    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.40.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.40.0",
     "publisher": "jdx",
     "capabilities": [
       {
