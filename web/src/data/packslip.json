@@ -1,10 +1,10 @@
 {
   "aquaproj/aqua": {
     "project": "github.com/aquaproj/aqua",
-    "version": "2.66.6",
-    "publishedAt": "2026-12-19T14:30:49.199807799Z",
-    "manifestUrl": "https://github.com/aquaproj/aqua/releases/download/v2.66.6/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aquaproj/aqua/releases/tag/v2.66.6",
+    "version": "2.66.7",
+    "publishedAt": "2026-12-22T23:19:24.646085316Z",
+    "manifestUrl": "https://github.com/aquaproj/aqua/releases/download/v2.66.7/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aquaproj/aqua/releases/tag/v2.66.7",
     "publisher": "aquaproj",
     "capabilities": [],
     "platforms": [
@@ -434,6 +434,34 @@
     "artifactCount": 11,
     "provenanceCount": 11
   },
+  "jdx/jdix": {
+    "project": "github.com/jdx/jdix",
+    "version": "1.3.0",
+    "publishedAt": "2026-12-23T03:39:06.16662643Z",
+    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.3.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.3.0",
+    "publisher": "jdx",
+    "capabilities": [
+      {
+        "label": "Shell completions",
+        "detail": "bash · zsh · fish · powershell"
+      },
+      {
+        "label": "Usage CLI spec",
+        "detail": "Enables generated completions and documentation"
+      }
+    ],
+    "platforms": [
+      "Linux / aarch64 / gnu",
+      "Linux / aarch64 / musl",
+      "Linux / x86_64 / gnu",
+      "Linux / x86_64 / musl",
+      "macOS / aarch64"
+    ],
+    "binaries": ["jdix"],
+    "artifactCount": 5,
+    "provenanceCount": 5
+  },
   "jdx/jouet": {
     "project": "github.com/jdx/jouet",
     "version": "0.0.6",
@@ -504,10 +532,10 @@
   },
   "jdx/pitchfork": {
     "project": "github.com/jdx/pitchfork",
-    "version": "2.40.0",
-    "publishedAt": "2026-12-21T20:03:58.966083197Z",
-    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.40.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.40.0",
+    "version": "2.41.0",
+    "publishedAt": "2026-12-22T23:36:27.674978305Z",
+    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.41.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.41.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -628,10 +656,10 @@
   },
   "ldomaradzki/xcsift": {
     "project": "github.com/ldomaradzki/xcsift",
-    "version": "1.7.6",
-    "publishedAt": "2026-12-13T17:59:11.744653216Z",
-    "manifestUrl": "https://github.com/ldomaradzki/xcsift/releases/download/v1.7.6/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/ldomaradzki/xcsift/releases/tag/v1.7.6",
+    "version": "1.7.7",
+    "publishedAt": "2026-12-22T22:24:21.322043319Z",
+    "manifestUrl": "https://github.com/ldomaradzki/xcsift/releases/download/v1.7.7/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/ldomaradzki/xcsift/releases/tag/v1.7.7",
     "publisher": "ldomaradzki",
     "capabilities": [
       {
@@ -685,10 +713,10 @@
   },
   "nubjs/nub": {
     "project": "github.com/nubjs/nub",
-    "version": "0.11.5",
-    "publishedAt": "2026-12-20T04:05:28.568680668Z",
-    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.5/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.5",
+    "version": "0.11.8",
+    "publishedAt": "2026-12-23T07:59:19.572764042Z",
+    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.8/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.8",
     "publisher": "nubjs",
     "capabilities": [
       {
