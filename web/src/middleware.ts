@@ -1,4 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
+import { withSecurityHeaders } from "./lib/security-headers";
 
 // Cacheability is a property of the response, not the URL path. Each route
 // is responsible for setting an explicit Cache-Control header. If a route
@@ -11,5 +12,5 @@ export const onRequest = defineMiddleware(async (_context, next) => {
   if (!response.headers.has("Cache-Control")) {
     response.headers.set("Cache-Control", "private, no-store");
   }
-  return response;
+  return withSecurityHeaders(response);
 });

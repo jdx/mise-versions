@@ -7,6 +7,7 @@ import {
   errorResponse,
   requireApiAuth,
 } from "../../../../lib/api";
+import { webUrl } from "../../../../lib/web-url";
 
 interface MetadataEntry {
   name: string;
@@ -53,7 +54,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         await db.run(sql`
           UPDATE tools SET
             license = COALESCE(${entry.license || null}, license),
-            homepage = COALESCE(${entry.homepage || null}, homepage),
+            homepage = COALESCE(${webUrl(entry.homepage)}, homepage),
             description = COALESCE(${entry.description || null}, description),
             authors = COALESCE(${authorsJson}, authors),
             metadata_updated_at = ${new Date().toISOString()}

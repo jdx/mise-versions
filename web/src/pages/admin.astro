@@ -976,10 +976,10 @@ if (!auth || !isAdmin(auth.username)) {
       <tr class="hover:bg-dark-700/50">
         <td class="px-4 py-2 text-gray-500 text-sm">${index + 1}</td>
         <td class="px-4 py-2">
-          <a href="/tools/${tool.name}" class="text-neon-cyan hover:underline">${tool.name}</a>
+          <a href="/tools/${encodeURI(tool.name)}" class="text-neon-cyan hover:underline">${escapeHtml(tool.name)}</a>
         </td>
         <td class="px-4 py-2 text-right text-gray-300 font-mono">${tool.downloads_30d.toLocaleString()}</td>
-        <td class="px-4 py-2 text-gray-400 text-sm font-mono">${tool.asdf_backend}</td>
+        <td class="px-4 py-2 text-gray-400 text-sm font-mono">${escapeHtml(tool.asdf_backend)}</td>
       </tr>
     `).join('');
   }
