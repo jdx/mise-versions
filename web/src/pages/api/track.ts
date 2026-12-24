@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { drizzle } from "drizzle-orm/d1";
 import { setupAnalytics } from "../../../../src/analytics";
+import { cleanTrackingField } from "../../../../src/analytics/tracking";
 import { hashIP, getClientIP } from "../../lib/hash";
 import { env } from "cloudflare:workers";
 import { isMiseCiRequest } from "../../lib/mise-client";
@@ -21,18 +22,19 @@ export async function trackDownloadRequest({
   const started = Date.now();
   try {
     const body = (await request.json()) as {
-      tool?: string;
-      version: string;
-      os?: string;
-      arch?: string;
-      full?: string;
-    };
+      tool?: unknown;
+      version?: unknown;
+      os?: unknown;
+      arch?: unknown;
+      full?: unknown;
+    } | null;
 
-    const tool = pathTool || body.tool;
+    const tool = cleanTrackingField(pathTool || body?.tool);
+    const version = cleanTrackingField(body?.version);
 
-    if (!tool || !body.version) {
+    if (!tool || !version) {
       return new Response(
-        JSON.stringify({ error: "Missing required fields: tool, version" }),
+        JSON.stringify({ error: "Missing or invalid fields: tool, version" }),
         {
           status: 400,
           headers: { "Content-Type": "application/json" },
@@ -72,17 +74,16 @@ export async function trackDownloadRequest({
     const db = drizzle(env.ANALYTICS_DB);
     const analyticsEvents = analyticsEventsBinding();
     const analytics = setupAnalytics(db, {
-      trackingCache: env.DOWNLOAD_DEDUPE,
       analyticsEvents,
     });
 
-    const result = await analytics.trackDownload(
+    const result = analytics.trackDownload(
       tool,
-      body.version,
+      version,
       ipHash,
-      body.os || null,
-      body.arch || null,
-      body.full || null,
+      cleanTrackingField(body?.os),
+      cleanTrackingField(body?.arch),
+      cleanTrackingField(body?.full),
     );
 
     logCostProbe({

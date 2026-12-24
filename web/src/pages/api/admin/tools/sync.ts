@@ -8,6 +8,10 @@ import {
   requireApiAuth,
 } from "../../../../lib/api";
 import { runAnalyticsMigrations } from "../../../../../../src/analytics";
+import {
+  planCatalogRemovals,
+  type ExistingTool,
+} from "../../../../../../src/catalog-sync";
 
 interface ToolMetadata {
   name: string;
@@ -125,12 +129,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
 
   // Fetch existing tools to identify deletions (payload must be complete list)
-  let existingToolsSet = new Set<string>();
+  let existingTools: ExistingTool[] = [];
   try {
-    const existingToolsResult = await db.all<{ name: string }>(
-      sql`SELECT name FROM tools`,
+    existingTools = await db.all<ExistingTool>(
+      sql`
+        SELECT
+          name,
+          metadata_updated_at,
+          EXISTS (SELECT 1 FROM versions WHERE tool_id = tools.id) AS has_versions
+        FROM tools
+      `,
     );
-    existingToolsSet = new Set(existingToolsResult.map((t) => t.name));
   } catch (e) {
     console.error("Failed to fetch existing tools:", e);
     // Proceeding without deletion if this fails is safer than deleting everything
@@ -139,17 +148,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const incomingToolsSet = new Set(
     body.tools.map((t) => t.name).filter(Boolean) as string[],
   );
-  const toolsToDelete = [...existingToolsSet].filter(
-    (name) => !incomingToolsSet.has(name),
-  );
+  const {
+    remove: toolsToDelete,
+    catalogSize,
+    minExpected,
+    safe,
+  } = planCatalogRemovals(existingTools, incomingToolsSet);
 
   // Delete tools in batches
   if (toolsToDelete.length > 0) {
-    // Safety check: incoming payload must contain at least 80% of existing tools
-    // This prevents a broken/empty payload from wiping the database
-    const minExpected = Math.floor(existingToolsSet.size * 0.8);
-    if (incomingToolsSet.size < minExpected) {
-      const msg = `Safety check failed: Incoming payload has ${incomingToolsSet.size} tools but expected at least ${minExpected} (80% of ${existingToolsSet.size} existing). Aborting deletion.`;
+    if (!safe) {
+      const msg = `Safety check failed: Incoming payload has ${incomingToolsSet.size} tools but expected at least ${minExpected} (80% of ${catalogSize} existing). Aborting deletion.`;
       console.error(msg);
       return errorResponse(msg, 400);
     }

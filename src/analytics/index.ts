@@ -39,7 +39,6 @@ export { runAnalyticsMigrations };
 
 // Main factory function that composes all analytics functions
 type AnalyticsOptions = {
-  trackingCache?: KVNamespace;
   analyticsEvents?: AnalyticsEngineDataset;
   analyticsEngine?: AnalyticsEngineSqlConfig;
 };
@@ -48,10 +47,7 @@ export function setupAnalytics(
   db: ReturnType<typeof drizzle>,
   options: AnalyticsOptions = {},
 ) {
-  const tracking = createTrackingFunctions(db, {
-    kv: options.trackingCache,
-    events: options.analyticsEvents,
-  });
+  const tracking = createTrackingFunctions(options.analyticsEvents);
   const stats = createStatsFunctions(db);
   const backendStats = createBackendStatsFunctions(db);
   const trends = createTrendsFunctions(db, {
@@ -68,9 +64,6 @@ export function setupAnalytics(
   return {
     // Tracking functions
     trackDownload: tracking.trackDownload,
-    getOrCreateToolId: tracking.getOrCreateToolId,
-    getOrCreateBackendId: tracking.getOrCreateBackendId,
-    getOrCreatePlatformId: tracking.getOrCreatePlatformId,
 
     // Stats functions
     getDownloadStats: stats.getDownloadStats,
