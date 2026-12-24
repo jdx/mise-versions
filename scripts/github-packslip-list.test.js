@@ -35,11 +35,12 @@ function runRouteTest(source) {
 const ROUTE = `
   import assert from "node:assert/strict";
   const edge = new Map();
+  const cacheUrl = (key) => (typeof key === "string" ? key : key.url);
   globalThis.caches = {
     default: {
-      match: async (request) => edge.get(request.url)?.clone(),
-      put: async (request, response) => edge.set(request.url, response),
-      delete: async (request) => edge.delete(request.url),
+      match: async (request) => edge.get(cacheUrl(request))?.clone(),
+      put: async (request, response) => edge.set(cacheUrl(request), response),
+      delete: async (request) => edge.delete(cacheUrl(request)),
     },
   };
   const requests = [];
@@ -169,5 +170,54 @@ test("a private repository and a bad path never reach the list", () => {
       assert.equal((await call(sub)).status, 400, sub);
     }
     assert.equal(contentsRequests().length, 0);
+  `);
+});
+
+test("the Worker's answers are ones the snippet can serve until they expire", () => {
+  runRouteTest(`${ROUTE}
+    const { default: snippet } = await import("./snippets/github-mirror-cache.js");
+    const workerFetch = globalThis.fetch;
+    const viaSnippet = async (path) => {
+      let passed = false;
+      globalThis.fetch = async () => {
+        passed = true;
+        return new Response("from worker");
+      };
+      const response = await snippet.fetch(
+        new Request("https://mise-versions.jdx.dev/api/github/repos/owner/" + path),
+      );
+      globalThis.fetch = workerFetch;
+      return { passed, response };
+    };
+
+    assert.equal((await viaSnippet("repo/packslip-list")).passed, true);
+    const first = await call(undefined);
+    assert.equal(first.headers.get("x-mise-mirror"), "worker");
+    const body = await first.text();
+    await Promise.all(pending);
+
+    const hit = await viaSnippet("repo/packslip-list");
+    assert.equal(hit.passed, false);
+    assert.equal(hit.response.headers.get("x-mise-mirror"), "snippet");
+    assert.equal(hit.response.headers.get("cache-control"), first.headers.get("cache-control"));
+    assert.equal(await hit.response.text(), body);
+    // Another project of the repo has its own entry.
+    assert.equal((await viaSnippet("repo/packslip-list/tools/x")).passed, true);
+
+    // Ten minutes later the Worker is asked again.
+    const now = Date.now;
+    Date.now = () => now() + 601_000;
+    assert.equal((await viaSnippet("repo/packslip-list")).passed, true);
+    Date.now = now;
+
+    // A private repo's 404 is kept too; a GitHub failure is not.
+    assert.equal((await call(undefined, "secret")).status, 404);
+    contents = () => new Response("boom", { status: 500 });
+    assert.equal((await call("broken")).status, 502);
+    await Promise.all(pending);
+    const denied = await viaSnippet("secret/packslip-list");
+    assert.equal(denied.passed, false);
+    assert.equal(denied.response.status, 404);
+    assert.equal((await viaSnippet("repo/packslip-list/broken")).passed, true);
   `);
 });

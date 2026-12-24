@@ -476,6 +476,18 @@ test("deploying replaces only this snippet's rule", () => {
   assert.match(SNIPPET_RULE.expression, /mise-versions\.jdx\.dev/);
   assert.match(SNIPPET_RULE.expression, /mise-tools\.jdx\.dev/);
   assert.match(SNIPPET_RULE.expression, /contains "\/releases\/"/);
+  // The path clauses are one parenthesized group, so none of them can match
+  // outside the host, method and prefix clauses.
+  const paths = SNIPPET_RULE.expression.match(
+    / and \(([^()]*(?:\([^()]*\)[^()]*)*)\)$/,
+  )?.[1];
+  assert.deepEqual(paths?.split(" or "), [
+    'http.request.uri.path contains "/attestations/"',
+    'http.request.uri.path contains "/releases/"',
+    'ends_with(http.request.uri.path, "/releases")',
+    'http.request.uri.path contains "/packslip-list"',
+  ]);
+  assert.equal(SNIPPET_RULE.expression.split(" or ").length, 4);
   assert.match(
     SNIPPET_RULE.expression,
     /ends_with\(http\.request\.uri\.path, "\/releases"\)/,

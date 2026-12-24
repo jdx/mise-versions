@@ -70,7 +70,7 @@ function get(path, { host = "mise-versions.jdx.dev", method = "GET" } = {}) {
   return snippet.fetch(new Request(`https://${host}${path}`, { method }));
 }
 
-test("cache keys cover attestations, releases and release lists", () => {
+test("cache keys cover attestations, releases, release lists and packslip lists", () => {
   assert.equal(
     snippetCacheKey(`${ORIGIN}${ATTESTATION}`),
     `${SNIPPET_CACHE_PREFIX}jdx/mise/attestations/sha256:abc123`,
@@ -163,6 +163,33 @@ test("attestations are served from the snippet too", async () => {
   const response = await get(ATTESTATION);
   assert.deepEqual(passed, []);
   assert.equal(response.headers.get("x-mise-mirror"), "snippet");
+});
+
+test("packslip lists are served from the snippet, per project path", async () => {
+  const base = "/api/github/repos/jdx/mise/packslip-list";
+  for (const path of [
+    base,
+    `${base}/tools/my-tool`,
+    `${base}/tools/my%20tool`,
+  ]) {
+    const key = snippetCacheKey(`${ORIGIN}${path}`);
+    assert.equal(
+      key,
+      `${SNIPPET_CACHE_PREFIX}${path.slice("/api/github/repos/".length)}`,
+    );
+    assert.equal(snippetCacheKey(`${ORIGIN}${path}?x=1`), key);
+    const { passed } = setup({ [key]: entry() });
+    const response = await get(path);
+    assert.equal(response.headers.get("x-mise-mirror"), "snippet");
+    assert.deepEqual(passed, []);
+  }
+  for (const path of [
+    `${base}/`,
+    `${base}s`,
+    "/api/github/repos/jdx/packslip-list",
+  ]) {
+    assert.equal(snippetCacheKey(`${ORIGIN}${path}`), null, path);
+  }
 });
 
 test("entries whose visibility check is too old go to the Worker", async () => {

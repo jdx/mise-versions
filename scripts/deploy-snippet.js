@@ -25,20 +25,20 @@ const SNIPPET_FILE = fileURLToPath(
 );
 const MAX_SNIPPET_BYTES = 32 * 1024;
 
-// Only GETs for mirror attestations, releases (by tag and `latest`) and
-// release lists on the Worker's custom domains. The snippet re-checks the
+// Only GETs for mirror attestations, releases (by tag and `latest`), release
+// lists and packslip lists on the Worker's custom domains. The snippet re-checks the
 // path and query itself and passes anything else through, so this only keeps
 // it from running needlessly.
 export const SNIPPET_RULE = {
   snippet_name: SNIPPET_NAME,
   description:
-    "Serve cached GitHub-mirror attestations, releases and release lists without the mise-versions Worker",
+    "Serve cached GitHub-mirror attestations, releases, release lists and packslip lists without the mise-versions Worker",
   enabled: true,
   expression: [
     'http.host in {"mise-versions.jdx.dev" "mise-tools.jdx.dev"}',
     'http.request.method eq "GET"',
     'starts_with(http.request.uri.path, "/api/github/repos/")',
-    '(http.request.uri.path contains "/attestations/" or http.request.uri.path contains "/releases/" or ends_with(http.request.uri.path, "/releases"))',
+    '(http.request.uri.path contains "/attestations/" or http.request.uri.path contains "/releases/" or ends_with(http.request.uri.path, "/releases") or http.request.uri.path contains "/packslip-list")',
   ].join(" and "),
 };
 
