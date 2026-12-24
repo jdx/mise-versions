@@ -592,7 +592,7 @@ export function buildDigest({
     stars,
     note,
   };
-  const footer = "https://mise-tools.jdx.dev/stats";
+  const footer = "https://mise-versions.jdx.dev/stats";
   return {
     subject,
     // Stable per day so a retried send cannot deliver the digest twice.
