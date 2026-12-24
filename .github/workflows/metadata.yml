@@ -15,7 +15,6 @@ permissions:
 env:
   GITHUB_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
   TOKEN_MANAGER_URL: https://mise-versions.jdx.dev
-  TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
 
 jobs:
   fetch-metadata:
@@ -35,3 +34,4 @@ jobs:
         env:
           SYNC_API_URL: https://mise-versions.jdx.dev
           API_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
+          TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}

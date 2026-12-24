@@ -1,5 +1,6 @@
 import { useState, useEffect } from "preact/hooks";
 import { useAuth } from "../lib/use-auth";
+import { webUrl } from "../lib/web-url";
 
 interface SecurityFeature {
   type: string;
@@ -130,16 +131,24 @@ export function InfoPane({ tool, toolMeta }: InfoPaneProps) {
       });
   }, [parsed?.owner, parsed?.repo]);
 
+  // These come from package registries, so only link web addresses.
+  const homepage = webUrl(toolMeta?.homepage);
+  const repoUrl = webUrl(toolMeta?.repo_url);
+  const aquaLink = webUrl(toolMeta?.aqua_link);
+  const packageLinks = Object.entries(toolMeta?.package_urls ?? {}).filter(
+    ([, url]) => webUrl(url),
+  );
+
   const hasMetadata =
     toolMeta &&
     (toolMeta.license ||
-      toolMeta.homepage ||
-      toolMeta.repo_url ||
+      homepage ||
+      repoUrl ||
       toolMeta.authors?.length ||
       toolMeta.security?.length);
   const hasLinks =
     toolMeta &&
-    (toolMeta.package_urls || toolMeta.aqua_link || toolMeta.backends?.length);
+    (packageLinks.length > 0 || aquaLink || toolMeta.backends?.length);
   const hasGithub =
     ghData && (ghData.stars > 0 || (ghData.topics && ghData.topics.length > 0));
   const showGithubPlaceholder =
@@ -164,37 +173,27 @@ export function InfoPane({ tool, toolMeta }: InfoPaneProps) {
                   <dd class="text-gray-300">{toolMeta.license}</dd>
                 </div>
               )}
-              {toolMeta.homepage &&
-                (() => {
-                  try {
-                    const url = new URL(toolMeta.homepage);
-                    return (
-                      <div class="flex">
-                        <dt class="text-gray-500 w-24 flex-shrink-0">
-                          Homepage
-                        </dt>
-                        <dd>
-                          <a
-                            href={toolMeta.homepage}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="text-neon-blue hover:text-neon-purple transition-colors"
-                          >
-                            {url.hostname}
-                          </a>
-                        </dd>
-                      </div>
-                    );
-                  } catch {
-                    return null;
-                  }
-                })()}
-              {toolMeta.repo_url && (
+              {homepage && (
+                <div class="flex">
+                  <dt class="text-gray-500 w-24 flex-shrink-0">Homepage</dt>
+                  <dd>
+                    <a
+                      href={homepage}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-neon-blue hover:text-neon-purple transition-colors"
+                    >
+                      {new URL(homepage).hostname}
+                    </a>
+                  </dd>
+                </div>
+              )}
+              {repoUrl && (
                 <div class="flex">
                   <dt class="text-gray-500 w-24 flex-shrink-0">Repository</dt>
                   <dd>
                     <a
-                      href={toolMeta.repo_url}
+                      href={repoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       class="text-neon-blue hover:text-neon-purple transition-colors inline-flex items-center gap-1"
@@ -264,23 +263,22 @@ export function InfoPane({ tool, toolMeta }: InfoPaneProps) {
           {hasLinks && (
             <div class="space-y-3">
               {/* Package manager links */}
-              {(toolMeta.package_urls || toolMeta.aqua_link) && (
+              {(packageLinks.length > 0 || aquaLink) && (
                 <div class="flex flex-wrap gap-2">
-                  {toolMeta.package_urls &&
-                    Object.entries(toolMeta.package_urls).map(([key, url]) => (
-                      <a
-                        key={key}
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="px-3 py-1.5 bg-dark-700 hover:bg-dark-600 rounded text-sm text-neon-blue hover:text-neon-purple transition-colors"
-                      >
-                        {packageUrlLabels[key] || key}
-                      </a>
-                    ))}
-                  {toolMeta.aqua_link && (
+                  {packageLinks.map(([key, url]) => (
                     <a
-                      href={toolMeta.aqua_link}
+                      key={key}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="px-3 py-1.5 bg-dark-700 hover:bg-dark-600 rounded text-sm text-neon-blue hover:text-neon-purple transition-colors"
+                    >
+                      {packageUrlLabels[key] || key}
+                    </a>
+                  ))}
+                  {aquaLink && (
+                    <a
+                      href={aquaLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       class="px-3 py-1.5 bg-dark-700 hover:bg-dark-600 rounded text-sm text-neon-blue hover:text-neon-purple transition-colors"

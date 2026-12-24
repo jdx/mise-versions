@@ -10,6 +10,7 @@ import {
   getDefaultDistribution,
   hasDistributions,
 } from "../lib/versions";
+import { webUrl } from "../lib/web-url";
 
 interface Version {
   version: string;
@@ -481,7 +482,7 @@ export function VersionsTable({ versions, github, tool }: VersionsTableProps) {
                   <div class="flex flex-wrap items-center gap-2">
                     {(() => {
                       const url =
-                        v.release_url ||
+                        webUrl(v.release_url) ||
                         (github ? buildReleaseUrl(github, v.version) : null);
                       return url ? (
                         <a

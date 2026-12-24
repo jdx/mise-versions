@@ -1,8 +1,6 @@
 import type { APIRoute } from "astro";
 import { drizzle } from "drizzle-orm/d1";
 import { sql } from "drizzle-orm";
-import { setupDatabase } from "../../../src/database";
-import { getMigrationStatus } from "../../../src/migrations";
 import { jsonResponse } from "../lib/api";
 
 import { env } from "cloudflare:workers";
@@ -11,7 +9,6 @@ interface HealthCheck {
   status: "healthy" | "unhealthy";
   latencyMs?: number;
   error?: string;
-  details?: Record<string, unknown>;
 }
 
 async function checkDatabase(
@@ -37,11 +34,13 @@ async function checkDatabase(
       latencyMs: Date.now() - start,
     };
   } catch (error) {
+    // This page is public: the cause goes to the log only.
+    console.error(`Health check failed for ${name}:`, error);
     return {
       name,
       status: "unhealthy",
       latencyMs: Date.now() - start,
-      error: error instanceof Error ? error.message : "Unknown error",
+      error: "Query failed",
     };
   }
 }
@@ -61,28 +60,6 @@ export const GET: APIRoute = async ({ locals }) => {
   );
   checks.push(analyticsDbCheck);
 
-  // Get additional details if token DB is healthy
-  let tokenStats = null;
-  let expiringTokens: number | null = null;
-  let migrationStatus = null;
-
-  if (tokenDbCheck.status === "healthy") {
-    try {
-      const db = drizzle(env.DB);
-      const database = setupDatabase(db);
-      tokenStats = await database.getTokenStats();
-      const expiring = await database.getExpiringTokens();
-      expiringTokens = expiring.length;
-      migrationStatus = await getMigrationStatus(db);
-    } catch (error) {
-      // Non-critical - health check still passes if basic connectivity works
-      console.error(
-        "Failed to retrieve token statistics for health check:",
-        error,
-      );
-    }
-  }
-
   const allHealthy = checks.every((c) => c.status === "healthy");
 
   return jsonResponse(
@@ -90,9 +67,6 @@ export const GET: APIRoute = async ({ locals }) => {
       status: allHealthy ? "healthy" : "unhealthy",
       timestamp: new Date().toISOString(),
       checks,
-      tokens: tokenStats,
-      expiringTokens,
-      migrations: migrationStatus,
     },
     allHealthy ? 200 : 503,
   );

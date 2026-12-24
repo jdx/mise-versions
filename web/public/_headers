@@ -1,5 +1,8 @@
 # Workers static assets headers (not applied to Worker responses).
 
+/*
+  X-Content-Type-Options: nosniff
+
 # Install beacon: mise requests
 #   GET /t?tool=<tool>&full=<backend>&version=<version>&os=<os>&arch=<arch>
 # after installing a tool. It is a static asset so it never invokes the Worker;
