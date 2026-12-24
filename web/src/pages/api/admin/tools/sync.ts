@@ -132,7 +132,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
   let existingTools: ExistingTool[] = [];
   try {
     existingTools = await db.all<ExistingTool>(
-      sql`SELECT name, metadata_updated_at FROM tools`,
+      sql`
+        SELECT
+          name,
+          metadata_updated_at,
+          EXISTS (SELECT 1 FROM versions WHERE tool_id = tools.id) AS has_versions
+        FROM tools
+      `,
     );
   } catch (e) {
     console.error("Failed to fetch existing tools:", e);

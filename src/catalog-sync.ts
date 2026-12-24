@@ -5,14 +5,16 @@ const MIN_CATALOG_SHARE = 0.8;
 
 export interface ExistingTool {
   name: string;
-  /** Set by every catalog sync, so null means no sync ever listed the tool. */
+  /** Set by every catalog sync, so null means none ever listed the tool. */
   metadata_updated_at: string | null;
+  /** 1 if the tool has versions, which only the versions sync adds. */
+  has_versions: number;
 }
 
 export interface CatalogRemovals {
   /** Tools the sync does not list. */
   remove: string[];
-  /** How many tools earlier syncs put in the catalog. */
+  /** How many tools the catalog and versions syncs put there. */
   catalogSize: number;
   /** The fewest tools the sync may list for `remove` to be trusted. */
   minExpected: number;
@@ -31,7 +33,7 @@ export function planCatalogRemovals(
   incoming: ReadonlySet<string>,
 ): CatalogRemovals {
   const catalogSize = existing.filter(
-    (tool) => tool.metadata_updated_at !== null,
+    (tool) => tool.metadata_updated_at !== null || tool.has_versions !== 0,
   ).length;
   const minExpected = Math.floor(catalogSize * MIN_CATALOG_SHARE);
   return {
