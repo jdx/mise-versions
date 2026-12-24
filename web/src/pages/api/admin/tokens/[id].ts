@@ -8,7 +8,7 @@ import { env } from "cloudflare:workers";
 // DELETE /api/admin/tokens/[id] - Delete a specific token (admin only)
 export const DELETE: APIRoute = async ({ request, params, locals }) => {
   // Check admin auth (cookie-based)
-  const authResult = await requireAdminAuth(request, env.API_SECRET);
+  const authResult = await requireAdminAuth(request, env.SESSION_SECRET);
   if (authResult instanceof Response) {
     return authResult;
   }

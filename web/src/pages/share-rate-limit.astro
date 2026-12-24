@@ -17,7 +17,7 @@ try {
 } catch (e) {
   console.error('Token pool stats unavailable', e);
 }
-const auth = await getAuthCookie(Astro.request, env.API_SECRET);
+const auth = await getAuthCookie(Astro.request, env.SESSION_SECRET);
 let mine: { lookups: number; sharing: boolean } | null = null;
 if (auth) {
   try {

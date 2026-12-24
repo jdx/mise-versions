@@ -14,7 +14,7 @@ interface AsdfPrimaryTool {
 // GET /api/admin/asdf-primary - Get asdf-primary tools ranked by download count
 export const GET: APIRoute = async ({ request, locals }) => {
   // Check admin auth (cookie-based)
-  const authResult = await requireAdminAuth(request, env.API_SECRET);
+  const authResult = await requireAdminAuth(request, env.SESSION_SECRET);
   if (authResult instanceof Response) {
     return authResult;
   }

@@ -40,10 +40,32 @@ async function verifySignature(
   return result === 0;
 }
 
+/** How long a sign-in lasts. The signed cookie carries the end time. */
+export const SESSION_TTL_SECONDS = 90 * 24 * 60 * 60;
+
+/** Who a session belongs to. */
+export interface SessionUser {
+  /** GitHub's numeric account id, which never changes or gets reused. */
+  id: number;
+  /** GitHub login at sign-in. Logins can be renamed and taken over. */
+  username: string;
+}
+
+// Shorter keys could be guessed offline: anyone who signs in holds a value
+// signed with this one.
+const MIN_SESSION_SECRET_LENGTH = 32;
+
+function usableSecret(secret: string | undefined): secret is string {
+  return !!secret && secret.length >= MIN_SESSION_SECRET_LENGTH;
+}
+
+/** The signed-in user, or null without a valid, unexpired session cookie. */
 export async function getAuthCookie(
   request: Request,
-  secret: string,
-): Promise<{ username: string } | null> {
+  secret: string | undefined,
+  now = Date.now(),
+): Promise<SessionUser | null> {
+  if (!usableSecret(secret)) return null;
   const cookies = request.headers.get("Cookie") || "";
   const match = cookies.match(new RegExp(`${AUTH_COOKIE_NAME}=([^;]+)`));
   if (!match) return null;
@@ -56,21 +78,37 @@ export async function getAuthCookie(
     const isValid = await verifySignature(data, signature, secret);
     if (!isValid) return null;
 
-    return JSON.parse(atob(data));
+    const { id, username, exp } = JSON.parse(atob(data));
+    if (!Number.isSafeInteger(id) || typeof username !== "string" || !username)
+      return null;
+    if (typeof exp !== "number" || exp * 1000 <= now) return null;
+    return { id, username };
   } catch {
     return null;
   }
 }
 
 export async function setAuthCookie(
-  username: string,
-  secret: string,
+  user: SessionUser,
+  secret: string | undefined,
+  now = Date.now(),
 ): Promise<string> {
-  const data = btoa(JSON.stringify({ username }));
+  if (!usableSecret(secret)) {
+    throw new Error(
+      `SESSION_SECRET must be set to at least ${MIN_SESSION_SECRET_LENGTH} characters`,
+    );
+  }
+  const data = btoa(
+    JSON.stringify({
+      id: user.id,
+      username: user.username,
+      exp: Math.floor(now / 1000) + SESSION_TTL_SECONDS,
+    }),
+  );
   const signature = await signData(data, secret);
   const value = encodeURIComponent(`${data}.${signature}`);
-  // Cookie valid for 1 year, httpOnly for security, sameSite=lax for OAuth redirect
-  return `${AUTH_COOKIE_NAME}=${value}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax; Secure`;
+  // httpOnly for security, sameSite=lax for OAuth redirect
+  return `${AUTH_COOKIE_NAME}=${value}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; HttpOnly; SameSite=Lax; Secure`;
 }
 
 export function clearAuthCookie(): string {
@@ -94,6 +132,23 @@ export function getOAuthStateCookie(request: Request): string | null {
 
 export function clearOAuthStateCookie(): string {
   return `${OAUTH_STATE_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`;
+}
+
+/**
+ * Where to send the browser after signing in or out: `value` if it is a path
+ * on this site, else the home page. Always absolute, so that a path such as
+ * `/.//example.com` cannot turn into a link to another host.
+ */
+export function returnToUrl(value: string | null, origin: string): URL {
+  const home = new URL("/", origin);
+  if (!value?.startsWith("/")) return home;
+  try {
+    // Parsed the way browsers do, which catches `//host` and `/\host`.
+    const url = new URL(value, origin);
+    return url.origin === home.origin ? url : home;
+  } catch {
+    return home;
+  }
 }
 
 // Return URL cookie for preserving page during auth flow

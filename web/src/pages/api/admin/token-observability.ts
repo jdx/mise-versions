@@ -10,7 +10,7 @@ import { requireAdminAuth } from "../../../lib/admin";
 import { jsonResponse } from "../../../lib/api";
 
 async function authorize(request: Request): Promise<Response | null> {
-  const result = await requireAdminAuth(request, env.API_SECRET);
+  const result = await requireAdminAuth(request, env.SESSION_SECRET);
   return result instanceof Response ? result : null;
 }
 

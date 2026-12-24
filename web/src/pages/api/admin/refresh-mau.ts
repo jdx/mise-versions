@@ -15,7 +15,11 @@ function dateStrAgo(daysAgo: number): string {
 // This is intentionally narrow so admins can repair the stats page without
 // running every maintenance task.
 export const POST: APIRoute = async ({ request }) => {
-  const auth = await requireBearerOrAdmin(request, env.API_SECRET);
+  const auth = await requireBearerOrAdmin(
+    request,
+    env.API_SECRET,
+    env.SESSION_SECRET,
+  );
   if (auth instanceof Response) return auth;
 
   try {
