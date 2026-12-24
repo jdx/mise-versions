@@ -8,9 +8,9 @@ import { isAdmin } from "../../../lib/admin";
 import { env } from "cloudflare:workers";
 // GET /api/admin/table-counts - Get row counts for all D1 tables
 export const GET: APIRoute = async ({ request, locals }) => {
-  const auth = await getAuthCookie(request, env.API_SECRET);
+  const auth = await getAuthCookie(request, env.SESSION_SECRET);
 
-  if (!auth || !isAdmin(auth.username)) {
+  if (!isAdmin(auth)) {
     return errorResponse("Unauthorized", 401);
   }
 

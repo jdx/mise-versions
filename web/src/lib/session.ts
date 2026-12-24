@@ -15,7 +15,7 @@ export function privateJson(data: unknown, status = 200): Response {
 
 export async function requireSession(
   request: Request,
-  secret: string,
+  secret: string | undefined,
 ): Promise<{ username: string } | Response> {
   const auth = await getAuthCookie(request, secret);
   if (!auth?.username) {

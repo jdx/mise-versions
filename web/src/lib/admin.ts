@@ -1,29 +1,31 @@
 // Admin authentication utilities
 
-import { getAuthCookie } from "./auth";
+import { getAuthCookie, type SessionUser } from "./auth";
 import { errorResponse } from "./api";
 
-const ADMIN_USERNAME = "jdx";
+// github.com/jdx. The id, not the login: a login can be renamed and then
+// registered by someone else.
+const ADMIN_GITHUB_ID = 216188;
 
 export async function requireAdminAuth(
   request: Request,
-  apiSecret: string,
-): Promise<Response | { username: string }> {
-  const auth = await getAuthCookie(request, apiSecret);
+  sessionSecret: string | undefined,
+): Promise<Response | SessionUser> {
+  const auth = await getAuthCookie(request, sessionSecret);
 
   if (!auth) {
     return errorResponse("Not authenticated", 401);
   }
 
-  if (auth.username !== ADMIN_USERNAME) {
+  if (!isAdmin(auth)) {
     return errorResponse("Forbidden: Admin access required", 403);
   }
 
   return auth;
 }
 
-export function isAdmin(username: string | null): boolean {
-  return username === ADMIN_USERNAME;
+export function isAdmin(user: SessionUser | null): boolean {
+  return user?.id === ADMIN_GITHUB_ID;
 }
 
 // Constant-time string comparison to avoid leaking the secret's prefix
@@ -44,13 +46,14 @@ function safeEqual(a: string, b: string): boolean {
 export async function requireBearerOrAdmin(
   request: Request,
   apiSecret: string,
+  sessionSecret: string | undefined,
 ): Promise<Response | { source: "bearer" | "cookie" }> {
   const authHeader = request.headers.get("Authorization");
   if (apiSecret && authHeader && safeEqual(authHeader, `Bearer ${apiSecret}`)) {
     return { source: "bearer" };
   }
 
-  const adminAuth = await requireAdminAuth(request, apiSecret);
+  const adminAuth = await requireAdminAuth(request, sessionSecret);
   if (adminAuth instanceof Response) return adminAuth;
   return { source: "cookie" };
 }

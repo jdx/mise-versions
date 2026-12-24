@@ -8,7 +8,7 @@ import { env } from "cloudflare:workers";
 // POST /api/admin/tokens/delete-batch - Delete multiple tokens by IDs (admin only)
 export const POST: APIRoute = async ({ request, locals }) => {
   // Check admin auth (cookie-based)
-  const authResult = await requireAdminAuth(request, env.API_SECRET);
+  const authResult = await requireAdminAuth(request, env.SESSION_SECRET);
   if (authResult instanceof Response) {
     return authResult;
   }

@@ -8,7 +8,7 @@ import { env } from "cloudflare:workers";
 // GET /api/admin/tokens - Get token pool information (admin only)
 export const GET: APIRoute = async ({ request, locals }) => {
   // Check admin auth (cookie-based)
-  const authResult = await requireAdminAuth(request, env.API_SECRET);
+  const authResult = await requireAdminAuth(request, env.SESSION_SECRET);
   if (authResult instanceof Response) {
     return authResult;
   }

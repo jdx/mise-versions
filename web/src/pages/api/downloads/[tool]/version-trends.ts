@@ -12,7 +12,7 @@ import {
 const VERSION_TRENDS_CACHE_TTL_SECONDS = 300;
 
 export const GET: APIRoute = async ({ params, request, locals }) => {
-  const session = await requireSession(request, env.API_SECRET);
+  const session = await requireSession(request, env.SESSION_SECRET);
   if (session instanceof Response) return session;
 
   const { tool } = params;

@@ -8,7 +8,7 @@ import { requireAdminAuth } from "../../../../lib/admin";
 // GET /api/admin/maintenance/status - Health snapshot for GitHub Actions maintenance.
 // Surfaces whether each rollup table is fresh.
 export const GET: APIRoute = async ({ request }) => {
-  const auth = await requireAdminAuth(request, env.API_SECRET);
+  const auth = await requireAdminAuth(request, env.SESSION_SECRET);
   if (auth instanceof Response) return auth;
 
   try {

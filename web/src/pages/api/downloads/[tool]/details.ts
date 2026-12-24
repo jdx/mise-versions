@@ -7,7 +7,7 @@ import { privateJson, requireSession } from "../../../../lib/session";
 // GET /api/downloads/<tool>/details - the download breakdowns that are shown
 // to signed-in users only: 12 months, per version and per platform.
 export const GET: APIRoute = async ({ params, request }) => {
-  const session = await requireSession(request, env.API_SECRET);
+  const session = await requireSession(request, env.SESSION_SECRET);
   if (session instanceof Response) return session;
 
   const { tool } = params;

@@ -80,7 +80,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
   }
 
   // Check authentication
-  const auth = await getAuthCookie(request, env.API_SECRET);
+  const auth = await getAuthCookie(request, env.SESSION_SECRET);
 
   // If cache exists but stale, and user is NOT authenticated, serve stale data with warning
   if (cached && !auth) {

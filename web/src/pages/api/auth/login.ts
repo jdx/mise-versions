@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import {
   newOAuthState,
+  returnToUrl,
   setOAuthStateCookie,
   setReturnToCookie,
 } from "../../../lib/auth";
@@ -14,7 +15,7 @@ export const GET: APIRoute = async ({ request, locals, redirect }) => {
   const state = newOAuthState();
 
   // Get return_to from query param (where to go after login)
-  const returnTo = url.searchParams.get("return_to") || "/";
+  const returnTo = returnToUrl(url.searchParams.get("return_to"), url.origin);
 
   const githubAuthUrl = new URL("https://github.com/login/oauth/authorize");
   githubAuthUrl.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
@@ -27,7 +28,10 @@ export const GET: APIRoute = async ({ request, locals, redirect }) => {
   const headers = new Headers();
   headers.set("Location", githubAuthUrl.toString());
   headers.append("Set-Cookie", setOAuthStateCookie(state));
-  headers.append("Set-Cookie", setReturnToCookie(returnTo));
+  headers.append(
+    "Set-Cookie",
+    setReturnToCookie(returnTo.pathname + returnTo.search + returnTo.hash),
+  );
 
   return new Response(null, {
     status: 302,

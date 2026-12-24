@@ -9,6 +9,7 @@ import {
   clearOAuthStateCookie,
   setAuthCookie,
   getReturnToCookie,
+  returnToUrl,
   clearReturnToCookie,
 } from "../../../lib/auth";
 
@@ -19,13 +20,13 @@ export const GET: APIRoute = async ({ request, locals }) => {
   const state = url.searchParams.get("state");
 
   // Get return_to from cookie
-  const returnTo = getReturnToCookie(request) || "/";
+  const returnTo = getReturnToCookie(request);
 
   // Helper to redirect with cookie clearing
   const redirectWithError = (reason: string) => {
     const headers = new Headers();
     // Redirect to return_to page with error param
-    const returnUrl = new URL(returnTo, url.origin);
+    const returnUrl = returnToUrl(returnTo, url.origin);
     returnUrl.searchParams.set("login", "error");
     returnUrl.searchParams.set("reason", reason);
     headers.set("Location", returnUrl.toString());
@@ -86,9 +87,12 @@ export const GET: APIRoute = async ({ request, locals }) => {
     console.log(`Token stored for user: ${user.login}`);
 
     // Set auth cookie, clear state/return_to cookies, and redirect to return_to
-    const authCookie = await setAuthCookie(user.login, env.API_SECRET);
+    const authCookie = await setAuthCookie(
+      { id: user.id, username: user.login },
+      env.SESSION_SECRET,
+    );
     const headers = new Headers();
-    const returnUrl = new URL(returnTo, url.origin);
+    const returnUrl = returnToUrl(returnTo, url.origin);
     returnUrl.searchParams.set("login", "success");
     headers.set("Location", returnUrl.toString());
     headers.append("Set-Cookie", authCookie);
