@@ -130,3 +130,7 @@ The update workflow uses a token rotation system:
 - **Debug**: responses carry `x-mise-mirror: snippet` or `x-mise-mirror: worker`.
 - **Limits**: 5 ms CPU, 2 MB memory, 32 KB package, no imports; keep it to one cache lookup and header checks.
 - **Deploy** (not part of `mise run deploy`; deploy the Worker first so entries exist): `CLOUDFLARE_API_TOKEN=... node scripts/deploy-snippet.js [--dry-run]` uploads the snippet as `github_mirror_cache` and upserts its snippet rule on the `jdx.dev` zone (set `CLOUDFLARE_ZONE_ID` to skip the zone lookup). The rules API replaces all snippet rules, so the script reads them and replaces only its own. **Rollback**: `node scripts/deploy-snippet.js --remove` deletes only its rule.
+
+## Replies about fixes
+
+When you reply to someone about a fix for a problem they reported, end the reply with this text, above any AI disclosure: "If this works for you, a 👍 is all we need. No need to write up what you tested or how the fix works. If something's still broken or you need something else, say so in the first line, and put any supporting detail in a `<details>` block." Don't list what you haven't tested unless the maintainer needs that person to check it.
