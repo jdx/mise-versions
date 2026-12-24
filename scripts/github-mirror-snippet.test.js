@@ -476,6 +476,7 @@ test("deploying replaces only this snippet's rule", () => {
   assert.match(SNIPPET_RULE.expression, /mise-versions\.jdx\.dev/);
   assert.match(SNIPPET_RULE.expression, /mise-tools\.jdx\.dev/);
   assert.match(SNIPPET_RULE.expression, /contains "\/releases\/"/);
+  assert.match(SNIPPET_RULE.expression, /contains "\/packslip-list"/);
   assert.match(
     SNIPPET_RULE.expression,
     /ends_with\(http\.request\.uri\.path, "\/releases"\)/,

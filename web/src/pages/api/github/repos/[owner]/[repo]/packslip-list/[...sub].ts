@@ -3,9 +3,13 @@ import { env } from "cloudflare:workers";
 import { errorResponse, jsonResponse } from "../../../../../../../lib/api";
 import {
   cacheHeaders,
+  deniedGitHubMirrorResponse,
+  gitHubMirrorSnippetCacheKey,
   isGitHubRateLimited,
   matchGitHubMirrorEdgeCache,
+  matchGitHubMirrorSnippetCache,
   putGitHubMirrorEdgeCache,
+  putGitHubMirrorSnippetCache,
   validRepoPart,
 } from "../../../../../../../lib/github/mirror";
 import {
@@ -13,7 +17,7 @@ import {
   fetchPackslipList,
   packslipListPath,
 } from "../../../../../../../lib/github/packslip-list";
-import { checkGitHubMirrorAccess } from "../../../../../../../lib/github/visibility";
+import { checkGitHubMirrorAccessVerified } from "../../../../../../../lib/github/visibility";
 
 // GET /api/github/repos/{owner}/{repo}/packslip-list[/{sub}]
 // A packslip project's signed release list, from the repository's default
@@ -46,14 +50,26 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
 
   // Before any cache read: cached answers must not outlive a repo turning
   // private or the mirror being restricted.
-  const denied = await checkGitHubMirrorAccess(env, owner, repo, {
+  const access = await checkGitHubMirrorAccessVerified(env, owner, repo, {
     clientKey: request.headers.get("cf-connecting-ip") ?? undefined,
   });
-  if (denied) return denied;
+  const waitUntil = (promise: Promise<unknown>) =>
+    locals.cfContext.waitUntil(promise);
+  if (access.denied) {
+    return deniedGitHubMirrorResponse(request, access, waitUntil);
+  }
 
-  // The sub path is part of the URL, so it keys the edge entry; the query is
-  // ignored.
-  const cached = await matchGitHubMirrorEdgeCache(request);
+  // Kept where the GitHub-mirror snippet can answer it without the Worker. The
+  // sub path is part of the URL, so it keys the entry; the query is ignored.
+  const snippetKey = gitHubMirrorSnippetCacheKey(request);
+  const cached = snippetKey
+    ? await matchGitHubMirrorSnippetCache(
+        snippetKey,
+        access.verifiedAt,
+        waitUntil,
+        access.verifiedUntil,
+      )
+    : await matchGitHubMirrorEdgeCache(request);
   if (cached) return cached;
 
   try {
@@ -63,9 +79,20 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
       edgeMaxAge: PACKSLIP_LIST_EDGE_TTL_SECONDS,
       staleWhileRevalidate: 0,
     };
-    const response = jsonResponse(answer, 200, cacheHeaders(options));
-    locals.cfContext.waitUntil(
-      putGitHubMirrorEdgeCache(request, response, options),
+    const response = jsonResponse(answer, 200, {
+      ...cacheHeaders(options),
+      "x-mise-mirror": "worker",
+    });
+    waitUntil(
+      snippetKey
+        ? putGitHubMirrorSnippetCache(
+            snippetKey,
+            response,
+            options,
+            access.verifiedAt,
+            access.verifiedUntil,
+          )
+        : putGitHubMirrorEdgeCache(request, response, options),
     );
     return response;
   } catch (error) {
