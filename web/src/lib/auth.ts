@@ -143,7 +143,7 @@ export function returnToUrl(value: string | null, origin: string): URL {
   const home = new URL("/", origin);
   if (!value?.startsWith("/")) return home;
   try {
-    // Parsed the way browsers do, which catches `//host` and `/\\host`.
+    // Parsed the way browsers do, which catches `//host` and `/\host`.
     const url = new URL(value, origin);
     return url.origin === home.origin ? url : home;
   } catch {
