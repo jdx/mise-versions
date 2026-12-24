@@ -1,354 +1,153 @@
-#!/usr/bin/env node
-/**
- * Tests for /api/track endpoint
- *
- * These tests validate the API contract and behavior of the track endpoint
- * by testing the handler logic with mocked dependencies.
- */
-import { describe, it, beforeEach, mock } from "node:test";
-import assert from "node:assert";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import test from "node:test";
 
-/**
- * Mock request factory
- */
-function createMockRequest(body, options = {}) {
-  // Store headers with lowercase keys for case-insensitive lookup (per HTTP spec)
-  const headers = new Map(
-    Object.entries(options.headers || {}).map(([k, v]) => [k.toLowerCase(), v]),
-  );
-  return {
-    json: async () => body,
-    headers: {
-      get: (name) => headers.get(name.toLowerCase()) || null,
-    },
-  };
-}
-
-/**
- * Mock runtime/locals factory
- */
-function createMockLocals(overrides = {}) {
-  const mockDb = {
-    select: () => mockDb,
-    from: () => mockDb,
-    where: () => mockDb,
-    limit: () => mockDb,
-    get: async () => null,
-    insert: () => mockDb,
-    values: () => mockDb,
-    onConflictDoNothing: () => mockDb,
-    run: async () => ({ rowsAffected: 1 }),
-  };
-
-  return {
-    runtime: {
-      env: {
-        API_SECRET: "test-secret",
-        ANALYTICS_DB: {},
-        TELEMETRY_PIPELINE: null,
-        ...overrides.env,
-      },
-      ctx: {
-        waitUntil: () => {},
-      },
-    },
-  };
-}
-
-/**
- * Track endpoint handler (simplified version for testing)
- * This mimics the logic in web/src/pages/api/track.ts
- */
-async function handleTrackRequest(request, locals, deps = {}) {
-  const {
-    hashIP = async () => "test-hash",
-    trackDownload = async () => ({ deduplicated: false }),
-    pathTool,
-  } = deps;
-
-  try {
-    const body = await request.json();
-
-    // Validate required fields (matches real implementation)
-    // Note: !body.tool catches both missing and empty string cases since !"" is true
-    const tool = pathTool || body.tool;
-
-    if (!tool || !body.version) {
-      return new Response(
-        JSON.stringify({ error: "Missing or invalid fields: tool, version" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
+// `cloudflare:workers` resolves to a module whose `env` is globalThis.__env.
+const WORKERS_STUB = `data:text/javascript,${encodeURIComponent(
+  `export async function resolve(specifier, context, next) {
+    if (specifier === "cloudflare:workers") {
+      return {
+        url: "data:text/javascript,export const env = globalThis.__env;",
+        shortCircuit: true,
+      };
     }
+    return next(specifier, context);
+  }`,
+)}`;
+const REGISTER = `data:text/javascript,${encodeURIComponent(
+  `import { register } from "node:module"; register(${JSON.stringify(WORKERS_STUB)});`,
+)}`;
 
-    // Track the download
-    const ipHash = await hashIP("127.0.0.1", locals.runtime.env.API_SECRET);
-    const result = await trackDownload(
-      tool,
-      body.version,
-      ipHash,
-      body.os || null,
-      body.arch || null,
-      body.full || null,
-    );
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        deduplicated: result.deduplicated,
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
-  } catch (error) {
-    return new Response(JSON.stringify({ error: "Failed to track download" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+// Runs `source` against the real route handlers. `events` holds what reached
+// Analytics Engine, and any use of D1 throws.
+function runRouteTest(source) {
+  const result = spawnSync(
+    process.execPath,
+    ["--import", "tsx", "--import", REGISTER, "--input-type=module"],
+    {
+      cwd: new URL("..", import.meta.url),
+      input: `
+        import assert from "node:assert/strict";
+        const events = [];
+        const noD1 = new Proxy({}, {
+          get(_, name) { throw new Error("used D1: " + String(name)); },
+        });
+        globalThis.__env = {
+          API_SECRET: "test-secret",
+          ANALYTICS_DB: noD1,
+          ANALYTICS_EVENTS: { writeDataPoint: (event) => events.push(event) },
+        };
+        const track = await import("./web/src/pages/api/track.ts");
+        const byPath = await import("./web/src/pages/api/tools/[...tool].ts");
+        const request = (body, headers = {}) =>
+          new Request("https://mise-versions.jdx.dev/api/track", {
+            method: "POST",
+            headers: { "CF-Connecting-IP": "192.0.2.1", ...headers },
+            body: typeof body === "string" ? body : JSON.stringify(body),
+          });
+        const post = (body, headers) =>
+          track.POST({ request: request(body, headers) });
+        const postTool = (tool, body) =>
+          byPath.POST({ request: request(body), params: { tool } });
+        ${source}
+      `,
+      encoding: "utf8",
+    },
+  );
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`.trim());
 }
 
-describe("/api/track endpoint", () => {
-  describe("request validation", () => {
-    it("should reject requests missing tool field", async () => {
-      const request = createMockRequest({ version: "1.0.0" });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing or invalid fields"));
-    });
-
-    it("should reject requests missing version field", async () => {
-      const request = createMockRequest({ tool: "node" });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing or invalid fields"));
-    });
-
-    it("should reject requests with empty tool", async () => {
-      const request = createMockRequest({ tool: "", version: "1.0.0" });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing or invalid fields"));
-    });
-
-    it("should reject requests with empty version", async () => {
-      const request = createMockRequest({ tool: "node", version: "" });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing or invalid fields"));
-    });
-  });
-
-  describe("successful tracking", () => {
-    it("should track a basic download request", async () => {
-      const request = createMockRequest({
-        tool: "node",
-        version: "20.10.0",
-      });
-      const locals = createMockLocals();
-      let trackedData = null;
-
-      const response = await handleTrackRequest(request, locals, {
-        trackDownload: async (tool, version, ipHash, os, arch, full) => {
-          trackedData = { tool, version, ipHash, os, arch, full };
-          return { deduplicated: false };
-        },
-      });
-
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(body.success, true);
-      assert.strictEqual(body.deduplicated, false);
-      assert.strictEqual(trackedData.tool, "node");
-      assert.strictEqual(trackedData.version, "20.10.0");
-    });
-
-    it("should track a download with optional os/arch fields", async () => {
-      const request = createMockRequest({
-        tool: "node",
-        version: "20.10.0",
+test("a download report writes one event and leaves D1 alone", () => {
+  runRouteTest(`
+    const responses = [
+      await post({
+        tool: " node ",
+        version: "24.0.0",
         os: "linux",
         arch: "x64",
+        full: "core:node",
+      }),
+      await postTool("not-in-the-catalog", { version: "1" }),
+      await postTool("npm/@scope/pkg", { version: "1" }),
+    ];
+    for (const response of responses) {
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("Content-Type"), "application/json");
+      assert.deepEqual(await response.json(), {
+        success: true,
+        deduplicated: false,
       });
-      const locals = createMockLocals();
-      let trackedData = null;
+    }
+    assert.equal(events.length, 3);
+    const [first, second, third] = events.map((event) => JSON.stringify(event));
+    for (const value of ["node", "24.0.0", "linux", "x64", "core:node"]) {
+      assert.ok(first.includes(JSON.stringify(value)), value + " in " + first);
+    }
+    assert.ok(!first.includes("192.0.2.1"));
+    assert.ok(second.includes('"not-in-the-catalog"'));
+    assert.ok(third.includes('"npm/@scope/pkg"'));
+  `);
+});
 
-      const response = await handleTrackRequest(request, locals, {
-        trackDownload: async (tool, version, ipHash, os, arch, full) => {
-          trackedData = { tool, version, ipHash, os, arch, full };
-          return { deduplicated: false };
-        },
+test("an invalid tool or version is a 400 and writes nothing", () => {
+  runRouteTest(`
+    const long = "x".repeat(257);
+    for (const body of [
+      null,
+      {},
+      { version: "1" },
+      { tool: "node" },
+      { tool: "", version: "1" },
+      { tool: "node", version: "  " },
+      { tool: 42, version: "1" },
+      { tool: "node", version: ["1"] },
+      { tool: long, version: "1" },
+      { tool: "node", version: long },
+      { tool: "no\\nde", version: "1" },
+    ]) {
+      const response = await post(body);
+      assert.equal(response.status, 400, JSON.stringify(body));
+      assert.deepEqual(await response.json(), {
+        error: "Missing or invalid fields: tool, version",
       });
+    }
+    assert.equal((await postTool(long, { version: "1" })).status, 400);
+    assert.equal((await postTool("node", {})).status, 400);
+    assert.equal(events.length, 0);
+  `);
+});
 
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(trackedData.os, "linux");
-      assert.strictEqual(trackedData.arch, "x64");
+test("an invalid os, arch or full is dropped, not refused", () => {
+  runRouteTest(`
+    const long = "x".repeat(257);
+    const response = await post({
+      tool: "node",
+      version: "1",
+      os: 42,
+      arch: "x\\u0000",
+      full: long,
     });
+    assert.equal(response.status, 200);
+    assert.equal((await post({ tool: "node", version: "1" })).status, 200);
+    // The same event as a report without them.
+    assert.equal(events.length, 2);
+    assert.deepEqual(events[0], events[1]);
+  `);
+});
 
-    it("should track a download with full backend identifier", async () => {
-      const request = createMockRequest({
-        tool: "act",
-        version: "0.2.60",
-        full: "aqua:nektos/act",
-      });
-      const locals = createMockLocals();
-      let trackedData = null;
+test("CI reports succeed without an event, and bad JSON is a 500", () => {
+  runRouteTest(`
+    const ci = await post(
+      { tool: "node", version: "1" },
+      { "x-mise-ci": "true" },
+    );
+    assert.equal(ci.status, 200);
+    assert.equal((await ci.json()).ci, true);
 
-      const response = await handleTrackRequest(request, locals, {
-        trackDownload: async (tool, version, ipHash, os, arch, full) => {
-          trackedData = { tool, version, ipHash, os, arch, full };
-          return { deduplicated: false };
-        },
-      });
-
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(trackedData.full, "aqua:nektos/act");
-    });
-
-    it("should indicate when download is deduplicated", async () => {
-      const request = createMockRequest({
-        tool: "node",
-        version: "20.10.0",
-      });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals, {
-        trackDownload: async () => ({ deduplicated: true }),
-      });
-
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(body.success, true);
-      assert.strictEqual(body.deduplicated, true);
-    });
-
-    it("should track with tool from path when body omits tool", async () => {
-      const request = createMockRequest({
-        version: "20.10.0",
-      });
-      const locals = createMockLocals();
-      let trackedData = null;
-
-      const response = await handleTrackRequest(request, locals, {
-        pathTool: "node",
-        trackDownload: async (tool, version, ipHash, os, arch, full) => {
-          trackedData = { tool, version, ipHash, os, arch, full };
-          return { deduplicated: false };
-        },
-      });
-
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 200);
-      assert.strictEqual(body.success, true);
-      assert.strictEqual(trackedData.tool, "node");
-      assert.strictEqual(trackedData.version, "20.10.0");
-    });
-  });
-
-  describe("error handling", () => {
-    it("should return 500 when trackDownload throws", async () => {
-      const request = createMockRequest({
-        tool: "node",
-        version: "20.10.0",
-      });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals, {
-        trackDownload: async () => {
-          throw new Error("Database error");
-        },
-      });
-
-      const body = JSON.parse(await response.text());
-
-      assert.strictEqual(response.status, 500);
-      assert.ok(body.error.includes("Failed to track"));
-    });
-
-    it("should return 500 when request body is invalid JSON", async () => {
-      const request = {
-        json: async () => {
-          throw new SyntaxError("Unexpected token");
-        },
-        headers: {
-          get: () => null,
-        },
-      };
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-
-      assert.strictEqual(response.status, 500);
-    });
-  });
-
-  describe("response format", () => {
-    it("should return JSON content type", async () => {
-      const request = createMockRequest({
-        tool: "node",
-        version: "20.10.0",
-      });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-
-      assert.strictEqual(
-        response.headers.get("Content-Type"),
-        "application/json",
-      );
-    });
-
-    it("should return valid JSON in success response", async () => {
-      const request = createMockRequest({
-        tool: "node",
-        version: "20.10.0",
-      });
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-      const body = JSON.parse(await response.text());
-
-      assert.ok(typeof body === "object");
-      assert.ok("success" in body);
-      assert.ok("deduplicated" in body);
-    });
-
-    it("should return valid JSON in error response", async () => {
-      const request = createMockRequest({ tool: "node" }); // missing version
-      const locals = createMockLocals();
-
-      const response = await handleTrackRequest(request, locals);
-      const body = JSON.parse(await response.text());
-
-      assert.ok(typeof body === "object");
-      assert.ok("error" in body);
-    });
-  });
+    console.error = () => {};
+    const bad = await post("{");
+    assert.equal(bad.status, 500);
+    assert.deepEqual(await bad.json(), { error: "Failed to track download" });
+    assert.equal(events.length, 0);
+  `);
 });
