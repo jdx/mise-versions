@@ -75,7 +75,7 @@ async function handleTrackRequest(request, locals, deps = {}) {
 
     if (!tool || !body.version) {
       return new Response(
-        JSON.stringify({ error: "Missing required fields: tool, version" }),
+        JSON.stringify({ error: "Missing or invalid fields: tool, version" }),
         {
           status: 400,
           headers: { "Content-Type": "application/json" },
@@ -122,7 +122,7 @@ describe("/api/track endpoint", () => {
       const body = JSON.parse(await response.text());
 
       assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing required fields"));
+      assert.ok(body.error.includes("Missing or invalid fields"));
     });
 
     it("should reject requests missing version field", async () => {
@@ -133,7 +133,7 @@ describe("/api/track endpoint", () => {
       const body = JSON.parse(await response.text());
 
       assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing required fields"));
+      assert.ok(body.error.includes("Missing or invalid fields"));
     });
 
     it("should reject requests with empty tool", async () => {
@@ -144,7 +144,7 @@ describe("/api/track endpoint", () => {
       const body = JSON.parse(await response.text());
 
       assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing required fields"));
+      assert.ok(body.error.includes("Missing or invalid fields"));
     });
 
     it("should reject requests with empty version", async () => {
@@ -155,7 +155,7 @@ describe("/api/track endpoint", () => {
       const body = JSON.parse(await response.text());
 
       assert.strictEqual(response.status, 400);
-      assert.ok(body.error.includes("Missing required fields"));
+      assert.ok(body.error.includes("Missing or invalid fields"));
     });
   });
 

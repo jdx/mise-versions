@@ -68,12 +68,6 @@ function fakeD1({ mauRows = {} } = {}) {
     let results = [];
     if (sql.startsWith("SELECT id, name FROM tools")) {
       results = tools;
-    } else if (sql.startsWith("INSERT OR IGNORE INTO tools")) {
-      for (const name of params) {
-        if (!tools.some((tool) => tool.name === name)) {
-          tools.push({ id: tools.length + 1, name });
-        }
-      }
     } else if (sql.startsWith("SELECT id, os, arch FROM platforms")) {
       results = [{ id: 7, os: "linux", arch: "x64" }];
     } else if (sql.startsWith("SELECT days_covered FROM logpush_daily_mau")) {
@@ -210,6 +204,11 @@ describe("refresh-logpush-analytics-direct", () => {
             ClientIP: "198.51.100.3",
             ClientRequestURI: "/t?tool=unknown-tool&version=1",
           }),
+          // No os or arch.
+          line({
+            ClientIP: "198.51.100.3",
+            ClientRequestURI: "/t?tool=jq&version=1",
+          }),
         ].join("\n"),
       ),
       // Previous day's folder: the batch crosses midnight into the 13th.
@@ -244,7 +243,7 @@ describe("refresh-logpush-analytics-direct", () => {
     assert.equal(result.mau, 4);
     assert.equal(result.mauDaysCovered, 2);
     assert.equal(result.ciRequests, 1);
-    assert.equal(result.downloads, 2);
+    assert.equal(result.downloads, 3);
     assert.equal(result.capacity.date, "2026-10-13");
     assert.equal(result.capacity.objects, 2);
     assert.ok(result.capacity.lines > 0);
@@ -265,7 +264,7 @@ describe("refresh-logpush-analytics-direct", () => {
     assert.deepEqual(insert("logpush_daily_dau").params.slice(0, 4), [
       "2026-10-13",
       3,
-      5,
+      6,
       1,
     ]);
     assert.deepEqual(insert("logpush_daily_mau").params.slice(0, 3), [
@@ -275,7 +274,7 @@ describe("refresh-logpush-analytics-direct", () => {
     ]);
     assert.deepEqual(insert("logpush_daily_stats").params, [
       "2026-10-13",
-      2,
+      3,
       1,
     ]);
     // The stats row marks the download tables complete: cleared first,
@@ -293,19 +292,16 @@ describe("refresh-logpush-analytics-direct", () => {
       .filter((index) => index >= 0);
     assert.ok(statsClear >= 0 && statsClear < Math.min(...dimensionWrites));
     assert.ok(statsWrite > Math.max(...dimensionWrites));
-    // unknown-tool is created like the Worker's getOrCreateToolId would.
-    assert.deepEqual(
-      writes.find(({ sql }) => sql.startsWith("INSERT OR IGNORE INTO tools"))
-        .params,
-      ["unknown-tool"],
-    );
+    // Beacons are client supplied: unknown-tool is skipped, not added to the
+    // catalog.
+    assert.ok(!writes.some(({ sql }) => /INTO tools\b/.test(sql)));
     assert.deepEqual(insert("logpush_daily_tool_stats").params, [
       "2026-10-13",
       1,
       1,
       1,
       "2026-10-13",
-      3,
+      2,
       1,
       1,
     ]);
@@ -315,7 +311,7 @@ describe("refresh-logpush-analytics-direct", () => {
       7,
       1,
       "2026-10-13",
-      3,
+      2,
       0, // no os/arch: unknown platform
       1,
     ]);

@@ -477,9 +477,7 @@ async function writeD1(config, date, aggregator, usage, updatedAt) {
     [date],
     "logpush_daily_stats clear",
   );
-  const ids = await loadDimensionIds(config, rollups.platforms, {
-    createTools: rollups.tools.map((row) => row.tool),
-  });
+  const ids = await loadDimensionIds(config, rollups.platforms);
   const rows = buildDimensionRows(date, ids, {
     toolRows: rollups.tools,
     backendRows: rollups.backends,
@@ -553,9 +551,7 @@ async function writeLookups(config, date, lookups, updatedAt) {
     [date],
     "logpush_daily_lookup_stats clear",
   );
-  const ids = await loadDimensionIds(config, lookups.platforms, {
-    createTools: lookups.tools.map((row) => row.tool),
-  });
+  const ids = await loadDimensionIds(config, lookups.platforms);
   const toolId = (tool) => ids.tools.get(tool);
   await replaceDateRows(
     config,

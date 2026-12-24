@@ -244,37 +244,16 @@ function platformIdMap(rows) {
   );
 }
 
-// Tool and platform ids for the aggregate rows. `createTools` lists tool
-// names to create when missing, as the Worker's download route does at
-// tracking time (getOrCreateToolId); the Logpush beacon has no such step.
-async function loadDimensionIds(
-  config,
-  platformRows,
-  { createTools = [] } = {},
-) {
+// Tool and platform ids for the aggregate rows. Tool names come from clients,
+// so a name the catalog does not have is skipped (resolveToolRows), never
+// added: only the authenticated catalog syncs create tools.
+async function loadDimensionIds(config, platformRows) {
   const [existingTools, existingPlatforms] = await Promise.all([
     queryD1(config, "SELECT id, name FROM tools"),
     queryD1(config, "SELECT id, os, arch FROM platforms"),
   ]);
-  let tools = toolIdMap(existingTools);
+  const tools = toolIdMap(existingTools);
   let platforms = platformIdMap(existingPlatforms);
-
-  const missingTools = [...new Set(createTools)].filter(
-    (name) => name && !tools.has(name),
-  );
-  if (missingTools.length > 0) {
-    for (let i = 0; i < missingTools.length; i += D1_MAX_PARAMS) {
-      const batch = missingTools.slice(i, i + D1_MAX_PARAMS);
-      await queryD1(
-        config,
-        `INSERT OR IGNORE INTO tools (name) VALUES ${batch.map(() => "(?)").join(", ")}`,
-        batch,
-        "create tools",
-      );
-    }
-    console.log(`Created ${missingTools.length} tool row(s)`);
-    tools = toolIdMap(await queryD1(config, "SELECT id, name FROM tools"));
-  }
 
   const missing = new Map();
   for (const row of platformRows) {
@@ -305,6 +284,9 @@ async function loadDimensionIds(
   return { tools, platforms };
 }
 
+// The names are client supplied, so there can be any number of them.
+const MAX_UNKNOWN_TOOLS_LOGGED = 50;
+
 function resolveToolRows(rows, tools, build) {
   const result = [];
   const unknown = new Set();
@@ -317,7 +299,11 @@ function resolveToolRows(rows, tools, build) {
     result.push(build(row, toolId));
   }
   if (unknown.size > 0) {
-    console.warn(`Skipped unknown tools: ${[...unknown].sort().join(", ")}`);
+    const names = [...unknown].sort();
+    const more = names.length - MAX_UNKNOWN_TOOLS_LOGGED;
+    console.warn(
+      `Skipped unknown tools: ${names.slice(0, MAX_UNKNOWN_TOOLS_LOGGED).join(", ")}${more > 0 ? ` and ${more} more` : ""}`,
+    );
   }
   return result;
 }
