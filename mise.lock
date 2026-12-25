@@ -316,30 +316,34 @@ url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/898258082"
 provenance = "github-attestations"
 
 [[tools.wait-for-gh-rate-limit]]
-version = "1.1.2"
+version = "1.1.3"
 backend = "github:jdx/wait-for-gh-rate-limit"
 specifiers = ["latest"]
 unsupported_platforms = ["macos-x64"]
 
 [tools.wait-for-gh-rate-limit."platforms.linux-arm64"]
-checksum = "sha256:9e51999142645a7c150be722ed683be64ea6edd50628c9280604b4669941cce0"
-url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.2/wait-for-gh-rate-limit-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/468362977"
+checksum = "sha256:c19be1b33788746de061eb78ba636d4e4d847b5987456897724c326ab463e974"
+checksum_source = "mise-versions"
+url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.3/wait-for-gh-rate-limit-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/940882250"
 
 [tools.wait-for-gh-rate-limit."platforms.linux-x64"]
-checksum = "sha256:fdce409269ec435e7b2944dcbf660e77e903d35b7470dbea160478810eaaf0e4"
-url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.2/wait-for-gh-rate-limit-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/468362510"
+checksum = "sha256:e5baf4922a83687d3bdf8b3d8d4008b522e2dfdb0120b1aae9af53dc719fdb36"
+checksum_source = "mise-versions"
+url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.3/wait-for-gh-rate-limit-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/940882095"
 
 [tools.wait-for-gh-rate-limit."platforms.macos-arm64"]
-checksum = "sha256:c62fb88819073739c206871b26fe17ea998f22a6c26460c6540baa3c047348e5"
-url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.2/wait-for-gh-rate-limit-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/468362642"
+checksum = "sha256:a3cbc6c48093dcd69a03a4164bb8766ddc04a8385e249899b911cf6f28f17349"
+checksum_source = "mise-versions"
+url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.3/wait-for-gh-rate-limit-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/940882968"
 
 [tools.wait-for-gh-rate-limit."platforms.windows-x64"]
-checksum = "sha256:62898b7ba99fa6c7d992f054c9ea0cc2806bcdfd7b1e94e5ad7b4ef30d8442a5"
-url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.2/wait-for-gh-rate-limit-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/468363590"
+checksum = "sha256:13be2c04bd605ab50c4081d3738d08114cd5c3925b057bc07088452145f6227c"
+checksum_source = "mise-versions"
+url = "https://github.com/jdx/wait-for-gh-rate-limit/releases/download/v1.1.3/wait-for-gh-rate-limit-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/jdx/wait-for-gh-rate-limit/releases/assets/940885847"
 
 [[tools.yq]]
 version = "4.55.1"
