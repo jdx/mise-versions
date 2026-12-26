@@ -249,10 +249,10 @@
   },
   "jdx/arbitre": {
     "project": "github.com/jdx/arbitre",
-    "version": "3.1.0",
-    "publishedAt": "2026-12-18T23:02:10.192647316Z",
-    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.1.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.1.0",
+    "version": "3.2.0",
+    "publishedAt": "2026-12-26T16:11:45.624771752Z",
+    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.2.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.2.0",
     "publisher": "jdx",
     "capabilities": [],
     "platforms": [
@@ -342,10 +342,10 @@
   },
   "jdx/fnox": {
     "project": "github.com/jdx/fnox",
-    "version": "1.54.0",
-    "publishedAt": "2026-12-19T00:21:25.133445581Z",
-    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.54.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.54.0",
+    "version": "1.55.0",
+    "publishedAt": "2026-12-25T17:18:23.978803186Z",
+    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.55.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.55.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -377,10 +377,10 @@
   },
   "jdx/hk": {
     "project": "github.com/jdx/hk",
-    "version": "2.18.0",
-    "publishedAt": "2026-12-18T21:13:20.144180122Z",
-    "manifestUrl": "https://github.com/jdx/hk/releases/download/v2.18.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/hk/releases/tag/v2.18.0",
+    "version": "2.19.0",
+    "publishedAt": "2026-12-25T18:52:08.833769618Z",
+    "manifestUrl": "https://github.com/jdx/hk/releases/download/v2.19.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/hk/releases/tag/v2.19.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -411,10 +411,10 @@
   },
   "jdx/jactionlint": {
     "project": "github.com/jdx/arbitre",
-    "version": "3.1.0",
-    "publishedAt": "2026-12-18T23:02:10.192647316Z",
-    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.1.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.1.0",
+    "version": "3.2.0",
+    "publishedAt": "2026-12-26T16:11:45.624771752Z",
+    "manifestUrl": "https://github.com/jdx/arbitre/releases/download/v3.2.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/arbitre/releases/tag/v3.2.0",
     "publisher": "jdx",
     "capabilities": [],
     "platforms": [
@@ -436,10 +436,10 @@
   },
   "jdx/jdix": {
     "project": "github.com/jdx/jdix",
-    "version": "1.5.0",
-    "publishedAt": "2026-12-25T03:51:33.506682213Z",
-    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.5.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.5.0",
+    "version": "1.7.0",
+    "publishedAt": "2026-12-26T13:21:12.549807694Z",
+    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.7.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.7.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -498,10 +498,10 @@
   },
   "jdx/mr-boxington": {
     "project": "github.com/jdx/mr-boxington",
-    "version": "2.5.1",
-    "publishedAt": "2026-12-21T01:38:12.756158701Z",
-    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.5.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.5.1",
+    "version": "2.6.0",
+    "publishedAt": "2026-12-26T00:38:32.77780254Z",
+    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.6.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.6.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -713,10 +713,10 @@
   },
   "nubjs/nub": {
     "project": "github.com/nubjs/nub",
-    "version": "0.11.8",
-    "publishedAt": "2026-12-23T07:59:19.572764042Z",
-    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.8/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.8",
+    "version": "0.11.9",
+    "publishedAt": "2026-12-25T23:24:04.938194949Z",
+    "manifestUrl": "https://github.com/nubjs/nub/releases/download/v0.11.9/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/nubjs/nub/releases/tag/v0.11.9",
     "publisher": "nubjs",
     "capabilities": [
       {
