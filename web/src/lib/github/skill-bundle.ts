@@ -28,9 +28,9 @@ const BUNDLE_TTL_SECONDS = 30 * 24 * 60 * 60;
 // appear.
 const NOT_FOUND_TTL_SECONDS = 30 * 60;
 export const SKILL_BUNDLE_EDGE_TTL_SECONDS = 365 * 24 * 60 * 60;
-// What other shared caches are told. They cannot check that the repository is
-// still public, so they get no longer than a visibility check is trusted.
-export const SKILL_BUNDLE_SHARED_TTL_SECONDS = 60 * 60;
+// What other shared caches are told: to ask again each time. They cannot know
+// how long the repository's being public is taken for granted here.
+export const SKILL_BUNDLE_SHARED_TTL_SECONDS = 0;
 // Workers hold at most six connections open at once.
 const CONCURRENT_DOWNLOADS = 6;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
@@ -172,9 +172,9 @@ async function buildSkillBundle(
   // another repository that had it.
   const repoUrl = `https://api.github.com/repositories/${repoId}`;
   const listing = await fetchGitHubDirectory(env, repoUrl, sha, dir);
-  if ("status" in listing) {
-    return { refused: listing.status === 404 ? "not-found" : "not-a-skill" };
-  }
+  // No directory there, or a 422, which GitHub gives for a path that is a file
+  // but also for reasons that pass: neither is kept for long.
+  if ("status" in listing) return { refused: "not-found" };
   const { entries } = listing;
   const skillMd = entries.find(
     (entry) => entry.name === "SKILL.md" && entry.type === "file",

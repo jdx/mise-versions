@@ -301,7 +301,8 @@ file against the git blob ID in GitHub's listing, which guards against a bad
 download but not against the mirror itself.
 
 A commit never changes, so bundles are kept in KV for 30 days and at the edge
-for a year, and refusals are remembered too. Cached bundles belong to GitHub's
+for a year, and refusals are remembered too (for 30 minutes when GitHub lists no
+such directory). Other shared caches are told not to reuse a copy. Cached bundles belong to GitHub's
 ID for the repository, not to its name, so a repository that later takes the
 name does not bring them back. The ID comes with the answer that the repository
 is public; an answer cached before it was recorded gets a `404`, for a day at
@@ -313,8 +314,8 @@ publicly.
 Set `GITHUB_SKILL_BUNDLES` to `off` to stop serving skills and leave the rest of
 the mirror running. The snippet does not see the switch and can serve the copies
 it has for up to an hour longer. To stop those at once, also set the repository
-variable `MIRROR_SNIPPET` to `off` and run the deploy workflow. That removes the
-snippet's rule, which sends every mirror request to the Worker, until the
+variable `MIRROR_SNIPPET` to `off` and run the deploy workflow. Its first step
+removes the snippet's rule, which sends every mirror request to the Worker, until the
 variable is cleared and the workflow runs again.
 
 ## Access

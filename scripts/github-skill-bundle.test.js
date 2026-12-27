@@ -290,6 +290,28 @@ test("a file GitHub fails to give, or gives wrong, fails the bundle and is not c
   `);
 });
 
+test("a listing GitHub refuses is not taken for a lasting answer", () => {
+  runRouteTest(`${ROUTE}
+    repoFiles = { "s/SKILL.md": SKILL_MD, "src/a": "a" };
+    const kept = new Map();
+    const { put } = __env.GITHUB_CACHE;
+    __env.GITHUB_CACHE.put = (key, value, options) => {
+      if (key.includes(":skill:")) kept.set(key.split(":").at(-1), options.expirationTtl);
+      return put(key, value);
+    };
+    const github = globalThis.fetch;
+    globalThis.fetch = (url, init) =>
+      String(url).includes("/git/trees/" + SHA + ":s")
+        && !String(url).includes(":src")
+        ? new Response("{}", { status: 422 })
+        : github(url, init);
+    await refused(SHA + "/s", "not-found");
+    await refused(SHA + "/src", "not-a-skill");
+    assert.equal(kept.get("s"), 30 * 60);
+    assert.equal(kept.get("src"), 30 * 24 * 60 * 60);
+  `);
+});
+
 test("one failed download ends the others", () => {
   runRouteTest(`${ROUTE}
     repoFiles = { "s/SKILL.md": SKILL_MD, "s/a": "a", "s/b": "b" };
@@ -413,7 +435,7 @@ test("the snippet serves the Worker's bundles and refusals", () => {
     assert.equal((await viaSnippet(SHA + "/s")).passed, true);
     const first = await call(SHA + "/s");
     const body = await first.text();
-    assert.equal(first.headers.get("cache-control"), "public, max-age=0, s-maxage=3600");
+    assert.equal(first.headers.get("cache-control"), "public, max-age=0, s-maxage=0");
     await refused(SHA + "/src", "not-a-skill");
     await Promise.all(pending);
 

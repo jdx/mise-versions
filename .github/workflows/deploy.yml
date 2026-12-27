@@ -57,6 +57,15 @@ jobs:
           # current main rather than rolling the version files back.
           ref: ${{ github.workflow != 'deploy' && 'main' || '' }}
 
+      # The repository variable MIRROR_SNIPPET=off is an emergency cutoff, so it
+      # does not wait for a deploy to succeed: before every other step, with the
+      # runner's own node, and failing the job when the rule is still there.
+      - name: Remove the GitHub mirror snippet's rule
+        if: vars.MIRROR_SNIPPET == 'off'
+        run: node scripts/deploy-snippet.js --remove
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Install dependencies
@@ -165,16 +174,12 @@ jobs:
 
       # After the Worker, which writes the entries the snippet reads. The
       # Worker answers everything without the snippet, so failing to update it
-      # is a warning and the live one stays. The repository variable
-      # MIRROR_SNIPPET=off removes its rule instead, and keeps it removed; that
-      # is a cutoff, so failing to do it fails the job.
+      # is a warning and the live one stays.
       - name: Deploy the GitHub mirror snippet
+        if: vars.MIRROR_SNIPPET != 'off'
         run: |
-          if [ "$MIRROR_SNIPPET" = "off" ]; then
-            node scripts/deploy-snippet.js --remove
-          elif ! node scripts/deploy-snippet.js; then
+          if ! node scripts/deploy-snippet.js; then
             echo "::warning::The GitHub mirror snippet was not updated. CLOUDFLARE_API_TOKEN needs Zone > Snippets > Edit and Zone > Zone > Read on jdx.dev."
           fi
         env:
-          MIRROR_SNIPPET: ${{ vars.MIRROR_SNIPPET }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
