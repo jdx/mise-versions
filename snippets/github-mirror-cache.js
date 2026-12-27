@@ -73,6 +73,11 @@ const RELEASE_LIST_PATH = new RegExp(`^${REPO}/${REPO}/releases$`);
 const PACKSLIP_LIST_PATH = new RegExp(
   `^${REPO}/${REPO}/packslip-list(?:/[A-Za-z0-9_.@+~%/-]+)?$`,
 );
+// An agent skill at a full commit SHA, in the directory that follows it or the
+// repository's root, raw (possibly percent-encoded) as in the URL.
+const SKILL_PATH = new RegExp(
+  `^${REPO}/${REPO}/skill/[0-9a-f]{40}(?:/[A-Za-z0-9_.@+~%/-]+)?$`,
+);
 // The only query the Worker's release-list handler honors: `page`, 1-10.
 // Anything else (other params, repeats, non-canonical numbers) is not
 // cached and goes to the Worker.
@@ -80,11 +85,12 @@ const RELEASE_LIST_QUERY = /^(?:\?page=([1-9]|10))?$/;
 
 /**
  * The Cache API key for a mirror URL the snippet may answer, or null.
- * Attestations by digest and releases by tag (effectively immutable), plus
+ * Attestations by digest, releases by tag and skills by commit (effectively
+ * immutable), plus
  * `releases/latest`, release-list pages and packslip lists (mutable; the
  * Worker gives those entries a short expiry). The host is dropped so
  * mise-versions.jdx.dev and mise-tools.jdx.dev share entries. Attestation,
- * release and packslip-list handlers ignore the query, so it is dropped; a
+ * release, skill and packslip-list handlers ignore the query, so it is dropped; a
  * release list keeps its normalized `page`.
  */
 export function snippetCacheKey(url) {
@@ -100,7 +106,8 @@ export function snippetCacheKey(url) {
   if (
     ATTESTATION_PATH.test(rest) ||
     RELEASE_PATH.test(rest) ||
-    PACKSLIP_LIST_PATH.test(rest)
+    PACKSLIP_LIST_PATH.test(rest) ||
+    SKILL_PATH.test(rest)
   ) {
     return SNIPPET_CACHE_PREFIX + rest;
   }

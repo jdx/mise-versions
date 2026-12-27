@@ -486,8 +486,9 @@ test("deploying replaces only this snippet's rule", () => {
     'http.request.uri.path contains "/releases/"',
     'ends_with(http.request.uri.path, "/releases")',
     'http.request.uri.path contains "/packslip-list"',
+    'http.request.uri.path contains "/skill/"',
   ]);
-  assert.equal(SNIPPET_RULE.expression.split(" or ").length, 4);
+  assert.equal(SNIPPET_RULE.expression.split(" or ").length, 5);
   assert.match(
     SNIPPET_RULE.expression,
     /ends_with\(http\.request\.uri\.path, "\/releases"\)/,

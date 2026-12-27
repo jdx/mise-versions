@@ -115,6 +115,13 @@ export default defineConfig({
         namespace: "1003",
         simple: { limit: 600, period: 60 },
       }),
+      // Uncached skill bundles built per client IP
+      // (web/src/lib/github/skill-bundle.ts). Each reads up to 256 files from
+      // GitHub. Cached bundles and refusals are not counted.
+      GITHUB_SKILL_LIMITER: bindings.rateLimit({
+        namespace: "1004",
+        simple: { limit: 30, period: 60 },
+      }),
 
       ENVIRONMENT: bindings.text("production"),
       ANALYTICS_ENGINE_DATASET: bindings.text("mise_analytics_events"),
@@ -126,6 +133,10 @@ export default defineConfig({
       // github.com repo), "registry" (mise registry repos only) or "off".
       // Restricted or disabled answers are 403s, which mise clients warn about.
       GITHUB_MIRROR_ACCESS: bindings.text("public"),
+      // Whether the mirror serves agent skills (.../skill/{sha}/{dir}): "on" or
+      // "off", which answers 404 and sends mise to GitHub for them. Copies the
+      // snippet holds are served for up to an hour longer.
+      GITHUB_SKILL_BUNDLES: bindings.text("on"),
       // How long the GitHub-mirror snippet (snippets/github-mirror-cache.js)
       // may serve `releases/latest` and release-list pages after the Worker
       // wrote them, capped by the Worker's own freshness for each. "0" stops
