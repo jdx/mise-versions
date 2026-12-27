@@ -305,22 +305,27 @@ for a year, and refusals are remembered too: for 30 days in KV, or 30 minutes
 when GitHub lists no such directory, and for 30 minutes by the snippet. Other
 shared caches are told not to reuse a copy. Cached bundles belong to GitHub's ID
 for the repository, not to its name, so a repository that later takes the name
-does not bring them back. The snippet does not know the ID, so it can serve a
-copy it has until the access check behind it runs out, within an hour. The ID
-comes with the answer that the repository is public; an answer cached before it
-was recorded gets a `404`, for a day at most. File contents are read from
-`raw.githubusercontent.com` without a token, so building a bundle costs the
-token pool at most two requests and never reads a file GitHub does not serve
-publicly.
+does not bring them back. That holds once the mirror learns the new ID, which
+comes with the answer that the repository is public. Until the old answer runs
+out (see [Access](#access): an hour, or a day for a popular repository), the
+Worker and the snippet can still serve the former repository's skills under the
+name. An answer cached before the ID was recorded gets a `404`, for a day at
+most. File contents are read from `raw.githubusercontent.com` without a token,
+so building a bundle costs the token pool at most two requests and never reads a
+file GitHub does not serve publicly.
 
-Set `GITHUB_SKILL_BUNDLES` to `off` to stop serving skills and leave the rest of
-the mirror running. The snippet does not see the switch and can serve the copies
-it has for up to an hour longer. To stop those at once, also set the repository
-variable `MIRROR_SNIPPET` to `off` and run the deploy workflow. Before it builds
-anything, that removes the snippet's rule, which sends every mirror request to
-the Worker, until the variable is cleared and the workflow runs again. Use the
-workflow rather than running the script by hand: it waits for a deploy in
-progress, which could otherwise put the rule back.
+To stop serving skills and leave the rest of the mirror running, set
+`GITHUB_SKILL_BUNDLES` to `off` in `web/cloudflare.config.ts` and merge that to
+`main`, which deploys it. It is not a repository variable, and every deploy
+applies what the file says. The snippet does not see the switch and can serve
+the copies it has for up to an hour longer. To stop those at once, set the
+repository variable `MIRROR_SNIPPET` to `off` before merging, or run the deploy
+workflow after setting it. Before it builds anything, the workflow removes the
+snippet's rule, which sends every mirror request to the Worker, until the
+variable is cleared and the workflow runs again. Use the workflow rather than
+running the script by hand: it waits for a deploy in progress, which could
+otherwise put the rule back. The Worker serves skills until the deploy finishes;
+after it, a skill URL that worked before answers `404`.
 
 ## Access
 
