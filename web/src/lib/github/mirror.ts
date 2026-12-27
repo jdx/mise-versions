@@ -4,6 +4,7 @@ import { setupDatabase } from "../../../../src/database";
 import { hasBudget } from "../../../../src/token-budget";
 import { readThroughMemoEntry, writeMemo } from "./edge-memo";
 import {
+  ENTRY_TAG_HEADER,
   EXPIRES_AT_HEADER,
   INTENDED_CACHE_CONTROL_HEADER,
   MAX_NOT_FOUND_TTL_SECONDS,
@@ -410,6 +411,11 @@ export async function putGitHubMirrorEdgeCache(
 export interface EdgeCacheOptions {
   browserMaxAge?: number;
   edgeMaxAge?: number;
+  /**
+   * The s-maxage clients are sent, for shared caches beyond this one, when it
+   * is not `edgeMaxAge`.
+   */
+  sharedMaxAge?: number;
   staleWhileRevalidate?: number;
   cacheGeneration?: string;
   cacheKeyParams?: Record<string, string>;
@@ -434,12 +440,13 @@ function withIntendedCacheControl(response: Response): Response {
 function edgeCacheControl({
   browserMaxAge = 600,
   edgeMaxAge = EDGE_MIRROR_CACHE_TTL_SECONDS,
+  sharedMaxAge = edgeMaxAge,
   staleWhileRevalidate = 24 * 60 * 60,
 }: EdgeCacheOptions = {}): { cacheControl: string; edgeMaxAge: number } {
   const directives = [
     "public",
     `max-age=${browserMaxAge}`,
-    `s-maxage=${edgeMaxAge}`,
+    `s-maxage=${sharedMaxAge}`,
   ];
   if (staleWhileRevalidate > 0) {
     directives.push(`stale-while-revalidate=${staleWhileRevalidate}`);
@@ -545,13 +552,15 @@ export function gitHubMirrorReleaseSnippetCacheKey(
  * when the access check this request just passed was confirmed by GitHub,
  * and `verifiedUntil` (epoch ms) when that grant ends; an entry whose
  * verification ends sooner is rewritten with them (keeping its content
- * expiry) so the snippet can serve it again.
+ * expiry) so the snippet can serve it again. An entry stored with another
+ * `tag` is a miss, and is left to expire or be replaced.
  */
 export async function matchGitHubMirrorSnippetCache(
   key: string,
   verifiedAt: number,
   waitUntil: (promise: Promise<unknown>) => void,
   verifiedUntil = defaultVerifiedUntil(verifiedAt),
+  tag?: string,
 ): Promise<Response | null> {
   let cached: Response | undefined;
   try {
@@ -561,6 +570,9 @@ export async function matchGitHubMirrorSnippetCache(
     return null;
   }
   if (!cached || cached.status !== 200) return null;
+  if (tag !== undefined && cached.headers.get(ENTRY_TAG_HEADER) !== tag) {
+    return null;
+  }
   const now = Date.now();
   const expiresAt = Number(cached.headers.get(EXPIRES_AT_HEADER));
   if (!Number.isFinite(expiresAt) || expiresAt * 1000 <= now) return null;
@@ -593,7 +605,7 @@ export async function matchGitHubMirrorSnippetCache(
 /**
  * Store a 200 response the Worker would itself cache at the edge with
  * `options`, under the snippet-readable key, marked as verified at
- * `verifiedAt` until `verifiedUntil` (epoch ms, see
+ * `verifiedAt` until `verifiedUntil` (epoch ms) and with `tag`, if given (see
  * matchGitHubMirrorSnippetCache).
  */
 export async function putGitHubMirrorSnippetCache(
@@ -602,6 +614,7 @@ export async function putGitHubMirrorSnippetCache(
   options: EdgeCacheOptions,
   verifiedAt: number,
   verifiedUntil = defaultVerifiedUntil(verifiedAt),
+  tag?: string,
 ): Promise<void> {
   if (response.status !== 200) return;
   const { cacheControl, edgeMaxAge } = edgeCacheControl(options);
@@ -615,6 +628,7 @@ export async function putGitHubMirrorSnippetCache(
   );
   headers.set(VERIFIED_AT_HEADER, String(Math.floor(verifiedAt / 1000)));
   headers.set(VERIFIED_UNTIL_HEADER, String(Math.floor(verifiedUntil / 1000)));
+  if (tag !== undefined) headers.set(ENTRY_TAG_HEADER, tag);
   headers.set("Cache-Control", snippetEntryCacheControl(edgeMaxAge));
   await putSnippetEntry(
     key,

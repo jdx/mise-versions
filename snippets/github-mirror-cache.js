@@ -48,6 +48,10 @@ export const SOURCE_HEADER = "x-mise-mirror";
 // EXPIRES_AT_HEADER, at most MAX_NOT_FOUND_TTL_SECONDS after that.
 export const NOT_FOUND_HEADER = "x-mise-mirror-not-found";
 export const MAX_NOT_FOUND_TTL_SECONDS = 60 * 60;
+// What an entry was made from, for the Worker: it neither serves nor renews an
+// entry whose tag is not the one it would write now (see mirror.ts). The
+// snippet does not know what that is, and goes by the times above.
+export const ENTRY_TAG_HEADER = "x-mise-mirror-entry-tag";
 
 // Must equal VISIBILITY_TTL_SECONDS and POPULAR_VISIBILITY_TTL_SECONDS in
 // web/src/lib/github/visibility.ts (checked by a test): the default window,
@@ -164,6 +168,7 @@ export function clientResponse(cached, source) {
   headers.delete(VERIFIED_UNTIL_HEADER);
   headers.delete(EXPIRES_AT_HEADER);
   headers.delete(NOT_FOUND_HEADER);
+  headers.delete(ENTRY_TAG_HEADER);
   headers.set(SOURCE_HEADER, source);
   return new Response(cached.body, {
     status: cached.status,

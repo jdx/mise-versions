@@ -291,7 +291,8 @@ directory gets a `404` unless it is a skill:
 - it has at most 256 files, of at most 2 MiB together (`too-large`).
 
 A client treats a `404` as "read it from GitHub", and does the same for `429`
-(too many uncached skills from one client), `502` and `503`.
+(too many uncached skills, or too many uncached repository lookups, from one
+client), `502` and `503`.
 
 **A client must check what it gets.** Agents follow a skill's text, so mise only
 uses a bundle whose files it can hold to a digest from elsewhere: one the
@@ -300,11 +301,18 @@ file against the git blob ID in GitHub's listing, which guards against a bad
 download but not against the mirror itself.
 
 A commit never changes, so bundles are kept in KV for 30 days and at the edge
-for a year, and refusals are remembered too. File contents are read from
+for a year, and refusals are remembered too. Cached bundles belong to GitHub's
+ID for the repository, not to its name, so a repository that later takes the
+name does not bring them back. File contents are read from
 `raw.githubusercontent.com` without a token, so building a bundle costs the
 token pool at most two requests and never reads a file GitHub does not serve
-publicly. Set `GITHUB_SKILL_BUNDLES` to `off` to stop serving skills and leave
-the rest of the mirror running.
+publicly.
+
+Set `GITHUB_SKILL_BUNDLES` to `off` to stop serving skills and leave the rest of
+the mirror running. The snippet does not see the switch and can serve the copies
+it has for up to an hour longer. To stop those at once, also remove its rule
+(`node scripts/deploy-snippet.js --remove`), which sends every mirror request to
+the Worker.
 
 ## Access
 

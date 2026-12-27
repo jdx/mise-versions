@@ -13,7 +13,7 @@ import { GitHubError, githubPoolJson } from "./mirror";
 //
 // File contents are read from raw.githubusercontent.com without a token. An
 // uncached bundle therefore costs the token pool at most two requests however
-// many files it has, and a file GitHub does not serve publicly is never read.
+// many files it has (and one every few hours for the repository's ID), and a file GitHub does not serve publicly is never read.
 // Each file is held to the git blob ID its listing gives.
 
 /** Most files one bundle holds. */
@@ -28,13 +28,16 @@ const BUNDLE_TTL_SECONDS = 30 * 24 * 60 * 60;
 // appear.
 const NOT_FOUND_TTL_SECONDS = 30 * 60;
 export const SKILL_BUNDLE_EDGE_TTL_SECONDS = 365 * 24 * 60 * 60;
+// What other shared caches are told. They cannot check that the repository is
+// still public, so they get no longer than a visibility check is trusted.
+export const SKILL_BUNDLE_SHARED_TTL_SECONDS = 60 * 60;
 // Workers hold at most six connections open at once.
 const CONCURRENT_DOWNLOADS = 6;
 const DOWNLOAD_TIMEOUT_MS = 10_000;
 // KV keys are at most 512 bytes; longer ones use a hash of the path.
 const MAX_KEY_LENGTH = 480;
-// Part of the KV key: raise it when the bundle's shape or the rules for what
-// is served change.
+// Part of the KV key and of the edge entry's tag: raise it when the bundle's
+// shape or the rules for what is served change.
 const BUNDLE_VERSION = 1;
 
 export interface SkillBundleFile {
@@ -106,16 +109,29 @@ export function parseSkillPath(
   return dir !== "" && normalizeContentsPath(dir) === dir ? { sha, dir } : null;
 }
 
-/** The bundle of the skill at `dir` ("" for the root) of commit `sha`. */
+/**
+ * What a cached copy of a bundle depends on besides its commit and directory:
+ * the rules it was made by, and the repository, by GitHub's ID. A name can pass
+ * to another repository, whose being public says nothing about the files of the
+ * one before it.
+ */
+export function skillBundleTag(repoId: number): string {
+  return `v${BUNDLE_VERSION}:${repoId}`;
+}
+
+/**
+ * The bundle of the skill at `dir` ("" for the root) of commit `sha`. `repoId`
+ * is the ID GitHub has for `owner/repo` now.
+ */
 export async function getCachedSkillBundle(
   env: Env,
   owner: string,
   repo: string,
   sha: string,
   dir: string,
-  { clientKey }: { clientKey?: string } = {},
+  { repoId, clientKey }: { repoId: number; clientKey?: string },
 ): Promise<SkillBundleResult> {
-  const cacheKey = await bundleCacheKey(owner, repo, sha, dir);
+  const cacheKey = await bundleCacheKey(repoId, sha, dir);
   const cached = await env.GITHUB_CACHE.get<CachedBundle>(cacheKey, "json");
   if (cached) return cached.data;
 
@@ -171,7 +187,10 @@ async function buildSkillBundle(
         .map(({ name, size, sha }) => ({ path: name, size, sha }));
   if (files === null || !withinLimits(files)) return { refused: "too-large" };
 
-  const read = (file: ListedFile) => readFile(owner, repo, sha, dir, file);
+  // One failure ends the other downloads.
+  const failed = new AbortController();
+  const read = (file: ListedFile) =>
+    readFile(owner, repo, sha, dir, file, failed.signal);
   // Before the rest is downloaded.
   const skillBytes = await read({
     path: "SKILL.md",
@@ -190,8 +209,8 @@ async function buildSkillBundle(
   try {
     await Promise.all(Array.from({ length: CONCURRENT_DOWNLOADS }, work));
   } catch (error) {
-    // The other downloads stop at their next file.
     queue.length = 0;
+    failed.abort();
     throw error;
   }
   return {
@@ -255,13 +274,14 @@ async function readFile(
   sha: string,
   dir: string,
   file: ListedFile,
+  signal: AbortSignal,
 ): Promise<Uint8Array> {
   const path = dir ? `${dir}/${file.path}` : file.path;
   const url = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${sha}/${encodePath(path)}`;
   const response = await fetch(url, {
     headers: { "User-Agent": "mise-versions" },
     redirect: "manual",
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]),
   });
   if (response.status !== 200) {
     await response.body?.cancel();
@@ -295,7 +315,9 @@ async function gitBlobId(bytes: Uint8Array): Promise<string> {
 
 /**
  * Whether a SKILL.md opens with frontmatter that names and describes a skill,
- * which the format requires.
+ * which the format requires. This keeps out directories that are no skill; it
+ * does not validate one, so it reads lines and brings in no YAML parser. A skill
+ * it misreads (a flow mapping, say) is one mise reads from GitHub.
  */
 export function hasSkillFrontmatter(bytes: Uint8Array): boolean {
   let text: string;
@@ -310,7 +332,7 @@ export function hasSkillFrontmatter(bytes: Uint8Array): boolean {
   if (end === -1) return false;
   const frontmatter = lines.slice(1, end);
   return ["name", "description"].every((key) =>
-    frontmatter.some((line) => new RegExp(`^${key}\\s*:`).test(line)),
+    frontmatter.some((line) => new RegExp(`^(["']?)${key}\\1\\s*:`).test(line)),
   );
 }
 
@@ -335,18 +357,16 @@ function hex(buffer: ArrayBuffer): string {
 }
 
 async function bundleCacheKey(
-  owner: string,
-  repo: string,
+  repoId: number,
   sha: string,
   dir: string,
 ): Promise<string> {
-  const repository = `${owner.toLowerCase()}/${repo.toLowerCase()}`;
-  const prefix = `github:skill:v${BUNDLE_VERSION}`;
-  const key = `${prefix}:${repository}:${sha}:${dir}`;
+  const tag = skillBundleTag(repoId);
+  const key = `github:skill:${tag}:${sha}:${dir}`;
   if (new TextEncoder().encode(key).length <= MAX_KEY_LENGTH) return key;
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(dir),
   );
-  return `${prefix}-hash:${repository}:${sha}:${hex(digest)}`;
+  return `github:skill-hash:${tag}:${sha}:${hex(digest)}`;
 }

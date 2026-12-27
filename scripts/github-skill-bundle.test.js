@@ -45,6 +45,7 @@ const ROUTE = `
   let sizes = {};
   let truncated = false;
   let rawAnswer = null;
+  let repoId = 1;
 
   const edge = new Map();
   const cacheUrl = (key) => (typeof key === "string" ? key : key.url);
@@ -88,7 +89,13 @@ const ROUTE = `
     url = String(url);
     requests.push({ url, headers: new Headers(init?.headers) });
     if (url === "https://api.github.com/repos/owner/repo") {
-      return Response.json({ private: false, visibility: "public" });
+      return Response.json({
+        id: repoId,
+        full_name: "owner/repo",
+        owner: { id: 7 },
+        private: false,
+        visibility: "public",
+      });
     }
     if (url === "https://api.github.com/repos/owner/secret") {
       return Response.json({ private: true, visibility: "private" });
@@ -223,6 +230,7 @@ test("a SKILL.md without skill frontmatter does not make its directory a skill",
       unnamed: "---\\ndescription: d\\n---\\n",
       undescribed: "---\\nname: s\\n---\\nname: s\\ndescription: d\\n",
       nested: "---\\nmetadata:\\n  name: s\\n  description: d\\n---\\n",
+      mismatched: "---\\n\\"name': s\\ndescription: d\\n---\\n",
       binary: Buffer.concat([Buffer.from("---\\nname: s\\ndescription: d\\n---\\n"), Buffer.from([0xff])]),
     };
     for (const [dir, text] of Object.entries(bad)) {
@@ -234,6 +242,8 @@ test("a SKILL.md without skill frontmatter does not make its directory a skill",
 
     repoFiles["crlf/SKILL.md"] = "\\ufeff" + SKILL_MD.replaceAll("\\n", "\\r\\n");
     assert.equal((await call(SHA + "/crlf")).status, 200);
+    repoFiles["quoted/SKILL.md"] = "---\\n\\"name\\": s\\n'description' : Use when: asked\\n---\\n";
+    assert.equal((await call(SHA + "/quoted")).status, 200);
   `);
 });
 
@@ -273,6 +283,66 @@ test("a file GitHub fails to give, or gives wrong, fails the bundle and is not c
     await Promise.all(pending);
     rawAnswer = null;
     assert.equal((await call(SHA + "/s")).status, 200);
+  `);
+});
+
+test("one failed download ends the others", () => {
+  runRouteTest(`${ROUTE}
+    repoFiles = { "s/SKILL.md": SKILL_MD, "s/a": "a", "s/b": "b" };
+    const github = globalThis.fetch;
+    let aborted = false;
+    globalThis.fetch = (url, init) => {
+      if (!String(url).endsWith("/s/a")) return github(url, init);
+      return new Promise((_, reject) => {
+        init.signal.addEventListener("abort", () => {
+          aborted = true;
+          reject(init.signal.reason);
+        });
+      });
+    };
+    rawAnswer = (path) => (path === "s/b" ? new Response("boom", { status: 500 }) : null);
+    assert.equal((await call(SHA + "/s")).status, 502);
+    assert.equal(aborted, true);
+  `);
+});
+
+test("a repository that takes over a name does not bring back the old one's skills", () => {
+  runRouteTest(`${ROUTE}
+    repoFiles = { "s/SKILL.md": SKILL_MD };
+    const first = await call(SHA + "/s");
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get("x-mise-mirror-entry-tag"), null);
+    await Promise.all(pending);
+    const hit = await call(SHA + "/s");
+    assert.equal(hit.status, 200);
+    assert.equal(hit.headers.get("x-mise-mirror-entry-tag"), null);
+
+    // Another repository has the name now, without that commit.
+    repoId = 2;
+    repoFiles = {};
+    const now = Date.now;
+    Date.now = () => now() + 25 * 3600_000;
+    for (const key of [...kv.keys()].filter((key) => key.includes("contents"))) kv.delete(key);
+    assert.notEqual((await call(SHA + "/s")).status, 200);
+    edge.clear();
+    assert.notEqual((await call(SHA + "/s")).status, 200);
+  `);
+});
+
+test("an edge copy made by another version of the bundle is not used", () => {
+  runRouteTest(`${ROUTE}
+    repoFiles = { "s/SKILL.md": SKILL_MD };
+    const body = await (await call(SHA + "/s")).text();
+    await Promise.all(pending);
+    const [key, entry] = [...edge].find(([key]) => key.includes("/skill/"));
+    const headers = new Headers(entry.headers);
+    assert.equal(headers.get("x-mise-mirror-entry-tag"), "v1:1");
+    headers.set("x-mise-mirror-entry-tag", "v0:1");
+    edge.set(key, new Response("old", { headers }));
+    assert.equal(await (await call(SHA + "/s")).text(), body);
+    await Promise.all(pending);
+    // and it is replaced
+    assert.equal(edge.get(key).headers.get("x-mise-mirror-entry-tag"), "v1:1");
   `);
 });
 
@@ -321,7 +391,9 @@ test("the snippet serves the Worker's bundles and refusals", () => {
     };
     repoFiles = { "s/SKILL.md": SKILL_MD, "src/x": "x" };
     assert.equal((await viaSnippet(SHA + "/s")).passed, true);
-    const body = await (await call(SHA + "/s")).text();
+    const first = await call(SHA + "/s");
+    const body = await first.text();
+    assert.equal(first.headers.get("cache-control"), "public, max-age=0, s-maxage=3600");
     await refused(SHA + "/src", "not-a-skill");
     await Promise.all(pending);
 
@@ -329,6 +401,8 @@ test("the snippet serves the Worker's bundles and refusals", () => {
     assert.equal(hit.passed, false);
     assert.equal(hit.response.headers.get("x-mise-mirror"), "snippet");
     assert.equal(hit.response.headers.get("access-control-allow-origin"), null);
+    assert.equal(hit.response.headers.get("x-mise-mirror-entry-tag"), null);
+    assert.equal(hit.response.headers.get("cache-control"), first.headers.get("cache-control"));
     assert.equal(await hit.response.text(), body);
     const refusal = await viaSnippet(SHA + "/src");
     assert.equal(refusal.passed, false);

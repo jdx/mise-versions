@@ -10,11 +10,14 @@ import {
   putGitHubMirrorSnippetNotFound,
   validRepoPart,
 } from "../../../../../../../lib/github/mirror";
+import { getCachedGitHubRepoIdentity } from "../../../../../../../lib/github/repo-identity";
 import {
   SKILL_BUNDLE_EDGE_TTL_SECONDS,
+  SKILL_BUNDLE_SHARED_TTL_SECONDS,
   SkillBundleLimited,
   getCachedSkillBundle,
   parseSkillPath,
+  skillBundleTag,
   skillBundlesEnabled,
 } from "../../../../../../../lib/github/skill-bundle";
 import { checkGitHubMirrorAccessVerified } from "../../../../../../../lib/github/visibility";
@@ -59,24 +62,27 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
   // The commit and directory are both in the URL's path, so it keys the entry.
   // A path the snippet does not take is still answered, from KV.
   const snippetKey = gitHubMirrorSnippetCacheKey(request);
-  const cached =
-    snippetKey &&
-    (await matchGitHubMirrorSnippetCache(
-      snippetKey,
-      access.verifiedAt,
-      waitUntil,
-      access.verifiedUntil,
-    ));
-  if (cached) return cached;
-
   try {
+    const { id: repoId } = await getCachedGitHubRepoIdentity(env, owner, repo);
+    const tag = skillBundleTag(repoId);
+    const cached =
+      snippetKey &&
+      (await matchGitHubMirrorSnippetCache(
+        snippetKey,
+        access.verifiedAt,
+        waitUntil,
+        access.verifiedUntil,
+        tag,
+      ));
+    if (cached) return cached;
+
     const result = await getCachedSkillBundle(
       env,
       owner,
       repo,
       skill.sha,
       skill.dir,
-      { clientKey },
+      { repoId, clientKey },
     );
     if ("refused" in result) {
       const refusal = errorResponse(`No skill bundle: ${result.refused}`, 404);
@@ -92,11 +98,15 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
     const options = {
       browserMaxAge: 0,
       edgeMaxAge: SKILL_BUNDLE_EDGE_TTL_SECONDS,
+      sharedMaxAge: SKILL_BUNDLE_SHARED_TTL_SECONDS,
       staleWhileRevalidate: 0,
     };
     const response = new Response(JSON.stringify(result.bundle), {
       headers: {
-        ...cacheHeaders(options),
+        ...cacheHeaders({
+          ...options,
+          edgeMaxAge: SKILL_BUNDLE_SHARED_TTL_SECONDS,
+        }),
         "Content-Type": "application/json",
         "X-Content-Type-Options": "nosniff",
         "x-mise-mirror": "worker",
@@ -110,6 +120,7 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
           options,
           access.verifiedAt,
           access.verifiedUntil,
+          tag,
         ),
       );
     }
