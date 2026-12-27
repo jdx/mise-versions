@@ -8,6 +8,8 @@ on:
       - "docs/*.toml"
       - "web/**"
       - "src/**"
+      - "snippets/**"
+      - "scripts/deploy-snippet.js"
       - "package.json"
       - "aube-lock.yaml"
       - ".config/aube/config.toml"
@@ -160,3 +162,19 @@ jobs:
         env:
           TOKEN_MANAGER_URL: https://mise-versions.jdx.dev
           TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
+
+      # After the Worker, which writes the entries the snippet reads. The
+      # Worker answers everything without the snippet, so failing to update it
+      # is a warning and the live one stays. The repository variable
+      # MIRROR_SNIPPET=off removes its rule instead, and keeps it removed; that
+      # is a cutoff, so failing to do it fails the job.
+      - name: Deploy the GitHub mirror snippet
+        run: |
+          if [ "$MIRROR_SNIPPET" = "off" ]; then
+            node scripts/deploy-snippet.js --remove
+          elif ! node scripts/deploy-snippet.js; then
+            echo "::warning::The GitHub mirror snippet was not updated. CLOUDFLARE_API_TOKEN needs Zone > Snippets > Edit and Zone > Zone > Read on jdx.dev."
+          fi
+        env:
+          MIRROR_SNIPPET: ${{ vars.MIRROR_SNIPPET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

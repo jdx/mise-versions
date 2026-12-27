@@ -495,6 +495,62 @@ test("deploying replaces only this snippet's rule", () => {
   );
 });
 
+test("deploying writes the zone's rules only when that changes them", () => {
+  // Runs the script against a zone holding `rules`; returns its API writes.
+  const deploy = (rules, ...args) => {
+    const fakeApi = `
+      const rules = ${JSON.stringify(rules)};
+      globalThis.fetch = async (url, { method, body }) => {
+        const path = new URL(url).pathname.replace("/client/v4/zones/zone/snippets/", "");
+        if (method !== "GET") console.error("WRITE " + path + " " + (path === "snippet_rules" ? body : ""));
+        return Response.json({ success: true, result: rules });
+      };`;
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        `data:text/javascript,${encodeURIComponent(fakeApi)}`,
+        "scripts/deploy-snippet.js",
+        ...args,
+      ],
+      {
+        cwd: new URL("..", import.meta.url),
+        env: {
+          ...process.env,
+          CLOUDFLARE_API_TOKEN: "t",
+          CLOUDFLARE_ZONE_ID: "zone",
+        },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return result.stderr
+      .split("\n")
+      .filter((line) => line.startsWith("WRITE "))
+      .map((line) => line.slice("WRITE ".length).trim());
+  };
+  const other = {
+    snippet_name: "other",
+    expression: "true",
+    description: "other",
+    enabled: true,
+  };
+  // As the API returns it, with read-only fields.
+  const live = { ...SNIPPET_RULE, id: "1", last_updated: "2026-01-01" };
+  const upload = "github_mirror_cache";
+  const rules = (...set) => `snippet_rules ${JSON.stringify({ rules: set })}`;
+
+  assert.deepEqual(deploy([other, live]), [upload]);
+  assert.deepEqual(deploy([other]), [upload, rules(other, SNIPPET_RULE)]);
+  assert.deepEqual(deploy([{ ...live, enabled: false }, other]), [
+    upload,
+    rules(other, SNIPPET_RULE),
+  ]);
+  assert.deepEqual(deploy([other, live], "--remove"), [rules(other)]);
+  assert.deepEqual(deploy([other], "--remove"), []);
+  assert.deepEqual(deploy([other], "--dry-run"), []);
+});
+
 // Mutable endpoints: `releases/latest` and release-list pages get a short-lived
 // snippet copy next to the Worker's generation-keyed entry.
 

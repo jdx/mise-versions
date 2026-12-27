@@ -312,9 +312,10 @@ publicly.
 
 Set `GITHUB_SKILL_BUNDLES` to `off` to stop serving skills and leave the rest of
 the mirror running. The snippet does not see the switch and can serve the copies
-it has for up to an hour longer. To stop those at once, also remove its rule
-(`node scripts/deploy-snippet.js --remove`), which sends every mirror request to
-the Worker.
+it has for up to an hour longer. To stop those at once, also set the repository
+variable `MIRROR_SNIPPET` to `off` and run the deploy workflow. That removes the
+snippet's rule, which sends every mirror request to the Worker, until the
+variable is cleared and the workflow runs again.
 
 ## Access
 
