@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Deploys the GitHub-mirror Cloudflare Snippet (snippets/github-mirror-cache.js)
-// and its snippet rule on the jdx.dev zone. See CLAUDE.md.
+// and its snippet rule on the jdx.dev zone. The deploy workflow runs it after
+// each Worker deploy. See CLAUDE.md.
 //
 //   CLOUDFLARE_API_TOKEN=... node scripts/deploy-snippet.js [--dry-run]
 //   CLOUDFLARE_API_TOKEN=... node scripts/deploy-snippet.js --remove
@@ -11,11 +12,13 @@
 // left in place.
 //
 // PUT /snippets/snippet_rules replaces every snippet rule on the zone, so the
-// existing rules are read first and only this snippet's rule is replaced.
+// existing rules are read first and only this snippet's rule is replaced. When
+// that changes nothing, the rules are left alone.
 
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 const API = "https://api.cloudflare.com/client/v4";
 const ZONE_NAME = "jdx.dev";
@@ -26,19 +29,19 @@ const SNIPPET_FILE = fileURLToPath(
 const MAX_SNIPPET_BYTES = 32 * 1024;
 
 // Only GETs for mirror attestations, releases (by tag and `latest`), release
-// lists and packslip lists on the Worker's custom domains. The snippet re-checks the
+// lists, packslip lists and skills on the Worker's custom domains. The snippet re-checks the
 // path and query itself and passes anything else through, so this only keeps
 // it from running needlessly.
 export const SNIPPET_RULE = {
   snippet_name: SNIPPET_NAME,
   description:
-    "Serve cached GitHub-mirror attestations, releases, release lists and packslip lists without the mise-versions Worker",
+    "Serve cached GitHub-mirror attestations, releases, release lists, packslip lists and skills without the mise-versions Worker",
   enabled: true,
   expression: [
     'http.host in {"mise-versions.jdx.dev" "mise-tools.jdx.dev"}',
     'http.request.method eq "GET"',
     'starts_with(http.request.uri.path, "/api/github/repos/")',
-    '(http.request.uri.path contains "/attestations/" or http.request.uri.path contains "/releases/" or ends_with(http.request.uri.path, "/releases") or http.request.uri.path contains "/packslip-list")',
+    '(http.request.uri.path contains "/attestations/" or http.request.uri.path contains "/releases/" or ends_with(http.request.uri.path, "/releases") or http.request.uri.path contains "/packslip-list" or http.request.uri.path contains "/skill/")',
   ].join(" and "),
 };
 
@@ -50,13 +53,22 @@ export const SNIPPET_RULE = {
 export function upsertSnippetRule(existing, rule) {
   const others = (existing ?? [])
     .filter((r) => r.snippet_name !== SNIPPET_NAME)
-    .map(({ snippet_name, expression, description, enabled }) => ({
-      snippet_name,
-      expression,
-      description,
-      enabled,
-    }));
+    .map(writableRule);
   return rule ? [...others, rule] : others;
+}
+
+/** Whether the zone's rules already hold `rule`, or none when it is null. */
+export function snippetRuleIsCurrent(existing, rule) {
+  const own = (existing ?? []).filter((r) => r.snippet_name === SNIPPET_NAME);
+  if (!rule) return own.length === 0;
+  return (
+    own.length === 1 &&
+    isDeepStrictEqual(writableRule(own[0]), writableRule(rule))
+  );
+}
+
+function writableRule({ snippet_name, expression, description, enabled }) {
+  return { snippet_name, expression, description, enabled };
 }
 
 /**
@@ -127,7 +139,12 @@ async function main(args) {
     "GET",
     `/zones/${zone}/snippets/snippet_rules`,
   );
-  const rules = upsertSnippetRule(existing, remove ? null : SNIPPET_RULE);
+  const rule = remove ? null : SNIPPET_RULE;
+  if (snippetRuleIsCurrent(existing, rule)) {
+    console.log("the snippet rule is up to date");
+    return;
+  }
+  const rules = upsertSnippetRule(existing, rule);
   console.log(
     `${dryRun ? "would set" : "setting"} ${rules.length} snippet rule(s):\n${JSON.stringify(rules, null, 2)}`,
   );

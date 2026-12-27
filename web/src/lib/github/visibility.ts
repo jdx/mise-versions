@@ -63,6 +63,7 @@ export class VisibilityLookupLimited extends Error {}
 interface GitHubRepoVisibility {
   private?: unknown;
   visibility?: unknown;
+  id?: unknown;
   stargazers_count?: unknown;
 }
 
@@ -82,13 +83,26 @@ interface CachedVisibility {
    * short release windows (see mirror.ts), with no extra GitHub call.
    */
   stars?: number;
+  /**
+   * GitHub's ID for the public repo this answer is about. Absent from entries
+   * stored before it was recorded.
+   */
+  id?: number;
 }
 
-/** The memoized answer: public, its TTL in seconds, and its star count. */
+/**
+ * The memoized answer: public, its TTL in seconds, its star count and its
+ * repo ID.
+ */
 interface MemoizedVisibility {
   p: boolean;
   t: number;
   s?: number;
+  i?: number;
+}
+
+function validId(value: unknown): number | undefined {
+  return Number.isSafeInteger(value) ? (value as number) : undefined;
 }
 
 function validStars(value: unknown): number | undefined {
@@ -161,6 +175,8 @@ export interface GitHubRepoVisibilityAnswer {
   ttlSeconds: number;
   /** The repo's star count as of the check, when known. */
   stars?: number;
+  /** GitHub's ID for the repo that had the name at the check, when known. */
+  id?: number;
 }
 
 /** isPublicGitHubRepo, plus when GitHub gave the answer. */
@@ -197,6 +213,7 @@ export async function gitHubRepoVisibility(
           ...(validStars(entry.stars) === undefined
             ? {}
             : { s: validStars(entry.stars) }),
+          ...(validId(entry.id) === undefined ? {} : { i: validId(entry.id) }),
         },
         expiresAt: Math.min(entry.cached_at, Date.now()) + ttl * 1000,
       };
@@ -209,6 +226,7 @@ export async function gitHubRepoVisibility(
   return {
     public: answer.value?.p === true,
     stars: validStars(answer.value?.s),
+    id: validId(answer.value?.i),
     checkedAt: answer.expiresAt - ttlSeconds * 1000,
     ttlSeconds,
   };
@@ -246,6 +264,7 @@ async function lookUpVisibility(
 
   let isPublic: boolean;
   let stars: unknown;
+  let id: number | undefined;
   try {
     const data = await githubPoolJson<GitHubRepoVisibility>(
       env,
@@ -253,6 +272,7 @@ async function lookUpVisibility(
     );
     isPublic = data.private === false && data.visibility === "public";
     stars = data.stargazers_count;
+    if (isPublic) id = validId(data.id);
   } catch (error) {
     const status = githubStatus(error);
     // Missing, or blocked for legal reasons: definitively not servable.
@@ -282,6 +302,7 @@ async function lookUpVisibility(
     ttl: visibilityTtlSeconds({ isPublic, stars, firstPublicAt, now }),
     ...(firstPublicAt === undefined ? {} : { first_public_at: firstPublicAt }),
     ...(validStars(stars) === undefined ? {} : { stars: validStars(stars) }),
+    ...(id === undefined ? {} : { id }),
   };
   try {
     await env.GITHUB_CACHE.put(cacheKey, JSON.stringify(entry), {
@@ -328,6 +349,7 @@ export type GitHubMirrorAccessResult =
       verifiedAt?: undefined;
       verifiedUntil?: undefined;
       stars?: undefined;
+      repoId?: undefined;
       /**
        * For a repo GitHub reports private or missing: epoch ms until which
        * that answer stands, so the 404 may be cached until then.
@@ -347,6 +369,12 @@ export type GitHubMirrorAccessResult =
       verifiedUntil: number;
       /** The repo's star count as of the visibility check, when known. */
       stars?: number;
+      /**
+       * GitHub's ID for the repo this grant is for, when known. A name can
+       * pass to another repo, and a grant for that one says nothing about
+       * what was cached from the one before it.
+       */
+      repoId?: number;
       /**
        * Epoch ms until which the visibility answer itself stands (its TTL,
        * without verifiedUntil's cap for GITHUB_MIRROR_ACCESS changes).
@@ -412,6 +440,7 @@ export async function checkGitHubMirrorAccessVerified(
           Date.now() + VISIBILITY_TTL_SECONDS * 1000,
         ),
         stars: visibility.stars,
+        repoId: visibility.id,
         publicUntil: visibility.checkedAt + visibility.ttlSeconds * 1000,
       }
     : {

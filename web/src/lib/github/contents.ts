@@ -97,7 +97,12 @@ export async function getCachedGitHubDirectory(
   const cached = await env.GITHUB_CACHE.get<CachedListing>(cacheKey, "json");
   if (cached) return cached.data;
 
-  const data = await fetchGitHubDirectory(env, owner, repo, commit, path);
+  const data = await fetchGitHubDirectory(
+    env,
+    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+    commit,
+    path,
+  );
   const entry: CachedListing = { cached_at: Date.now(), data };
   try {
     await env.GITHUB_CACHE.put(cacheKey, JSON.stringify(entry), {
@@ -112,10 +117,10 @@ export async function getCachedGitHubDirectory(
   return data;
 }
 
-async function fetchGitHubDirectory(
+/** getCachedGitHubDirectory without the cache, for the repo at `repoUrl`. */
+export async function fetchGitHubDirectory(
   env: Env,
-  owner: string,
-  repo: string,
+  repoUrl: string,
   sha: string,
   path: string,
 ): Promise<GitHubDirectoryListing> {
@@ -128,7 +133,7 @@ async function fetchGitHubDirectory(
   try {
     tree = await githubPoolJson<GitHubTree>(
       env,
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${treeish}`,
+      `${repoUrl}/git/trees/${treeish}`,
     );
   } catch (error) {
     // 404: no such commit, or no such path at it (a submodule's directory

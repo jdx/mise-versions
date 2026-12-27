@@ -266,6 +266,67 @@ errors are never cached.
 - `sub` is `[A-Za-z0-9._+@~-]` segments, none `.` or `..`; anything else is a
   `400`.
 
+## Agent skills
+
+```
+GET https://mise-versions.jdx.dev/api/github/repos/{owner}/{repo}/skill/{sha}
+GET https://mise-versions.jdx.dev/api/github/repos/{owner}/{repo}/skill/{sha}/{dir}
+```
+
+One agent skill, whole: every regular file of the directory `{dir}` (without
+one, the repository's root) at the commit `{sha}`, 40 lowercase hex digits.
+
+```json
+{ "files": [{ "path": "SKILL.md", "content": "LS0tCm5hbWU6..." }] }
+```
+
+`path` is relative to the directory and `content` is base64. Symlinks and
+submodules are left out.
+
+This is not a proxy for GitHub's files. It serves no single file, and a
+directory gets a `404` unless it is a skill:
+
+- it holds a `SKILL.md`, a regular file whose frontmatter has a `name` and a
+  `description` (`not-a-skill`);
+- it has at most 256 files, of at most 2 MiB together (`too-large`).
+
+A client treats a `404` as "read it from GitHub", and does the same for `429`
+(too many uncached skills, or too many uncached repository lookups, from one
+client), `502` and `503`.
+
+**A client must check what it gets.** Agents follow a skill's text, so mise only
+uses a bundle whose files it can hold to a digest from elsewhere: one the
+tool's packslip signs, or the checksum in `mise.lock`. The Worker checks each
+file against the git blob ID in GitHub's listing, which guards against a bad
+download but not against the mirror itself.
+
+A commit never changes, so bundles are kept in KV for 30 days and at the edge
+for a year, and refusals are remembered too: for 30 days in KV, or 30 minutes
+when GitHub lists no such directory, and for 30 minutes by the snippet. Other
+shared caches are told not to reuse a copy. Cached bundles belong to GitHub's ID
+for the repository, not to its name, so a repository that later takes the name
+does not bring them back. That holds once the mirror learns the new ID, which
+comes with the answer that the repository is public. Until the old answer runs
+out (see [Access](#access): an hour, or a day for a popular repository), the
+Worker and the snippet can still serve the former repository's skills under the
+name. An answer cached before the ID was recorded gets a `404`, for a day at
+most. File contents are read from `raw.githubusercontent.com` without a token,
+so building a bundle costs the token pool at most two requests and never reads a
+file GitHub does not serve publicly.
+
+To stop serving skills and leave the rest of the mirror running, set
+`GITHUB_SKILL_BUNDLES` to `off` in `web/cloudflare.config.ts` and merge that to
+`main`, which deploys it. It is not a repository variable, and every deploy
+applies what the file says. The snippet does not see the switch and can serve
+the copies it has for up to an hour longer. To stop those at once, set the
+repository variable `MIRROR_SNIPPET` to `off` before merging, or run the deploy
+workflow after setting it. Before it builds anything, the workflow removes the
+snippet's rule, which sends every mirror request to the Worker, until the
+variable is cleared and the workflow runs again. Use the workflow rather than
+running the script by hand: it waits for a deploy in progress, which could
+otherwise put the rule back. The Worker serves skills until the deploy finishes;
+after it, a skill URL that worked before answers `404`.
+
 ## Access
 
 Only repositories GitHub reports as public are served, the same as the other
