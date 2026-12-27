@@ -303,7 +303,9 @@ download but not against the mirror itself.
 A commit never changes, so bundles are kept in KV for 30 days and at the edge
 for a year, and refusals are remembered too. Cached bundles belong to GitHub's
 ID for the repository, not to its name, so a repository that later takes the
-name does not bring them back. File contents are read from
+name does not bring them back. The ID comes with the answer that the repository
+is public; an answer cached before it was recorded gets a `404`, for a day at
+most. File contents are read from
 `raw.githubusercontent.com` without a token, so building a bundle costs the
 token pool at most two requests and never reads a file GitHub does not serve
 publicly.

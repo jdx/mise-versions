@@ -101,7 +101,11 @@ const ROUTE = `
       return Response.json({ private: true, visibility: "private" });
     }
     const tree = url.match(/\\/git\\/trees\\/([^?]+)(\\?recursive=1)?$/);
-    if (tree) return trees(tree[1], !!tree[2]);
+    if (tree) {
+      // Listed by ID, never by a name that can change hands.
+      assert.ok(url.startsWith("https://api.github.com/repositories/" + repoId + "/"), url);
+      return trees(tree[1], !!tree[2]);
+    }
     const raw = "https://raw.githubusercontent.com/owner/repo/" + SHA + "/";
     if (url.startsWith(raw)) {
       const path = decodeURIComponent(url.slice(raw.length));
@@ -322,10 +326,26 @@ test("a repository that takes over a name does not bring back the old one's skil
     repoFiles = {};
     const now = Date.now;
     Date.now = () => now() + 25 * 3600_000;
-    for (const key of [...kv.keys()].filter((key) => key.includes("contents"))) kv.delete(key);
-    assert.notEqual((await call(SHA + "/s")).status, 200);
+    assert.equal((await call(SHA + "/s")).status, 404);
+    await Promise.all(pending);
     edge.clear();
-    assert.notEqual((await call(SHA + "/s")).status, 200);
+    assert.equal((await call(SHA + "/s")).status, 404);
+    // Its own skill, under the same commit and directory, is served.
+    const later = Date.now;
+    Date.now = () => later() + 24 * 3600_000;
+    for (const key of [...kv.keys()]) if (key.includes(":skill:v1:2:")) kv.delete(key);
+    repoFiles = { "s/SKILL.md": SKILL_MD, "s/new": "new" };
+    const own = await (await call(SHA + "/s")).json();
+    assert.deepEqual(own.files.map((file) => file.path).sort(), ["SKILL.md", "new"]);
+  `);
+});
+
+test("an access answer without the repository's ID serves nothing", () => {
+  runRouteTest(`${ROUTE}
+    repoFiles = { "s/SKILL.md": SKILL_MD };
+    kv.set("github:visibility:owner/repo", JSON.stringify({ cached_at: Date.now(), public: true }));
+    assert.equal((await call(SHA + "/s")).status, 404);
+    assert.equal(requests.length, 0);
   `);
 });
 

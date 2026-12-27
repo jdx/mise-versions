@@ -10,7 +10,6 @@ import {
   putGitHubMirrorSnippetNotFound,
   validRepoPart,
 } from "../../../../../../../lib/github/mirror";
-import { getCachedGitHubRepoIdentity } from "../../../../../../../lib/github/repo-identity";
 import {
   SKILL_BUNDLE_EDGE_TTL_SECONDS,
   SKILL_BUNDLE_SHARED_TTL_SECONDS,
@@ -59,12 +58,17 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
     return deniedGitHubMirrorResponse(request, access, waitUntil);
   }
 
+  const { repoId } = access;
+  if (repoId === undefined) {
+    // An access answer from before it recorded the ID, for a day at most.
+    return errorResponse("No skill bundle: repository ID not known", 404);
+  }
+  const tag = skillBundleTag(repoId);
+
   // The commit and directory are both in the URL's path, so it keys the entry.
   // A path the snippet does not take is still answered, from KV.
   const snippetKey = gitHubMirrorSnippetCacheKey(request);
   try {
-    const { id: repoId } = await getCachedGitHubRepoIdentity(env, owner, repo);
-    const tag = skillBundleTag(repoId);
     const cached =
       snippetKey &&
       (await matchGitHubMirrorSnippetCache(

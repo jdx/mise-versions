@@ -1,6 +1,6 @@
 import {
   type GitHubContentsEntry,
-  getCachedGitHubDirectory,
+  fetchGitHubDirectory,
   normalizeContentsPath,
 } from "./contents";
 import { GitHubError, githubPoolJson } from "./mirror";
@@ -13,7 +13,7 @@ import { GitHubError, githubPoolJson } from "./mirror";
 //
 // File contents are read from raw.githubusercontent.com without a token. An
 // uncached bundle therefore costs the token pool at most two requests however
-// many files it has (and one every few hours for the repository's ID), and a file GitHub does not serve publicly is never read.
+// many files it has, and a file GitHub does not serve publicly is never read.
 // Each file is held to the git blob ID its listing gives.
 
 /** Most files one bundle holds. */
@@ -121,7 +121,7 @@ export function skillBundleTag(repoId: number): string {
 
 /**
  * The bundle of the skill at `dir` ("" for the root) of commit `sha`. `repoId`
- * is the ID GitHub has for `owner/repo` now.
+ * is the ID GitHub gave for `owner/repo` when it was found to be public.
  */
 export async function getCachedSkillBundle(
   env: Env,
@@ -143,7 +143,7 @@ export async function getCachedSkillBundle(
     throw new SkillBundleLimited();
   }
 
-  const data = await buildSkillBundle(env, owner, repo, sha, dir);
+  const data = await buildSkillBundle(env, repoId, owner, repo, sha, dir);
   const entry: CachedBundle = { cached_at: Date.now(), data };
   try {
     await env.GITHUB_CACHE.put(cacheKey, JSON.stringify(entry), {
@@ -160,6 +160,7 @@ export async function getCachedSkillBundle(
 
 async function buildSkillBundle(
   env: Env,
+  repoId: number,
   owner: string,
   repo: string,
   sha: string,
@@ -167,7 +168,10 @@ async function buildSkillBundle(
 ): Promise<SkillBundleResult> {
   // One level first, so that a directory which is no skill, such as the root
   // of a large repository, is refused before its whole tree is asked for.
-  const listing = await getCachedGitHubDirectory(env, owner, repo, sha, dir);
+  // Listed by the repository's ID: listings kept by name could be those of
+  // another repository that had it.
+  const repoUrl = `https://api.github.com/repositories/${repoId}`;
+  const listing = await fetchGitHubDirectory(env, repoUrl, sha, dir);
   if ("status" in listing) {
     return { refused: listing.status === 404 ? "not-found" : "not-a-skill" };
   }
@@ -181,7 +185,7 @@ async function buildSkillBundle(
   }
 
   const files = entries.some((entry) => entry.type === "dir")
-    ? await listFilesBelow(env, owner, repo, sha, dir)
+    ? await listFilesBelow(env, repoUrl, sha, dir)
     : entries
         .filter((entry) => entry.type === "file")
         .map(({ name, size, sha }) => ({ path: name, size, sha }));
@@ -236,15 +240,14 @@ function withinLimits(files: { size: number }[]): boolean {
  */
 async function listFilesBelow(
   env: Env,
-  owner: string,
-  repo: string,
+  repoUrl: string,
   sha: string,
   dir: string,
 ): Promise<ListedFile[] | null> {
   const treeish = dir ? `${sha}:${encodePath(dir)}` : sha;
   const { tree, truncated } = await githubPoolJson<GitHubTree>(
     env,
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${treeish}?recursive=1`,
+    `${repoUrl}/git/trees/${treeish}?recursive=1`,
   );
   if (truncated) return null;
   if (!Array.isArray(tree)) {
