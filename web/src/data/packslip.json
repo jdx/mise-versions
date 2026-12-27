@@ -119,10 +119,10 @@
   },
   "dagucloud/dagu": {
     "project": "github.com/dagucloud/dagu",
-    "version": "2.31.1",
-    "publishedAt": "2026-12-20T14:22:26.102812627Z",
-    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.31.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.31.1",
+    "version": "2.32.1",
+    "publishedAt": "2026-12-27T10:30:45.285304821Z",
+    "manifestUrl": "https://github.com/dagucloud/dagu/releases/download/v2.32.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/dagucloud/dagu/releases/tag/v2.32.1",
     "publisher": "dagucloud",
     "capabilities": [
       {
@@ -436,10 +436,10 @@
   },
   "jdx/jdix": {
     "project": "github.com/jdx/jdix",
-    "version": "1.7.0",
-    "publishedAt": "2026-12-26T13:21:12.549807694Z",
-    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.7.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.7.0",
+    "version": "1.8.1",
+    "publishedAt": "2026-12-27T12:24:25.685733671Z",
+    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.8.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.8.1",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -594,10 +594,10 @@
   },
   "jdx/usage": {
     "project": "github.com/jdx/usage",
-    "version": "7.7.0",
-    "publishedAt": "2026-12-20T17:10:16.957091429Z",
-    "manifestUrl": "https://github.com/jdx/usage/releases/download/v7.7.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/usage/releases/tag/v7.7.0",
+    "version": "7.8.0",
+    "publishedAt": "2026-12-27T16:55:14.330426438Z",
+    "manifestUrl": "https://github.com/jdx/usage/releases/download/v7.8.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/usage/releases/tag/v7.8.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -747,10 +747,10 @@
   },
   "recyclarr/recyclarr": {
     "project": "github.com/recyclarr/recyclarr",
-    "version": "9.2.0",
-    "publishedAt": "2026-12-19T05:02:53.896921303Z",
-    "manifestUrl": "https://github.com/recyclarr/recyclarr/releases/download/v9.2.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/recyclarr/recyclarr/releases/tag/v9.2.0",
+    "version": "9.3.0",
+    "publishedAt": "2026-12-27T02:55:15.42263481Z",
+    "manifestUrl": "https://github.com/recyclarr/recyclarr/releases/download/v9.3.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/recyclarr/recyclarr/releases/tag/v9.3.0",
     "publisher": "recyclarr",
     "capabilities": [],
     "platforms": [
