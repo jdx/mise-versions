@@ -21,10 +21,10 @@
   },
   "aubepkg/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.13.0",
-    "publishedAt": "2026-12-20T01:10:32.162546283Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.13.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.13.0",
+    "version": "2.14.0",
+    "publishedAt": "2026-12-27T18:39:48.232458636Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.14.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.14.0",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -274,10 +274,10 @@
   },
   "jdx/aube": {
     "project": "github.com/aubepkg/aube",
-    "version": "2.13.0",
-    "publishedAt": "2026-12-20T01:10:32.162546283Z",
-    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.13.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.13.0",
+    "version": "2.14.0",
+    "publishedAt": "2026-12-27T18:39:48.232458636Z",
+    "manifestUrl": "https://github.com/aubepkg/aube/releases/download/v2.14.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/aubepkg/aube/releases/tag/v2.14.0",
     "publisher": "aubepkg",
     "capabilities": [
       {
@@ -436,10 +436,10 @@
   },
   "jdx/jdix": {
     "project": "github.com/jdx/jdix",
-    "version": "1.8.1",
-    "publishedAt": "2026-12-27T12:24:25.685733671Z",
-    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.8.1/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.8.1",
+    "version": "1.9.0",
+    "publishedAt": "2026-12-28T09:41:48.498996608Z",
+    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.9.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.9.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -498,10 +498,10 @@
   },
   "jdx/mr-boxington": {
     "project": "github.com/jdx/mr-boxington",
-    "version": "2.6.0",
-    "publishedAt": "2026-12-26T00:38:32.77780254Z",
-    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.6.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.6.0",
+    "version": "2.6.1",
+    "publishedAt": "2026-12-27T17:10:28.449593886Z",
+    "manifestUrl": "https://github.com/jdx/mr-boxington/releases/download/v2.6.1/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/mr-boxington/releases/tag/v2.6.1",
     "publisher": "jdx",
     "capabilities": [
       {
