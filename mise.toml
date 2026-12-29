@@ -58,8 +58,20 @@ github-actions = ["*"]
 bump = true
 breaking = "separate"
 
+# The built-in Cargo PR provider requires every path dependency's manifest
+# to be tracked. The archive reader comes from the pinned mise source instead.
 [upgrade_prs.groups.archive]
-dir = "archive-list/wasm"
-cargo = ["*"]
-bump = true
-breaking = "separate"
+archive = ["*"]
+# Custom commands handle their own release cutoff (see below).
+minimum_release_age = "0s"
+
+[deps.archive.upgrade]
+files = ["archive-list/wasm/Cargo.toml", "archive-list/wasm/Cargo.lock"]
+run = """
+set -eu
+mkdir -p archive-list/.mise-src/crates
+cp -R "$MISE_DEPS_ROOT/archive-list/.mise-src/crates/mise-archive-list" archive-list/.mise-src/crates/
+cp -R "$MISE_DEPS_ROOT/archive-list/wasm/src" archive-list/wasm/
+cd archive-list/wasm
+mise deps upgrade cargo --minimum-release-age 7d
+"""
