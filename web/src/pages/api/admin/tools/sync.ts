@@ -23,14 +23,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return authError;
   }
 
-  let body: { tools: (ToolMetadata | null)[] };
+  let body: { tools: (ToolMetadata | null)[] } | null;
   try {
     body = await request.json();
   } catch {
     return errorResponse("Invalid JSON body", 400);
   }
 
-  if (!Array.isArray(body.tools) || body.tools.length === 0) {
+  if (!body || !Array.isArray(body.tools) || body.tools.length === 0) {
     return errorResponse("tools must be a non-empty array", 400);
   }
 
