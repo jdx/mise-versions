@@ -70,7 +70,7 @@ jobs:
         run: node scripts/maintenance-status-direct.js
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
 
       - name: Refresh MAU directly
         id: refresh_mau
@@ -86,7 +86,7 @@ jobs:
           INPUT_DAYS: ${{ github.event.inputs.days }}
           INPUT_DATE: ${{ github.event.inputs.date }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           ANALYTICS_ENGINE_ACCOUNT_ID: ${{ secrets.ANALYTICS_ENGINE_ACCOUNT_ID }}
           ANALYTICS_ENGINE_API_TOKEN: ${{ secrets.ANALYTICS_ENGINE_API_TOKEN }}
           ANALYTICS_ENGINE_DATASET: mise_analytics_events
@@ -109,7 +109,7 @@ jobs:
           # from Logpush; unset keeps Analytics Engine-only rollups.
           LOGPUSH_CUTOVER_DATE: ${{ vars.LOGPUSH_CUTOVER_DATE }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           ANALYTICS_ENGINE_ACCOUNT_ID: ${{ secrets.ANALYTICS_ENGINE_ACCOUNT_ID }}
           ANALYTICS_ENGINE_API_TOKEN: ${{ secrets.ANALYTICS_ENGINE_API_TOKEN }}
           ANALYTICS_ENGINE_DATASET: mise_analytics_events
@@ -124,7 +124,7 @@ jobs:
         run: node scripts/refresh-download-summaries-direct.js
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
 
       # version_request events are no longer written (the legacy TOML routes
       # stopped tracking; Logpush counts those clients), so this only rebuilds
@@ -141,7 +141,7 @@ jobs:
           INPUT_DAYS: ${{ github.event.inputs.days }}
           INPUT_DATE: ${{ github.event.inputs.date }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           ANALYTICS_ENGINE_ACCOUNT_ID: ${{ secrets.ANALYTICS_ENGINE_ACCOUNT_ID }}
           ANALYTICS_ENGINE_API_TOKEN: ${{ secrets.ANALYTICS_ENGINE_API_TOKEN }}
           ANALYTICS_ENGINE_DATASET: mise_analytics_events
@@ -160,7 +160,7 @@ jobs:
           node scripts/retire-legacy-downloads-direct.js "${args[@]}"
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           ANALYTICS_ENGINE_CUTOVER_DATE: "2026-06-12"
 
       - name: Fail if required refreshes failed
@@ -219,7 +219,7 @@ jobs:
           INPUT_DAYS: ${{ github.event.inputs.days }}
           INPUT_DATE: ${{ github.event.inputs.date }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           LOGPUSH_R2_ACCESS_KEY_ID: ${{ secrets.LOGPUSH_R2_ACCESS_KEY_ID }}
           LOGPUSH_R2_SECRET_ACCESS_KEY: ${{ secrets.LOGPUSH_R2_SECRET_ACCESS_KEY }}
           IP_HASH_SECRET: ${{ secrets.IP_HASH_SECRET }}
