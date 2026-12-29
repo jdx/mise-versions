@@ -65,25 +65,25 @@ export default defineConfig({
       },
     },
     triggers: [
-      // */15: the token-pool observability check.
-      triggers.scheduled({ schedule: "*/15 * * * *" }),
-      // 7,37: the update.yml workflow dispatcher.
-      triggers.scheduled({ schedule: "7,37 * * * *" }),
-      // 23 4: the dead-token cleanup.
-      triggers.scheduled({ schedule: "23 4 * * *" }),
+      // Match the dashboard order for strict version uploads.
       // */10: the GitHub version-list refresher (web/src/lib/github/versions.ts).
       triggers.scheduled({ schedule: "*/10 * * * *" }),
+      // */15: the token-pool observability check.
+      triggers.scheduled({ schedule: "*/15 * * * *" }),
+      // 23 4: the dead-token cleanup.
+      triggers.scheduled({ schedule: "23 4 * * *" }),
+      // 7,37: the update.yml workflow dispatcher.
+      triggers.scheduled({ schedule: "7,37 * * * *" }),
     ],
     env: {
       GITHUB_CACHE: bindings.kv({ id: "4f4aae307f5e4dfda604e16f239a047b" }),
       DOWNLOAD_DEDUPE: bindings.kv({ id: "812c4a213f404e4badedfc04d63c1ef9" }),
-      DB: bindings.d1({
-        name: "mise-versions",
-        id: "c484af77-97c7-4d1d-b9d0-0d7743c6f4e5",
-      }),
+      // Remote D1 bindings expose only IDs, in binding-name order.
       ANALYTICS_DB: bindings.d1({
-        name: "mise-tools-track",
         id: "21a8b89a-c2cc-4a8a-9805-b4bcfcd4f6c8",
+      }),
+      DB: bindings.d1({
+        id: "c484af77-97c7-4d1d-b9d0-0d7743c6f4e5",
       }),
       DATA_BUCKET: bindings.r2({ name: "mise-versions-data" }),
       // Archive lists (src/archive-list), kept apart from DATA_BUCKET so the
