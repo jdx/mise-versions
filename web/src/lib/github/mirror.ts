@@ -1181,6 +1181,7 @@ export async function getCachedGitHubReleaseList(
     page,
   };
   let stage = "kv_read";
+  let upstreamStatus: number | null = null;
   const list = await getOrRefresh<GitHubReleaseListPage>({
     env,
     cacheKey: `github:releases:${cacheRepository}:${page}${generationSuffix}`,
@@ -1198,14 +1199,26 @@ export async function getCachedGitHubReleaseList(
     fingerprint: untracked ? jsonFingerprint : undefined,
     fetcher: async (token) => {
       stage = "github_fetch";
-      const data = await fetchGitHubReleaseList(owner, repo, page, token);
+      const data = await fetchGitHubReleaseList(
+        owner,
+        repo,
+        page,
+        token,
+        (status) => {
+          upstreamStatus = status;
+        },
+      );
       stage = "cache_entry";
       return data;
     },
     // The filtered page is usable even if KV rejects the write. Keep the
     // regular edge TTL so a KV outage doesn't keep spending pool quota.
     onCacheWriteError: () => {
-      console.warn({ ...context, failure: "kv_write" });
+      console.warn({
+        ...context,
+        failure: "kv_write",
+        upstream_status: upstreamStatus,
+      });
     },
     expirationTtl: () => CACHE_TTL_SECONDS,
     useStaleOnError: releaseStaleFallbackAllowed,
@@ -1214,19 +1227,19 @@ export async function getCachedGitHubReleaseList(
     },
   }).catch((error: unknown) => {
     let failure = stage;
-    if (error instanceof GitHubHttpError) {
-      failure = isRateLimited(error) ? "github_rate_limit" : "github_http";
-    } else if (
-      stage === "github_fetch" &&
-      (error instanceof SyntaxError || error instanceof GitHubError)
-    ) {
-      failure = "github_invalid_response";
+    if (stage === "github_fetch") {
+      if (isRateLimited(error) || upstreamStatus === 429) {
+        failure = "github_rate_limit";
+      } else if (upstreamStatus !== null) {
+        // A successful HTTP response that failed decoding or normalization
+        // is distinct from a fetch that failed before receiving a response.
+        failure =
+          upstreamStatus >= 400 ? "github_http" : "github_invalid_response";
+      } else if (error instanceof GitHubError) {
+        failure = "github_invalid_response";
+      }
     }
-    console.error({
-      ...context,
-      failure,
-      upstream_status: error instanceof GitHubHttpError ? error.status : null,
-    });
+    console.error({ ...context, failure, upstream_status: upstreamStatus });
     throw error;
   });
   return { list, staleFallback };
@@ -1577,12 +1590,17 @@ async function fetchGitHubReleaseList(
   repo: string,
   page: number,
   token: TokenRecord | null,
+  onStatus: (status: number) => void,
 ): Promise<GitHubReleaseListPage> {
   const { items, hasNextPage } = await fetchGitHubReleasePage(
     owner,
     repo,
     page,
     token,
+    undefined,
+    RELEASE_LIST_PER_PAGE,
+    undefined,
+    onStatus,
   );
   return {
     releases: items,
@@ -1600,6 +1618,7 @@ export async function fetchGitHubReleasePage(
   signal?: AbortSignal,
   perPage = RELEASE_LIST_PER_PAGE,
   ifNoneMatch?: string,
+  onStatus?: (status: number) => void,
 ): Promise<GitHubListPage<GitHubListedRelease>> {
   assertValidRepo(owner, repo);
   const response = await fetchGitHubJsonResponse(
@@ -1607,6 +1626,7 @@ export async function fetchGitHubReleasePage(
     token,
     signal,
     ifNoneMatch,
+    onStatus,
   );
   if (ifNoneMatch && response.status === 304) {
     return notModifiedPage(response, ifNoneMatch);
@@ -1969,6 +1989,7 @@ async function fetchGitHubJsonResponse(
   signal?: AbortSignal,
   /** An ETag from an earlier answer; GitHub may then answer 304. */
   ifNoneMatch?: string,
+  onStatus?: (status: number) => void,
 ): Promise<Response> {
   const maxRedirects = 3;
   let currentUrl = url;
@@ -2004,6 +2025,9 @@ async function fetchGitHubJsonResponse(
       continue;
     }
 
+    // Record the final status before reading even an error body. A stream
+    // failure must propagate unchanged for the existing stale fallback.
+    onStatus?.(response.status);
     if (ifNoneMatch && response.status === 304) return response;
     return validateGitHubJsonResponse(response, currentUrl);
   }
@@ -2014,10 +2038,10 @@ async function validateGitHubJsonResponse(
   url: string,
 ): Promise<Response> {
   if (response.status === 404) {
-    throw new GitHubHttpError(404, "Not found", response.headers, url);
+    throw new GitHubError(404, "Not found", response.headers, url);
   }
   if (!response.ok) {
-    throw new GitHubHttpError(
+    throw new GitHubError(
       response.status,
       await response.text(),
       response.headers,
@@ -2167,9 +2191,6 @@ export class GitHubError extends Error {
     super(message);
   }
 }
-
-/** Distinguish an HTTP response from a locally synthesized mirror status. */
-class GitHubHttpError extends GitHubError {}
 
 /** A release GitHub showed the pool as a draft; served as a 404. */
 class DraftReleaseError extends GitHubError {}

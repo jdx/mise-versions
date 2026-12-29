@@ -577,6 +577,7 @@ test("a release list KV write failure keeps the fresh filtered page", () => {
         repository: "owner/repo",
         page: 1,
         failure: "kv_write",
+        upstream_status: 200,
       }]);
     }
     assert.equal(requests, 2);
@@ -606,9 +607,20 @@ test("release list errors record only safe fields and preserve stale and 404 pol
         status, headers: { "x-private": "private header" },
       });
       await assert.rejects(load);
-      check(failure, status === 200 ? null : status);
+      check(failure, status);
     }
-    globalThis.fetch = async () => { throw new Error("private network details"); };
+    globalThis.fetch = async () => Response.json([null]);
+    await assert.rejects(load);
+    check("github_invalid_response", 200);
+
+    const brokenBody = new TypeError("private stream details");
+    globalThis.fetch = async () => new Response(new ReadableStream({
+      start(controller) { controller.error(brokenBody); },
+    }), { status: 503 });
+    await assert.rejects(load, error => error === brokenBody);
+    check("github_http", 503);
+
+    globalThis.fetch = async () => { throw new TypeError("private network details"); };
     await assert.rejects(load);
     check("github_fetch", null);
 
