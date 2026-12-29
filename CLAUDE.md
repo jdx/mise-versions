@@ -34,7 +34,6 @@ aube exec tsc              # Check types (root)
 aube --dir web exec tsc    # Check types (web)
 
 # Linting (or use `mise run lint` / `mise run lint:fix`)
-aube exec eslint . --ext .ts
 oxfmt --check .
 
 # Local development
