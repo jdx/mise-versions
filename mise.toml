@@ -29,6 +29,7 @@ fd = "latest"
 s5cmd = "latest"
 hk = { version = "latest", minimum_release_age = "0s" }
 arbitre = { version = "latest", minimum_release_age = "0s" }
+gh-actions-lock = "0.5.1"
 node = "24"
 shellcheck = "latest"
 shfmt = "latest"
@@ -39,3 +40,26 @@ yq = "latest"
 
 [env]
 _.path = ["./node_modules/.bin"]
+
+# Keep tool requests (including Node 24) and refresh their locked versions.
+[upgrade_prs]
+minimum_release_age = "7d"
+
+[upgrade_prs.groups.tools]
+tools = ["*"]
+
+[upgrade_prs.groups.npm]
+npm = ["*"]
+bump = true
+breaking = "separate"
+
+[upgrade_prs.groups.actions]
+github-actions = ["*"]
+bump = true
+breaking = "separate"
+
+[upgrade_prs.groups.archive]
+dir = "archive-list/wasm"
+cargo = ["*"]
+bump = true
+breaking = "separate"
