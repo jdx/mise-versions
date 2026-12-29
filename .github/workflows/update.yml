@@ -47,14 +47,17 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: curl https://mise.run | MISE_INSTALL_PATH="$HOME/.local/share/mise/bin/mise" sh && mise --version
       - run: aube ci
-      - run: ./scripts/update.sh
+      - name: Fetch versions and registry metadata
+        run: node scripts/update-with-registry.js
         env:
+          # The bulk lookup must not spend a volunteer pool token's quota.
+          REGISTRY_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
           PARALLEL_FETCHES: "8"
           TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
           TOKEN_POOL_SECRET: ${{ secrets.TOKEN_POOL_SECRET }}
       - run: git checkout docs && git clean -df docs
       - name: Sync tools to D1
-        run: node scripts/sync-to-d1.js
+        run: node scripts/sync-to-d1.js "$RUNNER_TEMP/registry.json"
         env:
           SYNC_API_URL: https://mise-versions.jdx.dev
           API_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}

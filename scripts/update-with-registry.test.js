@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "update-registry-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, "scripts"));
+  mkdirSync(join(cwd, "docs"));
+  const write = (name, contents) =>
+    writeFileSync(join(cwd, name), contents, { mode: 0o700 });
+  const read = (name) => readFileSync(join(cwd, name), "utf8");
+  const run = (script, ...args) =>
+    spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL(script, import.meta.url)), ...args],
+      {
+        cwd,
+        encoding: "utf8",
+        timeout: 10000,
+        env: {
+          PATH: cwd + ":/usr/bin:/bin",
+          RUNNER_TEMP: cwd,
+          ...(args.length
+            ? {
+                API_SECRET: "api",
+                SYNC_API_URL: "https://mock.invalid",
+                NODE_OPTIONS: "--import=./mock.mjs",
+              }
+            : {
+                REGISTRY_TOKEN: "registry",
+                GITHUB_API_TOKEN: "ambient",
+                API_SECRET: "ambient",
+                TOKEN_MANAGER_SECRET: "admin",
+                TOKEN_POOL_SECRET: "pool",
+              }),
+        },
+      },
+    );
+  write(
+    "mock.mjs",
+    `
+    import { writeFileSync } from "node:fs";
+    globalThis.fetch = async (_, options) => {
+      writeFileSync("payload", options.body);
+      return Response.json({errors: 0, total: 2, upserted: 2, deleted: 0});
+    };
+  `,
+  );
+  return { cwd, write, read, run };
+}
+
+test("registry and fetch overlap with separate credentials, then sync the new TOML", (t) => {
+  const { write, read, run } = fixture(t);
+  // Each command must see its peer start before it can finish.
+  write(
+    "mise",
+    `#!/bin/sh
+set -e
+test "$*" = "registry --json --security"
+test "$GITHUB_API_TOKEN" = registry
+test -z "$REGISTRY_TOKEN$TOKEN_MANAGER_SECRET$TOKEN_POOL_SECRET$API_SECRET"
+mkdir lookup
+for i in $(seq 1 100); do test -d fetching && break; sleep 0.05; done
+test -d fetching
+echo '[{"short":"original","aliases":["alias"],"backends":["github:a/b"],"security":["checksum"]},{"short":"extra","backends":["github:a/c"]}]'
+`,
+  );
+  write(
+    "scripts/update.sh",
+    `#!/bin/sh
+set -e
+test "$TOKEN_MANAGER_SECRET:$TOKEN_POOL_SECRET" = admin:pool
+test -z "$REGISTRY_TOKEN$GITHUB_API_TOKEN$API_SECRET"
+mkdir fetching
+for i in $(seq 1 100); do test -d lookup && break; sleep 0.05; done
+test -d lookup
+printf '[versions."2.0"]\\n[versions."3.0-rc"]\\nprerelease=true\\n' > docs/alias.toml
+`,
+  );
+  write("docs/alias.toml", '[versions."1.0"]');
+  const update = run("./update-with-registry.js");
+  assert.equal(update.status, 0, update.stderr);
+  const sync = run("./sync-to-d1.js", "registry.json");
+  assert.equal(sync.status, 0, sync.stderr);
+  const { tools } = JSON.parse(read("payload"));
+  assert.deepEqual(
+    tools.map((tool) => tool.name),
+    ["alias", "extra"],
+  );
+  assert.equal(tools[0].latest_version, "3.0-rc");
+  assert.equal(tools[0].latest_stable_version, "2.0");
+  assert.deepEqual(tools[0].security, ["checksum"]);
+});
+
+test("neither failure publishes a snapshot", (t) => {
+  const { cwd, write, run } = fixture(t);
+  for (const fail of ["mise", "scripts/update.sh"]) {
+    for (const cmd of ["mise", "scripts/update.sh"]) {
+      write(cmd, "#!/bin/sh\necho '[]'\nexit " + Number(cmd === fail));
+    }
+    assert.equal(run("./update-with-registry.js").status, 1);
+    assert.ok(!existsSync(join(cwd, "registry.json")));
+  }
+});
+
+test("missing or invalid snapshots cannot trigger a fallback lookup or POST", (t) => {
+  const { cwd, write, run } = fixture(t);
+  write("mise", "#!/bin/sh\ntouch fallback");
+  for (const data of [null, "{", "[]", "[{}]"]) {
+    if (data) write("registry.json", data);
+    assert.equal(run("./sync-to-d1.js", "registry.json").status, 1);
+    for (const file of ["fallback", "payload"])
+      assert.ok(!existsSync(join(cwd, file)));
+  }
+});
