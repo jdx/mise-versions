@@ -66,6 +66,13 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
+      # mise rebases only from the newest main, and bots push to it often. Pick up
+      # what landed during the steps above.
+      - name: Pull the newest main before a rebase
+        if: github.event_name == 'issue_comment'
+        run: |
+          git pull --quiet --ff-only origin main
+          bash archive-list/build.sh --fetch-only
       # REBASE is the pull request whose box was ticked, or empty to run every group.
       - run: mise upgrade --pr ${REBASE:+--pr-rebase "$REBASE"}
         env:
