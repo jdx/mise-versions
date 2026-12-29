@@ -218,10 +218,10 @@
   },
   "helmfile/helmfile": {
     "project": "github.com/helmfile/helmfile",
-    "version": "1.9.0",
-    "publishedAt": "2026-12-11T14:34:43.064783867Z",
-    "manifestUrl": "https://github.com/helmfile/helmfile/releases/download/v1.9.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/helmfile/helmfile/releases/tag/v1.9.0",
+    "version": "1.10.0",
+    "publishedAt": "2026-12-29T13:46:54.691717981Z",
+    "manifestUrl": "https://github.com/helmfile/helmfile/releases/download/v1.10.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/helmfile/helmfile/releases/tag/v1.10.0",
     "publisher": "helmfile",
     "capabilities": [
       {
@@ -342,10 +342,10 @@
   },
   "jdx/fnox": {
     "project": "github.com/jdx/fnox",
-    "version": "1.55.0",
-    "publishedAt": "2026-12-25T17:18:23.978803186Z",
-    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.55.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.55.0",
+    "version": "1.57.0",
+    "publishedAt": "2026-12-29T05:20:13.255224712Z",
+    "manifestUrl": "https://github.com/jdx/fnox/releases/download/v1.57.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/fnox/releases/tag/v1.57.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -436,10 +436,10 @@
   },
   "jdx/jdix": {
     "project": "github.com/jdx/jdix",
-    "version": "1.9.0",
-    "publishedAt": "2026-12-28T09:41:48.498996608Z",
-    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.9.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.9.0",
+    "version": "1.11.0",
+    "publishedAt": "2026-12-29T17:02:20.47107262Z",
+    "manifestUrl": "https://github.com/jdx/jdix/releases/download/v1.11.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/jdix/releases/tag/v1.11.0",
     "publisher": "jdx",
     "capabilities": [
       {
@@ -532,10 +532,10 @@
   },
   "jdx/pitchfork": {
     "project": "github.com/jdx/pitchfork",
-    "version": "2.41.0",
-    "publishedAt": "2026-12-22T23:36:27.674978305Z",
-    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.41.0/packslip.sigstore.json",
-    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.41.0",
+    "version": "2.42.0",
+    "publishedAt": "2026-12-29T06:25:03.792363476Z",
+    "manifestUrl": "https://github.com/jdx/pitchfork/releases/download/v2.42.0/packslip.sigstore.json",
+    "releaseUrl": "https://github.com/jdx/pitchfork/releases/tag/v2.42.0",
     "publisher": "jdx",
     "capabilities": [
       {
