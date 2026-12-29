@@ -1173,6 +1173,15 @@ export async function getCachedGitHubReleaseList(
   const untracked = page === 1 && !cacheGeneration;
   const backsOff = untracked && untrackedBacksOff(stars);
   let staleFallback = false;
+  // Never log the exception itself. It can include a response body,
+  // headers or a redirect URL. The repository already passed visibility.
+  const context = {
+    message: "github_release_list_failure",
+    repository: cacheRepository,
+    page,
+  };
+  let stage = "kv_read";
+  let upstreamStatus: number | null = null;
   const list = await getOrRefresh<GitHubReleaseListPage>({
     env,
     cacheKey: `github:releases:${cacheRepository}:${page}${generationSuffix}`,
@@ -1188,12 +1197,50 @@ export async function getCachedGitHubReleaseList(
           : untrackedFreshMs(entry)
         : freshMs),
     fingerprint: untracked ? jsonFingerprint : undefined,
-    fetcher: (token) => fetchGitHubReleaseList(owner, repo, page, token),
+    fetcher: async (token) => {
+      stage = "github_fetch";
+      const data = await fetchGitHubReleaseList(
+        owner,
+        repo,
+        page,
+        token,
+        (status) => {
+          upstreamStatus = status;
+        },
+      );
+      stage = "cache_entry";
+      return data;
+    },
+    // The filtered page is usable even if KV rejects the write. Keep the
+    // regular edge TTL so a KV outage doesn't keep spending pool quota.
+    onCacheWriteError: () => {
+      console.warn({
+        ...context,
+        failure: "kv_write",
+        upstream_status: upstreamStatus,
+      });
+    },
     expirationTtl: () => CACHE_TTL_SECONDS,
     useStaleOnError: releaseStaleFallbackAllowed,
     onStaleFallback: () => {
       staleFallback = true;
     },
+  }).catch((error: unknown) => {
+    let failure = stage;
+    if (stage === "github_fetch") {
+      if (isRateLimited(error) || upstreamStatus === 429) {
+        failure = "github_rate_limit";
+      } else if (upstreamStatus !== null) {
+        // A successful HTTP response that failed decoding or normalization
+        // is distinct from a fetch that failed before receiving a response.
+        failure =
+          upstreamStatus >= 400 ? "github_http" : "github_invalid_response";
+      } else if (error instanceof GitHubError) {
+        failure = "github_invalid_response";
+      }
+    }
+    console.error({ ...context, failure, upstream_status: upstreamStatus });
+    throw error;
   });
   return { list, staleFallback };
 }
@@ -1305,6 +1352,7 @@ async function getOrRefresh<T>({
   onStaleFallback,
   onFetchError,
   onFreshEntry,
+  onCacheWriteError,
   beforeFetch,
   fingerprint,
 }: {
@@ -1323,6 +1371,8 @@ async function getOrRefresh<T>({
   useStaleOnError?: (error: unknown) => boolean;
   staleCacheKey?: string;
   onStaleFallback?: () => void;
+  /** Opt in to serving fresh data when KV fails to store it. */
+  onCacheWriteError?: () => void;
   /** Called with the `cached_at` of the entry served, unless it is stale. */
   onFreshEntry?: (cachedAt: number, entry: CacheEntry<T>) => void;
   onFetchError?: (
@@ -1388,8 +1438,14 @@ async function getOrRefresh<T>({
             Math.min(cached.unchanged_since ?? cached.cached_at, now)
           : now;
     }
-    await env.GITHUB_CACHE.put(cacheKey, JSON.stringify(entry), options);
-    // Only once stored: a failed write falls back to the entry read above.
+    const serialized = JSON.stringify(entry);
+    try {
+      await env.GITHUB_CACHE.put(cacheKey, serialized, options);
+    } catch (error) {
+      if (!onCacheWriteError) throw error;
+      onCacheWriteError();
+      return data;
+    }
     onFreshEntry?.(now, entry);
     return data;
   } catch (error) {
@@ -1534,12 +1590,17 @@ async function fetchGitHubReleaseList(
   repo: string,
   page: number,
   token: TokenRecord | null,
+  onStatus: (status: number) => void,
 ): Promise<GitHubReleaseListPage> {
   const { items, hasNextPage } = await fetchGitHubReleasePage(
     owner,
     repo,
     page,
     token,
+    undefined,
+    RELEASE_LIST_PER_PAGE,
+    undefined,
+    onStatus,
   );
   return {
     releases: items,
@@ -1557,6 +1618,7 @@ export async function fetchGitHubReleasePage(
   signal?: AbortSignal,
   perPage = RELEASE_LIST_PER_PAGE,
   ifNoneMatch?: string,
+  onStatus?: (status: number) => void,
 ): Promise<GitHubListPage<GitHubListedRelease>> {
   assertValidRepo(owner, repo);
   const response = await fetchGitHubJsonResponse(
@@ -1564,6 +1626,7 @@ export async function fetchGitHubReleasePage(
     token,
     signal,
     ifNoneMatch,
+    onStatus,
   );
   if (ifNoneMatch && response.status === 304) {
     return notModifiedPage(response, ifNoneMatch);
@@ -1926,6 +1989,7 @@ async function fetchGitHubJsonResponse(
   signal?: AbortSignal,
   /** An ETag from an earlier answer; GitHub may then answer 304. */
   ifNoneMatch?: string,
+  onStatus?: (status: number) => void,
 ): Promise<Response> {
   const maxRedirects = 3;
   let currentUrl = url;
@@ -1961,6 +2025,9 @@ async function fetchGitHubJsonResponse(
       continue;
     }
 
+    // Record the final status before reading even an error body. A stream
+    // failure must propagate unchanged for the existing stale fallback.
+    onStatus?.(response.status);
     if (ifNoneMatch && response.status === 304) return response;
     return validateGitHubJsonResponse(response, currentUrl);
   }

@@ -102,10 +102,7 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
     );
     return response;
   } catch (error) {
-    console.error(
-      `GitHub release list mirror failed for ${owner}/${repo} page ${page}:`,
-      error,
-    );
+    // The lookup logs a structured failure without the upstream response.
     return errorResponse(
       githubStatus(error) === 404
         ? "Not found"
