@@ -59,6 +59,9 @@ jobs:
           retention-days: 1
 
   deploy:
+    environment:
+      name: production
+      deployment: false
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

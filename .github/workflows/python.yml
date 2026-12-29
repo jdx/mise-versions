@@ -11,8 +11,6 @@ concurrency:
 permissions: {}
 
 env:
-  GITHUB_API_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-  GH_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
   DRY_RUN: 0
 jobs:
   update:
@@ -28,6 +26,8 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: aube ci
       - run: ./scripts/python.sh
+        env:
+          GH_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
       - name: Upload .gz files to R2
         run: ./scripts/upload-gz.sh
         env:

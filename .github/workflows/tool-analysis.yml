@@ -6,16 +6,15 @@ on:
 
 concurrency:
   group: tool-analysis
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
-env:
-  GITHUB_API_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-  GH_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-
 jobs:
   analyze:
+    environment:
+      name: production
+      deployment: false
     permissions:
       contents: write
     runs-on: ubuntu-latest

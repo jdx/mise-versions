@@ -24,6 +24,9 @@ permissions:
 
 jobs:
   digest:
+    environment:
+      name: production
+      deployment: false
     # Only the scheduled rollups; a manual maintenance run is not a new day.
     # A failed rollup still sends the digest, whose warnings then say so.
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule'
