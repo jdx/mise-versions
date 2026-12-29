@@ -23,7 +23,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return authError;
   }
 
-  let body: { tools: ToolMetadata[] };
+  let body: { tools: (ToolMetadata | null)[] };
   try {
     body = await request.json();
   } catch {
@@ -47,6 +47,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
   let errors = failedTools.length;
   let deleted = 0;
 
+  // An unnamed row could be any existing tool. Keep valid upserts, but
+  // only infer deletions from a catalog where every name is known.
+  const incomingToolsSet = new Set<string>();
+  const complete = body.tools.every((tool) => {
+    if (typeof tool?.name !== "string" || !tool.name) return false;
+    incomingToolsSet.add(tool.name);
+    return true;
+  });
+
   // Fetch existing tools to identify deletions (payload must be complete list)
   let existingTools: ExistingTool[] = [];
   try {
@@ -64,9 +73,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // Proceeding without deletion if this fails is safer than deleting everything
   }
 
-  const incomingToolsSet = new Set(
-    body.tools.map((t) => t.name).filter(Boolean) as string[],
-  );
   const {
     remove: toolsToDelete,
     catalogSize,
@@ -75,7 +81,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   } = planCatalogRemovals(existingTools, incomingToolsSet);
 
   // Delete tools in batches
-  if (toolsToDelete.length > 0) {
+  if (complete && toolsToDelete.length > 0) {
     if (!safe) {
       const msg = `Safety check failed: Incoming payload has ${incomingToolsSet.size} tools but expected at least ${minExpected} (80% of ${catalogSize} existing). Aborting deletion.`;
       console.error(msg);

@@ -53,7 +53,7 @@ test("tools only the versions sync added count toward the 80%", () => {
 });
 
 // Exercise the production SQL, including rollback on a constraint violation.
-function catalogDb(loseResponse = false) {
+function catalogDb(loseResponse = false, failReplay = 0) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(`
     CREATE TABLE tools (
@@ -76,6 +76,8 @@ function catalogDb(loseResponse = false) {
             execute,
             async run() {
               singles.push(String(args[0]));
+              if (singles.length === failReplay)
+                throw new Error("Replay failed");
               execute();
             },
           };
@@ -201,4 +203,39 @@ test("replaying a committed batch keeps IDs and the last value for a duplicate n
       .map((row) => ({ ...row })),
     [{ id: 1, latest_version: "2", metadata_updated_at: now }],
   );
+});
+
+test("a failed replay cannot restore a superseded value", async (t) => {
+  const { db, sqlite, batches } = catalogDb(true, 2);
+  t.after(() => sqlite.close());
+  const result = await upsertCatalogTools(
+    db,
+    [
+      { name: "tool", latest_version: "1" },
+      { name: "tool", latest_version: "2" },
+    ],
+    now,
+  );
+  assert.deepEqual(batches, [1, 1]);
+  assert.deepEqual(result, {
+    upserted: 1,
+    failedTools: [{ name: "tool", error: "Replay failed" }],
+  });
+  assert.equal(
+    sqlite.prepare("SELECT latest_version FROM tools").get()?.latest_version,
+    "2",
+  );
+});
+
+test("a null entry reports a missing name without dropping its neighbors", async (t) => {
+  const { db, sqlite, batches } = catalogDb();
+  t.after(() => sqlite.close());
+  assert.deepEqual(
+    await upsertCatalogTools(db, [{ name: "a" }, null, { name: "b" }], now),
+    {
+      upserted: 2,
+      failedTools: [{ name: "(unnamed)", error: "Missing name" }],
+    },
+  );
+  assert.deepEqual(batches, [2]);
 });

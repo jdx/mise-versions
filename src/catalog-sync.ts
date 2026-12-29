@@ -115,18 +115,29 @@ function toolStatement(db: D1Database, tool: ToolMetadata, now: string) {
 
 export async function upsertCatalogTools(
   db: D1Database,
-  tools: ToolMetadata[],
+  tools: (ToolMetadata | null)[],
   now: string,
 ) {
   const failedTools: Array<{ name: string; error: string }> = [];
   let upserted = 0;
 
-  for (let i = 0; i < tools.length; i += UPSERT_BATCH_SIZE) {
-    const batch = tools.slice(i, i + UPSERT_BATCH_SIZE).filter((tool) => {
-      if (tool.name) return true;
-      failedTools.push({ name: "(unnamed)", error: "Missing name" });
-      return false;
-    });
+  for (let start = 0; start < tools.length;) {
+    const batch: ToolMetadata[] = [];
+    const names = new Set<string>();
+    let end = start;
+    for (; end < tools.length && end - start < UPSERT_BATCH_SIZE; end++) {
+      const tool = tools[end];
+      if (typeof tool?.name !== "string" || !tool.name) {
+        failedTools.push({ name: "(unnamed)", error: "Missing name" });
+        continue;
+      }
+      // Finish all retries of an earlier value before sending a later
+      // value for the same name, even when a batch response is lost.
+      if (names.has(tool.name)) break;
+      names.add(tool.name);
+      batch.push(tool);
+    }
+    start = end;
     if (!batch.length) continue;
 
     try {
@@ -136,7 +147,9 @@ export async function upsertCatalogTools(
       // D1 rolls back the batch on a statement error. Replay only this
       // batch in order to isolate bad rows. The same name-based upserts
       // and timestamp also make replay safe if the response was lost.
-      console.warn(`Retrying catalog batch at offset ${i} one tool at a time`);
+      console.warn(
+        `Retrying ${batch.length} catalog upserts one tool at a time`,
+      );
       for (const tool of batch) {
         try {
           await toolStatement(db, tool, now).run();
