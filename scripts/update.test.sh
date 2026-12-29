@@ -363,6 +363,7 @@ test_json_generation_errors_are_reported
 # produces the TOML. On repos with very large `/releases` responses (openai/codex,
 # ggml-org/llama.cpp) two listings exceeded the 60s per-tool timeout and the tool
 # stopped being updated at all. jdx/mise#12543
+MEASURE_FETCH_FUNCTION=$(sed -n '/^measure_fetch() {/,/^}/p' scripts/update.sh)
 run_fetch_with_stubbed_listings() {
 	local json_body="$1"
 	local json_exit="${2:-0}"
@@ -382,8 +383,6 @@ run_fetch_with_stubbed_listings() {
 		NEEDS_PLAIN_TEXT_FALLBACK=2
 		# shellcheck disable=SC2329
 		get_github_token() { echo "tok tok-id"; }
-		# shellcheck disable=SC2329
-		mise() { echo "GitHub rate limit: 5000"; }
 		# shellcheck disable=SC2329
 		log_info() { :; }
 		# shellcheck disable=SC2329
@@ -416,6 +415,9 @@ run_fetch_with_stubbed_listings() {
 		# shellcheck disable=SC2329
 		generate_toml_from_plain_text() { return 0; }
 
+		# shellcheck disable=SC2034
+		STATS_DIR="$test_root"
+		eval "$MEASURE_FETCH_FUNCTION"
 		eval "$FETCH_FUNCTION"
 		fetch tool-under-test >/dev/null 2>&1
 
@@ -431,6 +433,10 @@ test_successful_json_listing_skips_the_plain_text_listing() {
 
 	assert_equals "1 fetched" "$(run_fetch_with_stubbed_listings '[{"version":"1.0.0"}]')" \
 		"A usable JSON listing costs exactly one upstream listing"
+	local timings="$TEMP_DIR/fetch_listings/fetch_times"
+	assert_equals "checkout json_listing json_toml" "$(cut -d' ' -f1 "$timings" | paste -sd ' ' -)" \
+		"Each completed phase is timed once"
+	assert_equals "" "$(grep -F tok "$timings" || true)" "Phase timings contain no token or token ID"
 }
 test_successful_json_listing_skips_the_plain_text_listing
 
@@ -440,6 +446,8 @@ test_unusable_json_listing_falls_back_to_the_plain_text_listing() {
 
 	assert_equals "2 fetched" "$(run_fetch_with_stubbed_listings '[]')" \
 		"An unusable JSON listing still collects the plain-text listing"
+	assert_equals "fallback_listing fallback_toml" "$(tail -2 "$TEMP_DIR/fetch_listings/fetch_times" | cut -d' ' -f1 | paste -sd ' ' -)" \
+		"Fallback listing and TOML generation are timed separately"
 }
 test_unusable_json_listing_falls_back_to_the_plain_text_listing
 
@@ -500,7 +508,7 @@ run_handle_rate_limit_failure() {
 		echo "HTTP 403 Forbidden" >"$stderr_file"
 
 		eval "$RATE_LIMIT_FUNCTION"
-		handle_rate_limit_failure tool-under-test 1 tok-id 0 "" "$stderr_file"
+		handle_rate_limit_failure tool-under-test 1 tok-id "$stderr_file"
 		echo "$?"
 	)
 }
@@ -529,7 +537,7 @@ test_unrecognized_failure_is_not_consumed() {
 		RESULTS_DIR="$test_root/results"
 		echo "500 Internal Server Error" >"$test_root/stderr"
 		eval "$RATE_LIMIT_FUNCTION"
-		handle_rate_limit_failure tool-under-test 1 tok-id 5000 "" "$test_root/stderr"
+		handle_rate_limit_failure tool-under-test 1 tok-id "$test_root/stderr"
 		echo "$?"
 	)
 

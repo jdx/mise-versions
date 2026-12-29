@@ -20,6 +20,7 @@ export TOKEN_POOL_SECRET="${TOKEN_POOL_SECRET:?checkout key required}"
 # ============================================================================
 
 LOG_LEVEL="${LOG_LEVEL:-INFO}"
+PARALLEL_FETCHES="${PARALLEL_FETCHES:-10}"
 
 # Get log level priority (works in subshells without associative arrays)
 get_log_priority() {
@@ -157,9 +158,20 @@ done
 : >"$STATS_DIR/json_metadata_fallback_tools_list"
 : >"$STATS_DIR/fallback_new_versions_list"
 : >"$STATS_DIR/summary_generated"
+: >"$STATS_DIR/fetch_times"
 START_TIME=$(date +%s)
 echo "$START_TIME" >"$STATS_DIR/start_time"
 SUMMARY_LIST_LIMIT="${SUMMARY_LIST_LIMIT:-50}"
+
+# Preserve stdout (checkout returns a credential) and the command's status.
+# Only fixed phase names and timestamps go to the shared timing file.
+measure_fetch() {
+	local phase="$1" started="${EPOCHREALTIME:-$SECONDS}" rc=0
+	shift
+	"$@" || rc=$?
+	printf '%s %s %s\n' "$phase" "$started" "${EPOCHREALTIME:-$SECONDS}" >>"$STATS_DIR/fetch_times"
+	return "$rc"
+}
 
 # Atomic increment — appends a single byte to the counter file.
 increment_stat() {
@@ -299,7 +311,7 @@ generate_summary() {
 	commit_hash=$(git rev-parse HEAD 2>/dev/null || echo "main")
 	local fallback_new_versions_count
 	fallback_new_versions_count=$(count_list_items "fallback_new_versions_list")
-	local parallel_fetches="${PARALLEL_FETCHES:-8}"
+	local parallel_fetches="$PARALLEL_FETCHES"
 	local tools_checked
 	tools_checked=$(get_stat "total_tools_checked")
 	local average_processing_time
@@ -336,9 +348,34 @@ generate_summary() {
 | Failed | $(get_stat "total_tools_failed") |
 | No Versions | $(get_stat "total_tools_no_versions") |
 | Duration | ${duration_minutes}m ${duration_seconds}s |
+| Rate limits reported | $(get_stat "total_rate_limits_hit") |
 | Parallel Workers | ${parallel_fetches} |
 | Processing Speed | ${average_processing_time} average ${processing_speed_detail} |
 | Mise Version | ${CUR_MISE_VERSION:-not set} |
+
+## Fetch timings
+
+| Phase | Wall seconds |
+|-------|-------------:|
+| Setup | ${setup_seconds:-$((SECONDS - phase_start))} |
+| Cleanup | ${cleanup_seconds:-0} |
+| Parallel fetch | ${fetch_seconds:-0} |
+| Aggregation and commit | ${aggregation_seconds:-0} |
+
+Worker times include completed attempts and overlap across workers.
+
+| Phase | Calls | Total worker seconds | Mean ms | Max ms |
+|-------|------:|---------------------:|--------:|-------:|
+$(awk 'NF == 3 {
+	ms = ($3 - $2) * 1000
+	count[$1]++
+	total[$1] += ms
+	if (ms > max[$1]) max[$1] = ms
+}
+END {
+	for (phase in count)
+		printf "| %s | %d | %.1f | %.0f | %.0f |\n", phase, count[phase], total[phase]/1000, total[phase]/count[phase], max[phase]
+}' "$STATS_DIR/fetch_times" | sort)
 
 ## 🧪 Metadata Quality
 
@@ -367,7 +404,6 @@ SUMMARY_EOF
 # Function to mark a token as rate-limited
 mark_token_rate_limited() {
 	local token_id="$1"
-	local reset_time="${2:-}"
 
 	if [ -z "$TOKEN_MANAGER_URL" ] || [ -z "$TOKEN_MANAGER_SECRET" ]; then
 		return
@@ -377,7 +413,7 @@ mark_token_rate_limited() {
 
 	# Mark token as rate-limited asynchronously
 	{
-		node scripts/github-token.js mark-rate-limited "$token_id" "$reset_time" || true
+		node scripts/github-token.js mark-rate-limited "$token_id" || true
 	} &
 }
 
@@ -589,26 +625,20 @@ docker_ls_remote() {
 #
 # Returns 0 when the failure was consumed (the tool's status file has been
 # written, possibly by a retry) and 1 when this was not a rate limit, leaving the
-# caller to decide. Removes $6 (the stderr file) only when it consumes it.
+# caller to decide. Removes $4 (the stderr file) only when it consumes it.
 handle_rate_limit_failure() {
 	local tool="$1"
 	local attempt="$2"
 	local token_id="$3"
-	local remaining="$4"
-	local rate_limit_info="$5"
-	local stderr_file="$6"
+	local stderr_file="$4"
 	local status_file="$RESULTS_DIR/$tool.status"
 
 	grep -q "403 Forbidden" "$stderr_file" || return 1
 
-	local reset_time=""
-	if [ "$remaining" == "0" ]; then
-		reset_time=$(echo "$rate_limit_info" | grep -oP 'resets at \K\S+ \S+' || echo "")
-	fi
-	mark_token_rate_limited "$token_id" "$reset_time"
+	mark_token_rate_limited "$token_id"
 	rm -f "$stderr_file"
 
-	# Cap retries so 8 parallel workers can't chain-exhaust the token
+	# Cap retries so parallel workers can't chain-exhaust the token
 	# pool in milliseconds when everyone hits rate limits at once.
 	if [ "$attempt" -lt "$FETCH_MAX_ATTEMPTS" ]; then
 		log_warn "Rate limited, retrying with new token" "tool=$tool" "token_id=$token_id" "attempt=$attempt"
@@ -649,31 +679,19 @@ fetch() {
 
 	# Get a fresh token for this fetch operation
 	local token_info
-	if ! token_info=$(get_github_token); then
+	if ! token_info=$(measure_fetch checkout get_github_token); then
 		log_warn "No tokens available, skipping" "tool=$tool"
 		echo "failed" >"$status_file"
 		return 1
 	fi
-	local token
-	local token_id
-
-	# Parse token and token_id from the response
-	if [[ "$token_info" == *" "* ]]; then
-		token=$(echo "$token_info" | cut -d' ' -f1)
-		token_id=$(echo "$token_info" | cut -d' ' -f2)
-	else
+	local token token_id
+	read -r token token_id <<<"$token_info"
+	if [[ -z "$token" || -z "$token_id" ]]; then
 		log_error "No valid token received, skipping" "tool=$tool"
 		echo "failed" >"$status_file"
 		return 1
 	fi
 
-	local rate_limit_info
-	rate_limit_info=$(GITHUB_TOKEN="$token" mise x -- wait-for-gh-rate-limit 2>&1 || echo "")
-	local remaining
-	remaining=$(echo "$rate_limit_info" | grep -oP 'GitHub rate limit: \K[0-9]+' || echo "5000")
-	if [ "$remaining" -lt 1000 ]; then
-		log_warn "GitHub rate limit low" "remaining=$remaining" "tool=$tool"
-	fi
 	log_info "Fetching versions" "tool=$tool"
 
 	# Create a temporary file to capture stderr and check for rate limiting.
@@ -686,14 +704,14 @@ fetch() {
 	# published catalog complete regardless of the runner's configured cutoff.
 	local json_file json_status=0
 	json_file=$(mktemp)
-	if docker_ls_remote "$tool" "$token" "$stderr_file" "$json_file" \
+	if measure_fetch json_listing docker_ls_remote "$tool" "$token" "$stderr_file" "$json_file" \
 		--prerelease --json --no-versions-host --strict-metadata; then
 		rm -f "$stderr_file"
-		generate_toml_from_json "$tool" "$json_file" || json_status=$?
+		measure_fetch json_toml generate_toml_from_json "$tool" "$json_file" || json_status=$?
 	else
 		log_error "Failed to fetch version metadata" "tool=$tool"
 		cat "$stderr_file" >&2
-		if handle_rate_limit_failure "$tool" "$attempt" "$token_id" "$remaining" "$rate_limit_info" "$stderr_file"; then
+		if handle_rate_limit_failure "$tool" "$attempt" "$token_id" "$stderr_file"; then
 			rm -f "$json_file"
 			return
 		fi
@@ -729,11 +747,11 @@ fetch() {
 	increment_stat "total_json_metadata_fallbacks"
 	add_to_list "json_metadata_fallback_tools_list" "$tool"
 	stderr_file=$(mktemp)
-	if ! docker_ls_remote "$tool" "$token" "$stderr_file" "docs/$tool"; then
+	if ! measure_fetch fallback_listing docker_ls_remote "$tool" "$token" "$stderr_file" "docs/$tool"; then
 		rm -f "docs/$tool"
 		log_error "Failed to fetch versions" "tool=$tool"
 		cat "$stderr_file" >&2
-		handle_rate_limit_failure "$tool" "$attempt" "$token_id" "$remaining" "$rate_limit_info" "$stderr_file" || {
+		handle_rate_limit_failure "$tool" "$attempt" "$token_id" "$stderr_file" || {
 			rm -f "$stderr_file"
 			echo "failed" >"$status_file"
 		}
@@ -768,7 +786,7 @@ fetch() {
 		;;
 	esac
 
-	if ! generate_toml_from_plain_text "$tool"; then
+	if ! measure_fetch fallback_toml generate_toml_from_plain_text "$tool"; then
 		rm -f "docs/$tool"
 		echo "failed" >"$status_file"
 		return 1
@@ -856,6 +874,7 @@ pull_mise_image() {
 }
 
 # Setup token management before starting
+phase_start=$SECONDS
 if setup_token_management; then
 	log_group_start "Initialization"
 
@@ -884,6 +903,8 @@ if setup_token_management; then
 
 	log_group_end
 
+	setup_seconds=$((SECONDS - phase_start))
+	phase_start=$SECONDS
 	log_group_start "Processing Tools"
 
 	# Cleanup old tools that are no longer in the registry
@@ -920,10 +941,11 @@ if setup_token_management; then
 		: >"$RESULTS_DIR/$t.status"
 	done <<<"$tools"
 
-	PARALLEL_FETCHES="${PARALLEL_FETCHES:-8}"
+	cleanup_seconds=$((SECONDS - phase_start))
+	phase_start=$SECONDS
 	log_info "Fetching tools in parallel" "workers=$PARALLEL_FETCHES" "tools=$total_tools"
 
-	export -f fetch run_fetch fetch_timeout get_github_token mark_token_rate_limited docker_ls_remote handle_rate_limit_failure generate_toml_from_json generate_toml_from_plain_text collect_fallback_new_versions record_fallback_new_versions toml_has_versions increment_stat get_stat add_to_list set_stat
+	export -f measure_fetch fetch run_fetch fetch_timeout get_github_token mark_token_rate_limited docker_ls_remote handle_rate_limit_failure generate_toml_from_json generate_toml_from_plain_text collect_fallback_new_versions record_fallback_new_versions toml_has_versions increment_stat get_stat add_to_list set_stat
 	export -f log log_debug log_info log_warn log_error should_log log_timestamp get_log_priority
 	export STATS_DIR LOG_LEVEL
 
@@ -938,6 +960,8 @@ if setup_token_management; then
 
 	log_group_end
 
+	fetch_seconds=$((SECONDS - phase_start))
+	phase_start=$SECONDS
 	log_group_start "Aggregating Results"
 
 	# Count status outcomes from worker output. Empty status files indicate
@@ -1015,6 +1039,7 @@ if setup_token_management; then
 	# add_to_list already writes one tool per line; just drop any blanks.
 	grep -v '^$' "$STATS_DIR/updated_tools_list" >updated_tools.txt 2>/dev/null || : >updated_tools.txt
 	updated_count=$(wc -l <updated_tools.txt | tr -d ' ')
+	aggregation_seconds=$((SECONDS - phase_start))
 	log_info "Updated tools saved" "file=updated_tools.txt" "count=$updated_count"
 else
 	log_error "Token management setup failed"
