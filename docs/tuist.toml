@@ -1667,6 +1667,7 @@
 "4.222.0-canary.48" = { created_at = 2026-12-27T14:17:57.000Z, release_url = "https://github.com/tuist/tuist/releases/tag/4.222.0-canary.48", prerelease = true }
 "4.222.0-rc.1" = { created_at = 2026-12-28T07:21:58.000Z, release_url = "https://github.com/tuist/tuist/releases/tag/4.222.0-rc.1", prerelease = true }
 "4.222.0-rc.2" = { created_at = 2026-12-29T13:06:08.000Z, release_url = "https://github.com/tuist/tuist/releases/tag/4.222.0-rc.2", prerelease = true }
+"4.222.0-rc.3" = { created_at = 2026-12-29T17:44:37.000Z, release_url = "https://github.com/tuist/tuist/releases/tag/4.222.0-rc.3", prerelease = true }
 "4.223.0-canary.1" = { created_at = 2026-12-28T08:33:14.000Z, release_url = "https://github.com/tuist/tuist/releases/tag/4.223.0-canary.1", prerelease = true }
 "4.223.0-canary.2" = { created_at = 2026-12-28T09:45:37.000Z, release_url = "https://github.com/tuist/tuist/releases/tag/4.223.0-canary.2", prerelease = true }
 "4.223.0-canary.3" = { created_at = 2026-12-28T17:58:46.000Z, release_url = "https://github.com/tuist/tuist/releases/tag/4.223.0-canary.3", prerelease = true }
