@@ -25,7 +25,7 @@ This repository tracks tool updates through git history analysis. The chart belo
 
 _Timeline showing the number of tools updated each day over the last 30 days_
 
-## Worker credentials and rollout
+## Worker credentials
 
 | Worker secret       | mise-versions Actions secret | Use                                                                               |
 | ------------------- | ---------------------------- | --------------------------------------------------------------------------------- |
@@ -56,21 +56,8 @@ downstream repositories. Keep all four out of jobs that run PR code.
 The checkout route fails closed when its key is absent or matches the admin
 key. It never accepts the admin key as a fallback.
 
-For the initial cutover, merging to main can deploy the Worker automatically.
-
-1. Before merging, provision the two new bindings on the Worker and in
-   mise-versions Actions. Coordinate the analytics key change at a UTC day
-   boundary. A fresh key changes historical user identifiers, so counts across
-   that boundary can include the same user twice. Reprocess overlapping
-   Logpush windows where source logs are available.
-2. Pause scheduled consumers during deployment and drain old runs. Remove the
-   old shared key from downstream CI. Migrate trusted checkout callers to
-   the checkout key only. Callers without it must tolerate unavailable checkout.
-3. Deploy the Worker and matching workflows together. Rotate the admin key
-   on the Worker and in mise-versions Actions before resuming jobs. Check the
-   next update, sync and analytics runs for authorization errors.
-4. If checkout fails, pause dependent jobs and correct the matching bindings.
-   Do not restore the old shared credential or use it as a fallback.
+Rotating the analytics key changes user identifiers. Keep it stable across
+admin rotations so counts spanning a rotation do not double-count users.
 
 ## Token pool observability
 
