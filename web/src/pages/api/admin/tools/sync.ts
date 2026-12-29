@@ -47,15 +47,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
   let errors = failedTools.length;
   let deleted = 0;
 
-  // An unnamed row could be any existing tool. Keep valid upserts, but
-  // only infer deletions from a catalog where every name is known.
-  const incomingToolsSet = new Set<string>();
-  const complete = body.tools.every((tool) => {
-    if (typeof tool?.name !== "string" || !tool.name) return false;
-    incomingToolsSet.add(tool.name);
-    return true;
-  });
-
   // Fetch existing tools to identify deletions (payload must be complete list)
   let existingTools: ExistingTool[] = [];
   try {
@@ -75,19 +66,20 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const {
     remove: toolsToDelete,
+    incomingCount,
     catalogSize,
     minExpected,
     safe,
-  } = planCatalogRemovals(existingTools, incomingToolsSet);
+  } = planCatalogRemovals(existingTools, body.tools);
+
+  if (!safe) {
+    const msg = `Safety check failed: Incoming payload has ${incomingCount} tools but expected at least ${minExpected} (80% of ${catalogSize} existing). Aborting deletion.`;
+    console.error(msg);
+    return errorResponse(msg, 400);
+  }
 
   // Delete tools in batches
-  if (complete && toolsToDelete.length > 0) {
-    if (!safe) {
-      const msg = `Safety check failed: Incoming payload has ${incomingToolsSet.size} tools but expected at least ${minExpected} (80% of ${catalogSize} existing). Aborting deletion.`;
-      console.error(msg);
-      return errorResponse(msg, 400);
-    }
-
+  if (toolsToDelete.length > 0) {
     console.log(
       `Found ${toolsToDelete.length} tools to delete: ${toolsToDelete.join(", ")}`,
     );

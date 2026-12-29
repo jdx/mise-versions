@@ -27,7 +27,7 @@ const names = (list: ExistingTool[]) => new Set(list.map((tool) => tool.name));
 test("rows no sync wrote are removed and never block a complete sync", () => {
   const catalog = tools("tool", 100, true);
   const other = tools("other", 1000, false);
-  const plan = planCatalogRemovals([...catalog, ...other], names(catalog));
+  const plan = planCatalogRemovals([...catalog, ...other], catalog);
   assert.equal(plan.catalogSize, 100);
   assert.equal(plan.safe, true);
   assert.deepEqual(new Set(plan.remove), names(other));
@@ -35,11 +35,8 @@ test("rows no sync wrote are removed and never block a complete sync", () => {
 
 test("a payload with less than 80% of the catalog removes nothing", () => {
   const catalog = tools("tool", 100, true);
-  assert.equal(
-    planCatalogRemovals(catalog, names(catalog.slice(0, 79))).safe,
-    false,
-  );
-  const plan = planCatalogRemovals(catalog, names(catalog.slice(0, 80)));
+  assert.equal(planCatalogRemovals(catalog, catalog.slice(0, 79)).safe, false);
+  const plan = planCatalogRemovals(catalog, catalog.slice(0, 80));
   assert.equal(plan.safe, true);
   assert.equal(plan.remove.length, 20);
 });
@@ -47,9 +44,24 @@ test("a payload with less than 80% of the catalog removes nothing", () => {
 test("tools only the versions sync added count toward the 80%", () => {
   const listed = tools("tool", 10, true);
   const versioned = tools("versioned", 100, false, 1);
-  const plan = planCatalogRemovals([...listed, ...versioned], names(listed));
+  const plan = planCatalogRemovals([...listed, ...versioned], listed);
   assert.equal(plan.catalogSize, 110);
   assert.equal(plan.safe, false);
+});
+
+test("unnamed entries suppress deletion without bypassing the size check", () => {
+  const existing = tools("tool", 100, true);
+  for (const count of [10, 80]) {
+    const plan = planCatalogRemovals(existing, [
+      null,
+      ...existing.slice(0, count),
+      existing[0],
+      { name: "" },
+    ]);
+    assert.equal(plan.incomingCount, count);
+    assert.equal(plan.safe, count === 80);
+    assert.deepEqual(plan.remove, []);
+  }
 });
 
 // Exercise the production SQL, including rollback on a constraint violation.

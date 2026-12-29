@@ -12,13 +12,14 @@ export interface ExistingTool {
 }
 
 export interface CatalogRemovals {
-  /** Tools the sync does not list. */
+  incomingCount: number;
+  /** Only a complete catalog above the size threshold may remove tools. */
   remove: string[];
   /** How many tools the catalog and versions syncs put there. */
   catalogSize: number;
   /** The fewest tools the sync may list for `remove` to be trusted. */
   minExpected: number;
-  /** Whether the sync lists enough of the catalog to remove `remove`. */
+  /** Whether the payload passed the size check. */
   safe: boolean;
 }
 
@@ -30,19 +31,32 @@ export interface CatalogRemovals {
  */
 export function planCatalogRemovals(
   existing: ExistingTool[],
-  incoming: ReadonlySet<string>,
+  tools: readonly (ToolMetadata | null)[],
 ): CatalogRemovals {
+  // An unnamed row could represent any existing tool. Suppress deletions,
+  // but count every valid name so truncated payloads still fail the sync.
+  const incoming = new Set<string>();
+  let complete = true;
+  for (const tool of tools) {
+    if (hasToolName(tool)) incoming.add(tool.name);
+    else complete = false;
+  }
   const catalogSize = existing.filter(
     (tool) => tool.metadata_updated_at !== null || tool.has_versions !== 0,
   ).length;
   const minExpected = Math.floor(catalogSize * MIN_CATALOG_SHARE);
+  const safe = incoming.size >= minExpected;
   return {
-    remove: existing
-      .map((tool) => tool.name)
-      .filter((name) => !incoming.has(name)),
+    incomingCount: incoming.size,
+    remove:
+      complete && safe
+        ? existing
+            .map((tool) => tool.name)
+            .filter((name) => !incoming.has(name))
+        : [],
     catalogSize,
     minExpected,
-    safe: incoming.size >= minExpected,
+    safe,
   };
 }
 
@@ -62,6 +76,10 @@ export interface ToolMetadata {
   security?: string[];
   package_urls?: Record<string, string>;
   aqua_link?: string;
+}
+
+function hasToolName(tool: ToolMetadata | null): tool is ToolMetadata {
+  return typeof tool?.name === "string" && tool.name.length > 0;
 }
 
 const UPSERT_BATCH_SIZE = 50;
@@ -127,7 +145,7 @@ export async function upsertCatalogTools(
     let end = start;
     for (; end < tools.length && end - start < UPSERT_BATCH_SIZE; end++) {
       const tool = tools[end];
-      if (typeof tool?.name !== "string" || !tool.name) {
+      if (!hasToolName(tool)) {
         failedTools.push({ name: "(unnamed)", error: "Missing name" });
         continue;
       }
