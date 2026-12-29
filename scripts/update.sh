@@ -357,7 +357,7 @@ generate_summary() {
 
 | Phase | Wall seconds |
 |-------|-------------:|
-| Setup | ${setup_seconds:-0} |
+| Setup | ${setup_seconds:-$((SECONDS - phase_start))} |
 | Cleanup | ${cleanup_seconds:-0} |
 | Parallel fetch | ${fetch_seconds:-0} |
 | Aggregation and commit | ${aggregation_seconds:-0} |
