@@ -15,13 +15,16 @@ permissions: {}
 
 jobs:
   update:
-    # A comment edit runs only when a person ticked the box in a comment by the
-    # pull request's author. mise checks the box and the pull request again.
+    # A comment edit runs only when a person ticked the box in a comment by
+    # jdx-aube-lock[bot] (user 307251117), which opens these pull requests, on one
+    # of its own. Only people with write access can edit its comments. mise checks
+    # the box and the pull request again.
     if: >-
       github.repository == 'jdx/mise-versions' && github.ref == 'refs/heads/main' &&
       (github.event_name != 'issue_comment' || (
         github.event.issue.pull_request &&
-        github.event.comment.user.id == github.event.issue.user.id &&
+        github.event.issue.user.id == 307251117 &&
+        github.event.comment.user.id == 307251117 &&
         github.event.sender.type != 'Bot' &&
         github.event.changes.body &&
         contains(github.event.comment.body, '- [x] <!-- mise rebase -->') &&
