@@ -26,8 +26,6 @@ on:
         required: true
       CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN:
         required: true
-      CLOUDFLARE_ACCOUNT_ID:
-        required: true
       RESEND_API_KEY:
         required: false
       MISE_GITHUB_TOKEN:
@@ -85,7 +83,7 @@ jobs:
       - name: Copy python-precompiled lists into static assets
         run: node scripts/fetch-python-precompiled-assets.js web/.cloudflare/output/v1/workers/default/assets/data web/.cloudflare/output/v1/workers/default/assets/tools
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID: ${{ secrets.PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID }}
           PYTHON_PRECOMPILED_R2_SECRET_ACCESS_KEY: ${{ secrets.PYTHON_PRECOMPILED_R2_SECRET_ACCESS_KEY }}
 
@@ -123,7 +121,7 @@ jobs:
         run: bash scripts/deploy-worker.sh
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
       # Only now are the baked lists live: tell the Worker, so its refresher
       # dispatches deploys only for changes after them.
@@ -142,7 +140,7 @@ jobs:
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Configure GitHub Actions dispatcher secret
         run: |
@@ -154,7 +152,7 @@ jobs:
         env:
           GITHUB_ACTIONS_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Run database migrations
         run: node scripts/migrate.js run
