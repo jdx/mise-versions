@@ -27,6 +27,11 @@ _Timeline showing the number of tools updated each day over the last 30 days_
 
 ## Worker credentials
 
+Merging to `main` can deploy the Worker automatically. Before merging, set
+`TOKEN_POOL_SECRET` and `IP_HASH_SECRET` on the Worker and in the GitHub
+Actions `production` environment. Each secret must match its counterpart.
+The deploy workflow does not copy these values to Cloudflare.
+
 | Worker secret       | mise-versions Actions secret | Use                                                                               |
 | ------------------- | ---------------------------- | --------------------------------------------------------------------------------- |
 | `TOKEN_POOL_SECRET` | `TOKEN_POOL_SECRET`          | Only `GET /api/token`. Treat it like the credentials it can retrieve.             |
