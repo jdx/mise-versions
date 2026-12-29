@@ -36,7 +36,20 @@ _Timeline showing the number of tools updated each day over the last 30 days_
 
 Store these Actions secrets in the `production` environment restricted to
 the `main` branch. Remove repository-level copies after migration. The
-reusable deploy job reads its admin key directly from the environment.
+Python workflow explicitly passes the secret names required by the reusable
+deploy job, which gets their values from the environment.
+
+Two other production secrets authorize Cloudflare operations in deploy jobs.
+
+- `CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN` needs Workers Editor on the
+  existing `mise-versions` Worker only. Treat this as access to its runtime
+  secrets and data, since it can publish code that reads them.
+- `CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN` needs Snippets Edit and Zone Read
+  on `jdx.dev` only. This permits edits to other snippets on the same zone.
+
+CI uploads and activates the built Worker version. It leaves existing domains
+and schedules in place. Apply changes to those triggers separately with a
+suitably authorized operator and keep `web/cloudflare.config.ts` in sync.
 
 Use independent random values. Keep the admin and analytics keys out of
 downstream repositories. Keep all four out of jobs that run PR code.

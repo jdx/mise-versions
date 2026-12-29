@@ -10,6 +10,7 @@ on:
       - "src/**"
       - "snippets/**"
       - "scripts/deploy-snippet.js"
+      - "scripts/deploy-worker.sh"
       - "package.json"
       - "aube-lock.yaml"
       - ".config/aube/config.toml"
@@ -19,7 +20,11 @@ on:
   # the static /data/*.gz copies pick up the uploaded bytes.
   workflow_call:
     secrets:
-      CLOUDFLARE_API_TOKEN:
+      TOKEN_MANAGER_SECRET:
+        required: true
+      CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN:
+        required: true
+      CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN:
         required: true
       CLOUDFLARE_ACCOUNT_ID:
         required: true
@@ -63,7 +68,7 @@ jobs:
         if: vars.MIRROR_SNIPPET == 'off'
         run: node scripts/deploy-snippet.js --remove
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN }}
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
@@ -115,23 +120,9 @@ jobs:
           key: github-versions-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Deploy to Cloudflare Workers
-        run: |
-          for attempt in 1 2 3; do
-            if aube --dir web exec cf deploy --prebuilt; then
-              exit 0
-            fi
-
-            if [ "$attempt" -eq 3 ]; then
-              echo "::error::Cloudflare deployment failed after $attempt attempts"
-              exit 1
-            fi
-
-            delay=$((attempt * 15))
-            echo "::warning::Cloudflare deployment attempt $attempt failed; retrying in ${delay}s"
-            sleep "$delay"
-          done
+        run: bash scripts/deploy-worker.sh
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # Only now are the baked lists live: tell the Worker, so its refresher
@@ -150,7 +141,7 @@ jobs:
           printf '%s' "$RESEND_API_KEY" | aube exec wrangler secret put RESEND_API_KEY --name mise-versions
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Configure GitHub Actions dispatcher secret
@@ -162,7 +153,7 @@ jobs:
           printf '%s' "$GITHUB_ACTIONS_TOKEN" | aube exec wrangler secret put GITHUB_ACTIONS_TOKEN --name mise-versions
         env:
           GITHUB_ACTIONS_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Run database migrations
@@ -178,7 +169,7 @@ jobs:
         if: vars.MIRROR_SNIPPET != 'off'
         run: |
           if ! node scripts/deploy-snippet.js; then
-            echo "::warning::The GitHub mirror snippet was not updated. CLOUDFLARE_API_TOKEN needs Zone > Snippets > Edit and Zone > Zone > Read on jdx.dev."
+            echo "::warning::The GitHub mirror snippet was not updated. CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN needs Zone > Snippets > Edit and Zone > Zone > Read on jdx.dev."
           fi
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN }}

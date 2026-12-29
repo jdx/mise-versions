@@ -40,7 +40,10 @@ jobs:
       contents: read
     uses: ./.github/workflows/deploy.yml
     secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Pass environment secret names explicitly for the called production job.
+      TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
+      CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
+      CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       MISE_GITHUB_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
