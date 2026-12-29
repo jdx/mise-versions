@@ -546,6 +546,87 @@ test("release list mirror fetches one page and drops drafts", () => {
   `);
 });
 
+test("a release list KV write failure keeps the fresh filtered page", () => {
+  runMirrorTest(`
+    import assert from "node:assert/strict";
+    import { getCachedGitHubReleaseList } from "./web/src/lib/github/mirror.ts";
+    const warnings = [];
+    console.warn = (...args) => warnings.push(args);
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests++;
+      return Response.json([
+        { tag_name: "fresh", draft: false },
+        { tag_name: "hidden", draft: true },
+      ]);
+    };
+    const stale = { cached_at: 0, data: { releases: [{ tag_name: "old" }] } };
+    for (const cached of [null, stale]) {
+      const env = {
+        DB: {},
+        GITHUB_CACHE: {
+          get: async () => cached,
+          put: async () => { throw new Error("private write details"); },
+        },
+      };
+      const result = await getCachedGitHubReleaseList(env, "Owner", "Repo", 1, "generation");
+      assert.equal(result.staleFallback, false);
+      assert.deepEqual(result.list.releases.map(r => r.tag_name), ["fresh"]);
+      assert.deepEqual(warnings.pop(), [{
+        message: "github_release_list_failure",
+        repository: "owner/repo",
+        page: 1,
+        failure: "kv_write",
+      }]);
+    }
+    assert.equal(requests, 2);
+  `);
+});
+
+test("release list errors record only safe fields and preserve stale and 404 policy", () => {
+  runMirrorTest(`
+    import assert from "node:assert/strict";
+    import { getCachedGitHubReleaseList, githubStatus } from "./web/src/lib/github/mirror.ts";
+    const errors = [];
+    console.error = (...args) => errors.push(args);
+    const env = { DB: {}, GITHUB_CACHE: { get: async () => null } };
+    const load = () => getCachedGitHubReleaseList(env, "Owner", "Repo", 1);
+    const check = (failure, upstream_status) => assert.deepEqual(errors.pop(), [{
+      message: "github_release_list_failure",
+      repository: "owner/repo",
+      page: 1,
+      failure,
+      upstream_status,
+    }]);
+
+    for (const [status, failure] of [
+      [429, "github_rate_limit"], [503, "github_http"], [200, "github_invalid_response"],
+    ]) {
+      globalThis.fetch = async () => new Response("private body", {
+        status, headers: { "x-private": "private header" },
+      });
+      await assert.rejects(load);
+      check(failure, status === 200 ? null : status);
+    }
+    globalThis.fetch = async () => { throw new Error("private network details"); };
+    await assert.rejects(load);
+    check("github_fetch", null);
+
+    env.GITHUB_CACHE.get = async () => { throw new Error("private read details"); };
+    await assert.rejects(load);
+    check("kv_read", null);
+
+    const data = { releases: [{ tag_name: "old" }] };
+    env.GITHUB_CACHE.get = async () => ({ cached_at: 0, data });
+    globalThis.fetch = async () => new Response(null, { status: 503 });
+    assert.deepEqual(await load(), { list: data, staleFallback: true });
+    globalThis.fetch = async () => new Response(null, { status: 404 });
+    await assert.rejects(load, error => githubStatus(error) === 404);
+    check("github_http", 404);
+    assert.deepEqual(errors, []);
+  `);
+});
+
 test("release list pages report the next page from the unfiltered size", () => {
   runMirrorTest(`
     import assert from "node:assert/strict";

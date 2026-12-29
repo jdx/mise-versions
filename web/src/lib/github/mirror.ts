@@ -1173,6 +1173,14 @@ export async function getCachedGitHubReleaseList(
   const untracked = page === 1 && !cacheGeneration;
   const backsOff = untracked && untrackedBacksOff(stars);
   let staleFallback = false;
+  // Never log the exception itself. It can include a response body,
+  // headers or a redirect URL. The repository already passed visibility.
+  const context = {
+    message: "github_release_list_failure",
+    repository: cacheRepository,
+    page,
+  };
+  let stage = "kv_read";
   const list = await getOrRefresh<GitHubReleaseListPage>({
     env,
     cacheKey: `github:releases:${cacheRepository}:${page}${generationSuffix}`,
@@ -1188,12 +1196,38 @@ export async function getCachedGitHubReleaseList(
           : untrackedFreshMs(entry)
         : freshMs),
     fingerprint: untracked ? jsonFingerprint : undefined,
-    fetcher: (token) => fetchGitHubReleaseList(owner, repo, page, token),
+    fetcher: async (token) => {
+      stage = "github_fetch";
+      const data = await fetchGitHubReleaseList(owner, repo, page, token);
+      stage = "cache_entry";
+      return data;
+    },
+    // The filtered page is usable even if KV rejects the write. Keep the
+    // regular edge TTL so a KV outage doesn't keep spending pool quota.
+    onCacheWriteError: () => {
+      console.warn({ ...context, failure: "kv_write" });
+    },
     expirationTtl: () => CACHE_TTL_SECONDS,
     useStaleOnError: releaseStaleFallbackAllowed,
     onStaleFallback: () => {
       staleFallback = true;
     },
+  }).catch((error: unknown) => {
+    let failure = stage;
+    if (error instanceof GitHubHttpError) {
+      failure = isRateLimited(error) ? "github_rate_limit" : "github_http";
+    } else if (
+      stage === "github_fetch" &&
+      (error instanceof SyntaxError || error instanceof GitHubError)
+    ) {
+      failure = "github_invalid_response";
+    }
+    console.error({
+      ...context,
+      failure,
+      upstream_status: error instanceof GitHubHttpError ? error.status : null,
+    });
+    throw error;
   });
   return { list, staleFallback };
 }
@@ -1305,6 +1339,7 @@ async function getOrRefresh<T>({
   onStaleFallback,
   onFetchError,
   onFreshEntry,
+  onCacheWriteError,
   beforeFetch,
   fingerprint,
 }: {
@@ -1323,6 +1358,8 @@ async function getOrRefresh<T>({
   useStaleOnError?: (error: unknown) => boolean;
   staleCacheKey?: string;
   onStaleFallback?: () => void;
+  /** Opt in to serving fresh data when KV fails to store it. */
+  onCacheWriteError?: () => void;
   /** Called with the `cached_at` of the entry served, unless it is stale. */
   onFreshEntry?: (cachedAt: number, entry: CacheEntry<T>) => void;
   onFetchError?: (
@@ -1388,8 +1425,14 @@ async function getOrRefresh<T>({
             Math.min(cached.unchanged_since ?? cached.cached_at, now)
           : now;
     }
-    await env.GITHUB_CACHE.put(cacheKey, JSON.stringify(entry), options);
-    // Only once stored: a failed write falls back to the entry read above.
+    const serialized = JSON.stringify(entry);
+    try {
+      await env.GITHUB_CACHE.put(cacheKey, serialized, options);
+    } catch (error) {
+      if (!onCacheWriteError) throw error;
+      onCacheWriteError();
+      return data;
+    }
     onFreshEntry?.(now, entry);
     return data;
   } catch (error) {
@@ -1971,10 +2014,10 @@ async function validateGitHubJsonResponse(
   url: string,
 ): Promise<Response> {
   if (response.status === 404) {
-    throw new GitHubError(404, "Not found", response.headers, url);
+    throw new GitHubHttpError(404, "Not found", response.headers, url);
   }
   if (!response.ok) {
-    throw new GitHubError(
+    throw new GitHubHttpError(
       response.status,
       await response.text(),
       response.headers,
@@ -2124,6 +2167,9 @@ export class GitHubError extends Error {
     super(message);
   }
 }
+
+/** Distinguish an HTTP response from a locally synthesized mirror status. */
+class GitHubHttpError extends GitHubError {}
 
 /** A release GitHub showed the pool as a draft; served as a 404. */
 class DraftReleaseError extends GitHubError {}
