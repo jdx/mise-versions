@@ -32,6 +32,10 @@ Merging to `main` can deploy the Worker automatically. Before merging, set
 Actions `production` environment. Each secret must match its counterpart.
 The deploy workflow does not copy these values to Cloudflare.
 
+At deployment, switch trusted checkout callers to `TOKEN_POOL_SECRET` and
+rotate the Worker's `API_SECRET` together with `production`'s `TOKEN_MANAGER_SECRET`.
+Until rotation, the old checkout key still grants admin access.
+
 | Worker secret       | mise-versions Actions secret | Use                                                                               |
 | ------------------- | ---------------------------- | --------------------------------------------------------------------------------- |
 | `TOKEN_POOL_SECRET` | `TOKEN_POOL_SECRET`          | Only `GET /api/token`. Treat it like the credentials it can retrieve.             |
@@ -61,8 +65,10 @@ downstream repositories. Keep all four out of jobs that run PR code.
 The checkout route fails closed when its key is absent or matches the admin
 key. It never accepts the admin key as a fallback.
 
-Rotating the analytics key changes user identifiers. Keep it stable across
-admin rotations so counts spanning a rotation do not double-count users.
+Keep `IP_HASH_SECRET` stable across admin rotations. Switching from the old
+shared key to a fresh analytics key can count the same user twice in a
+30-day Logpush window. Rebuild the affected daily user sets from retained
+logs with the new key, or flag mixed windows until all 30 days use it.
 
 ## Token pool observability
 
