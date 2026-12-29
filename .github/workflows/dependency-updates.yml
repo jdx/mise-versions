@@ -1,19 +1,36 @@
 name: dependency-updates
 
+# An issue_comment run holds the publishing key. It checks out main, never the
+# pull request's code, and mise refuses a pull request it did not open.
+# arbitre ignore=dangerous-triggers
 on:
   schedule:
     - cron: "21 13 * * 5"
   workflow_dispatch:
+  # Someone ticked the rebase box mise commented on an update pull request.
+  issue_comment:
+    types: [edited]
 
 permissions: {}
 
-concurrency:
-  group: dependency-updates
-  cancel-in-progress: false
-
 jobs:
   update:
-    if: github.repository == 'jdx/mise-versions' && github.ref == 'refs/heads/main'
+    # A comment edit runs only when a person ticked the box in a comment by the
+    # pull request's author. mise checks the box and the pull request again.
+    if: >-
+      github.repository == 'jdx/mise-versions' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'issue_comment' || (
+        github.event.issue.pull_request &&
+        github.event.comment.user.id == github.event.issue.user.id &&
+        github.event.sender.type != 'Bot' &&
+        github.event.changes.body &&
+        contains(github.event.comment.body, '- [x] <!-- mise rebase -->') &&
+        !contains(github.event.changes.body.from, '- [x] <!-- mise rebase -->')))
+    # On the job, so that a comment edit skipped above never joins the queue.
+    concurrency:
+      group: dependency-updates
+      cancel-in-progress: false
+      queue: max
     environment:
       name: dependency-updates
       deployment: false
@@ -24,6 +41,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # Rebasing needs the newest main, which can move while a run waits.
+          ref: main
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
@@ -44,7 +63,9 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write
-      - run: mise upgrade --pr
+      # REBASE is the pull request whose box was ticked, or empty to run every group.
+      - run: mise upgrade --pr ${REBASE:+--pr-rebase "$REBASE"}
         env:
+          REBASE: ${{ github.event_name == 'issue_comment' && github.event.issue.number || '' }}
           MISE_EXPERIMENTAL: "1"
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
