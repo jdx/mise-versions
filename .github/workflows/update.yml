@@ -31,6 +31,9 @@ env:
   MISE_PRERELEASES: "1"
 jobs:
   update:
+    environment:
+      name: production
+      deployment: false
     permissions:
       actions: write
       contents: write

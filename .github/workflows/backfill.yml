@@ -37,6 +37,9 @@ env:
 
 jobs:
   backfill:
+    environment:
+      name: production
+      deployment: false
     permissions:
       contents: write
     runs-on: ubuntu-latest

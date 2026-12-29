@@ -169,6 +169,9 @@ jobs:
   # for DAU/MAU, and the download rollups above add the logpush_daily_* beacon
   # installs from vars.LOGPUSH_CUTOVER_DATE on.
   logpush:
+    environment:
+      name: production
+      deployment: false
     if: (github.event_name == 'schedule' || github.event.inputs.task == 'refresh-logpush' || github.event.inputs.task == 'refresh-all' || github.event.inputs.task == '')
     # One Logpush rollup at a time across every entry point (schedule,
     # refresh-all, refresh-logpush): each day's tables are cleared and refilled

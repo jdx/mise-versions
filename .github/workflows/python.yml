@@ -6,7 +6,7 @@ on:
 
 concurrency:
   group: python-precompiled
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -16,6 +16,9 @@ env:
   DRY_RUN: 0
 jobs:
   update:
+    environment:
+      name: production
+      deployment: false
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -41,6 +44,5 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       MISE_GITHUB_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-      TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
       PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID: ${{ secrets.PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID }}
       PYTHON_PRECOMPILED_R2_SECRET_ACCESS_KEY: ${{ secrets.PYTHON_PRECOMPILED_R2_SECRET_ACCESS_KEY }}

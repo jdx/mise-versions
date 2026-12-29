@@ -34,6 +34,10 @@ _Timeline showing the number of tools updated each day over the last 30 days_
 | `IP_HASH_SECRET`    | `IP_HASH_SECRET`             | Stable analytics HMAC key shared by the Worker and Logpush maintenance.           |
 | `SESSION_SECRET`    | None                         | Worker session cookies.                                                           |
 
+Store these Actions secrets in the `production` environment restricted to
+the `main` branch. Remove repository-level copies after migration. The
+reusable deploy job reads its admin key directly from the environment.
+
 Use independent random values. Keep the admin and analytics keys out of
 downstream repositories. Keep all four out of jobs that run PR code.
 The checkout route fails closed when its key is absent or matches the admin

@@ -27,8 +27,6 @@ on:
         required: false
       MISE_GITHUB_TOKEN:
         required: true
-      TOKEN_MANAGER_SECRET:
-        required: true
       PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID:
         required: true
       PYTHON_PRECOMPILED_R2_SECRET_ACCESS_KEY:
@@ -46,6 +44,7 @@ concurrency:
 
 jobs:
   deploy:
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
