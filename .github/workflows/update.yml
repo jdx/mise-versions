@@ -15,8 +15,6 @@ concurrency:
 permissions: {}
 
 env:
-  GITHUB_API_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-  GH_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
   TOKEN_MANAGER_URL: https://mise-versions.jdx.dev
   DRY_RUN: 0
   # Disable mise's versions host: this workflow IS what populates it, so
@@ -33,6 +31,9 @@ env:
   MISE_PRERELEASES: "1"
 jobs:
   update:
+    environment:
+      name: production
+      deployment: false
     permissions:
       actions: write
       contents: write
@@ -50,6 +51,7 @@ jobs:
         env:
           PARALLEL_FETCHES: "8"
           TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
+          TOKEN_POOL_SECRET: ${{ secrets.TOKEN_POOL_SECRET }}
       - run: git checkout docs && git clean -df docs
       - name: Sync tools to D1
         run: node scripts/sync-to-d1.js
@@ -76,4 +78,6 @@ jobs:
           fi
       - name: Deploy refreshed static version files
         if: steps.push_versions.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy.yml --ref main

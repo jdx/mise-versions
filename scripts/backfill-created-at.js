@@ -10,7 +10,7 @@
  * Environment variables:
  *   GITHUB_TOKEN - GitHub token for API access
  *   TOKEN_MANAGER_URL - URL of token manager service
- *   TOKEN_MANAGER_SECRET - Secret for token manager
+ *   TOKEN_POOL_SECRET - Secret for token manager
  */
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "fs";
@@ -25,7 +25,7 @@ const COMMIT_INTERVAL = 100; // Commit every 100 tools
 // Get a random token from the token manager for each request
 async function getRandomToken() {
   const baseUrl = process.env.TOKEN_MANAGER_URL;
-  const secret = process.env.TOKEN_MANAGER_SECRET;
+  const secret = process.env.TOKEN_POOL_SECRET;
 
   if (!baseUrl || !secret) {
     return process.env.GITHUB_TOKEN || null;
@@ -59,6 +59,8 @@ async function fetchVersionsWithTimestamps(tool, retries = 2, debug = false) {
       MISE_LIST_ALL_VERSIONS: "1", // Get all versions, not just first page
       MISE_USE_VERSIONS_HOST: "0", // Bypass versions host to get real timestamps from GitHub
     };
+    delete env.TOKEN_POOL_SECRET;
+    delete env.TOKEN_MANAGER_SECRET;
     if (debug) {
       env.MISE_DEBUG = "1";
     }

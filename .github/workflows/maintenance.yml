@@ -169,6 +169,9 @@ jobs:
   # for DAU/MAU, and the download rollups above add the logpush_daily_* beacon
   # installs from vars.LOGPUSH_CUTOVER_DATE on.
   logpush:
+    environment:
+      name: production
+      deployment: false
     if: (github.event_name == 'schedule' || github.event.inputs.task == 'refresh-logpush' || github.event.inputs.task == 'refresh-all' || github.event.inputs.task == '')
     # One Logpush rollup at a time across every entry point (schedule,
     # refresh-all, refresh-logpush): each day's tables are cleared and refilled
@@ -216,8 +219,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           LOGPUSH_R2_ACCESS_KEY_ID: ${{ secrets.LOGPUSH_R2_ACCESS_KEY_ID }}
           LOGPUSH_R2_SECRET_ACCESS_KEY: ${{ secrets.LOGPUSH_R2_SECRET_ACCESS_KEY }}
-          # The Worker's API_SECRET, which keys the IP hashes in Analytics Engine.
-          IP_HASH_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
+          IP_HASH_SECRET: ${{ secrets.IP_HASH_SECRET }}
           # Reports requests for baked /data/github/ lists back to the Worker.
           API_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
           LOGPUSH_ZONES: jdx.dev

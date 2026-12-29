@@ -152,6 +152,8 @@ export default defineConfig({
       GITHUB_CLIENT_SECRET: bindings.secret(),
       GITHUB_WEBHOOK_SECRET: bindings.secret(),
       API_SECRET: bindings.secret(),
+      TOKEN_POOL_SECRET: bindings.secret(),
+      IP_HASH_SECRET: bindings.secret(),
       // Signs session cookies. Apart from API_SECRET, which CI also holds.
       SESSION_SECRET: bindings.secret(),
       GITHUB_ACTIONS_TOKEN: bindings.secret(),

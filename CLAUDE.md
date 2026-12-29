@@ -113,7 +113,8 @@ With mise's experimental `verify_installs`, `mise lock` records a tree digest of
 
 The update workflow uses a token rotation system:
 
-- `TOKEN_MANAGER_URL` / `TOKEN_MANAGER_SECRET`: Cloudflare Worker API for token pool
+- `TOKEN_MANAGER_URL` / `TOKEN_POOL_SECRET`: Worker URL and checkout-only key
+- `TOKEN_MANAGER_SECRET`: Worker admin key for rate-limit reports, stats and sync
 - `scripts/github-token.js`: Gets tokens, marks rate-limited tokens
 - Tokens rotate automatically when rate limited
 
@@ -131,7 +132,7 @@ The update workflow uses a token rotation system:
 - **404s**: a request the Worker answers 404 because the repo is private or missing, or because GitHub has no such release tag, gets a snippet entry too (status 404, marked `x-mise-mirror-not-found: 1`), so clients that retry it, or try several spellings of a tag, stop reaching the Worker. It expires when the Worker's own answer would (the private/missing visibility answer's TTL, or the 30-minute negative release cache), and never more than `MAX_NOT_FOUND_TTL_SECONDS` (an hour) after it was written. A 404 reveals nothing, so these entries need no visibility check; a repo that turns public is served once its entry expires, as with the Worker alone. Other errors (403, 429, 5xx) are never stored.
 - **Debug**: responses carry `x-mise-mirror: snippet` or `x-mise-mirror: worker`.
 - **Limits**: 5 ms CPU, 2 MB memory, 32 KB package, no imports; keep it to one cache lookup and header checks.
-- **Deploy**: the deploy workflow does it after the Worker, so entries exist, and only warns when it fails (`CLOUDFLARE_API_TOKEN` needs Zone > Snippets > Edit and Zone > Zone > Read). It is not part of `mise run deploy`. `CLOUDFLARE_API_TOKEN=... node scripts/deploy-snippet.js [--dry-run]` uploads the snippet as `github_mirror_cache` and upserts its snippet rule on the `jdx.dev` zone (set `CLOUDFLARE_ZONE_ID` to skip the zone lookup). The rules API replaces all snippet rules, so the script reads them and replaces only its own. **Rollback**: set the repository variable `MIRROR_SNIPPET` to `off` and run the deploy workflow, which deletes only its rule before it builds anything (`node scripts/deploy-snippet.js --remove`). Without the variable, the next deploy puts the rule back.
+- **Deploy**: the deploy workflow does it after the Worker, so entries exist, and only warns when it fails (`CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN` needs Zone > Snippets > Edit and Zone > Zone > Read). It is not part of `mise run deploy`. `CLOUDFLARE_API_TOKEN=... node scripts/deploy-snippet.js [--dry-run]` uploads the snippet as `github_mirror_cache` and upserts its snippet rule on the `jdx.dev` zone (set `CLOUDFLARE_ZONE_ID` to skip the zone lookup). The rules API replaces all snippet rules, so the script reads them and replaces only its own. **Rollback**: set the repository variable `MIRROR_SNIPPET` to `off` and run the deploy workflow, which deletes only its rule before it builds anything (`node scripts/deploy-snippet.js --remove`). Without the variable, the next deploy puts the rule back.
 
 ## Replies about fixes
 

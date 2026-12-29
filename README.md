@@ -25,6 +25,51 @@ This repository tracks tool updates through git history analysis. The chart belo
 
 _Timeline showing the number of tools updated each day over the last 30 days_
 
+## Worker credentials
+
+Merging to `main` can deploy the Worker automatically. Before merging, set
+`TOKEN_POOL_SECRET` and `IP_HASH_SECRET` on the Worker and in the GitHub
+Actions `production` environment. Each secret must match its counterpart.
+The deploy workflow does not copy these values to Cloudflare.
+
+At deployment, switch trusted checkout callers to `TOKEN_POOL_SECRET` and
+rotate the Worker's `API_SECRET` together with `production`'s `TOKEN_MANAGER_SECRET`.
+Until rotation, the old checkout key still grants admin access.
+
+| Worker secret       | mise-versions Actions secret | Use                                                                               |
+| ------------------- | ---------------------------- | --------------------------------------------------------------------------------- |
+| `TOKEN_POOL_SECRET` | `TOKEN_POOL_SECRET`          | Only `GET /api/token`. Treat it like the credentials it can retrieve.             |
+| `API_SECRET`        | `TOKEN_MANAGER_SECRET`       | Trusted operations including sync, migrations, pool stats and rate-limit reports. |
+| `IP_HASH_SECRET`    | `IP_HASH_SECRET`             | Stable analytics HMAC key shared by the Worker and Logpush maintenance.           |
+| `SESSION_SECRET`    | None                         | Worker session cookies.                                                           |
+
+Store these Actions secrets in the `production` environment restricted to
+the `main` branch. Remove repository-level copies after migration. The
+Python workflow explicitly passes the secret names required by the reusable
+deploy job, which gets their values from the environment.
+
+Two other production secrets authorize Cloudflare operations in deploy jobs.
+
+- `CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN` needs Workers Editor on the
+  existing `mise-versions` Worker only. Treat this as access to its runtime
+  secrets and data, since it can publish code that reads them.
+- `CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN` needs Snippets Edit and Zone Read
+  on `jdx.dev` only. This permits edits to other snippets on the same zone.
+
+CI uploads and activates the built Worker version. It leaves existing domains
+and schedules in place. Apply changes to those triggers separately with a
+suitably authorized operator and keep `web/cloudflare.config.ts` in sync.
+
+Use independent random values. Keep the admin and analytics keys out of
+downstream repositories. Keep all four out of jobs that run PR code.
+The checkout route fails closed when its key is absent or matches the admin
+key. It never accepts the admin key as a fallback.
+
+Keep `IP_HASH_SECRET` stable across admin rotations. Switching from the old
+shared key to a fresh analytics key can count the same user twice in a
+30-day Logpush window. Rebuild the affected daily user sets from retained
+logs with the new key, or flag mixed windows until all 30 days use it.
+
 ## Token pool observability
 
 The scheduled Worker records GitHub core-rate-limit snapshots every 15 minutes,

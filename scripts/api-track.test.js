@@ -33,7 +33,8 @@ function runRouteTest(source) {
           get(_, name) { throw new Error("used D1: " + String(name)); },
         });
         globalThis.__env = {
-          API_SECRET: "test-secret",
+          API_SECRET: "different-admin-key",
+          IP_HASH_SECRET: "test-secret",
           ANALYTICS_DB: noD1,
           ANALYTICS_EVENTS: { writeDataPoint: (event) => events.push(event) },
         };
@@ -84,6 +85,7 @@ test("a download report writes one event and leaves D1 alone", () => {
       assert.ok(first.includes(JSON.stringify(value)), value + " in " + first);
     }
     assert.ok(!first.includes("192.0.2.1"));
+    assert.ok(first.includes("150b7969bb7c")); // HMAC with IP_HASH_SECRET
     assert.ok(second.includes('"not-in-the-catalog"'));
     assert.ok(third.includes('"npm/@scope/pkg"'));
   `);

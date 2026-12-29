@@ -1,27 +1,6 @@
 #!/usr/bin/env node
 
-/**
- * GitHub Token Manager Helper for GitHub Actions
- *
- * This script fetches a GitHub token from the token manager API.
- *
- * Usage in GitHub Actions:
- *
- * - name: Get GitHub Token
- *   id: github-token
- *   run: node scripts/github-token.js
- *   env:
- *     TOKEN_MANAGER_URL: ${{ secrets.TOKEN_MANAGER_URL }}
- *     TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
- *
- * - name: Use Token
- *   run: |
- *     echo "Token: ${{ steps.github-token.outputs.token }}"
- *     # Use the token for GitHub API calls
- *   env:
- *     GITHUB_TOKEN: ${{ steps.github-token.outputs.token }}
- */
-
+// get-token uses TOKEN_POOL_SECRET. Reporting and stats require the admin key.
 import https from "https";
 import http from "http";
 
@@ -91,12 +70,14 @@ async function markRateLimited(baseUrl, secret, tokenId, resetTime) {
 
 async function main() {
   const baseUrl = process.env.TOKEN_MANAGER_URL;
-  const secret = process.env.TOKEN_MANAGER_SECRET;
   const action = process.argv[2] || "get-token";
+  const key =
+    action === "get-token" ? "TOKEN_POOL_SECRET" : "TOKEN_MANAGER_SECRET";
+  const secret = process.env[key];
 
   if (!baseUrl || !secret) {
     console.error(
-      "❌ Missing required environment variables: TOKEN_MANAGER_URL, TOKEN_MANAGER_SECRET",
+      `❌ Missing required environment variables: TOKEN_MANAGER_URL, ${key}`,
     );
     process.exit(1);
   }

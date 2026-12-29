@@ -7,7 +7,8 @@
  * Environment variables:
  *   SYNC_API_URL - Base URL of the API (e.g., https://mise-versions.jdx.dev)
  *   API_SECRET   - API secret for authentication
- *   TOKEN_MANAGER_URL / TOKEN_MANAGER_SECRET - GitHub token manager (optional)
+ *   TOKEN_MANAGER_URL / TOKEN_POOL_SECRET - GitHub token checkout (optional)
+ *   TOKEN_MANAGER_SECRET - Report rate-limited tokens
  *   GITHUB_TOKEN - Fallback GitHub token (optional)
  *
  * Fetches license, homepage, authors, and description from:
@@ -105,7 +106,7 @@ let currentTokenId = null;
 // Get a token from the token manager
 async function getTokenFromManager() {
   const baseUrl = process.env.TOKEN_MANAGER_URL;
-  const secret = process.env.TOKEN_MANAGER_SECRET;
+  const secret = process.env.TOKEN_POOL_SECRET;
 
   if (!baseUrl || !secret) {
     return null;

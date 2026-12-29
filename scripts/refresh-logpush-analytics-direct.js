@@ -104,7 +104,7 @@ Environment:
   CLOUDFLARE_API_TOKEN          Cloudflare API token with D1 edit access
   LOGPUSH_R2_ACCESS_KEY_ID      R2 S3 access key (Object Read & Write on the bucket)
   LOGPUSH_R2_SECRET_ACCESS_KEY  R2 S3 secret key
-  IP_HASH_SECRET                The Worker's API_SECRET, so user hashes match
+  IP_HASH_SECRET                The Worker's IP_HASH_SECRET, so user hashes match
                                 Analytics Engine index1
   LOGPUSH_R2_ACCOUNT_ID         Optional; defaults to CLOUDFLARE_ACCOUNT_ID
   LOGPUSH_BUCKET                Optional; defaults to ${DEFAULT_BUCKET}
