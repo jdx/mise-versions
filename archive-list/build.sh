@@ -24,6 +24,11 @@ if [ "$(cat "$src/.rev" 2>/dev/null || true)" != "$rev" ]; then
 	echo "$rev" >"$src/.rev"
 fi
 
+# The dependency updater needs the pinned path dependency for Cargo metadata.
+if [ "${1:-}" = "--fetch-only" ]; then
+	exit 0
+fi
+
 # Run from the crate so cargo reads its .cargo/config.toml.
 (cd "$here/wasm" && cargo build --release --locked --target wasm32-unknown-unknown)
 cp "$here/wasm/target/wasm32-unknown-unknown/release/mise_archive_list_wasm.wasm" \
