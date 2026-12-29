@@ -1,4 +1,4 @@
-// Which tools a catalog sync removes (web/src/pages/api/admin/tools/sync.ts).
+// Tool metadata and removals for a catalog sync (web/src/pages/api/admin/tools/sync.ts).
 
 /** A sync must list at least this share of the catalog to remove anything. */
 const MIN_CATALOG_SHARE = 0.8;
@@ -44,4 +44,111 @@ export function planCatalogRemovals(
     minExpected,
     safe: incoming.size >= minExpected,
   };
+}
+
+export interface ToolMetadata {
+  name: string;
+  latest_version?: string;
+  latest_stable_version?: string;
+  version_count?: number;
+  last_updated?: string;
+  description?: string;
+  github?: string;
+  homepage?: string;
+  repo_url?: string;
+  license?: string;
+  backends?: string[];
+  authors?: string[];
+  security?: string[];
+  package_urls?: Record<string, string>;
+  aqua_link?: string;
+}
+
+const UPSERT_BATCH_SIZE = 50;
+
+const UPSERT_TOOL = `
+  INSERT INTO tools (
+    name, latest_version, latest_stable_version, version_count,
+    last_updated, description, github, homepage, repo_url, license,
+    backends, authors, security, package_urls, aqua_link, metadata_updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(name) DO UPDATE SET
+    latest_version = excluded.latest_version,
+    latest_stable_version = excluded.latest_stable_version,
+    version_count = excluded.version_count,
+    last_updated = excluded.last_updated,
+    description = excluded.description,
+    github = excluded.github,
+    homepage = excluded.homepage,
+    repo_url = excluded.repo_url,
+    license = excluded.license,
+    backends = excluded.backends,
+    authors = excluded.authors,
+    security = excluded.security,
+    package_urls = excluded.package_urls,
+    aqua_link = excluded.aqua_link,
+    metadata_updated_at = excluded.metadata_updated_at
+`;
+
+function toolStatement(db: D1Database, tool: ToolMetadata, now: string) {
+  return db
+    .prepare(UPSERT_TOOL)
+    .bind(
+      tool.name,
+      tool.latest_version || null,
+      tool.latest_stable_version || null,
+      tool.version_count || 0,
+      tool.last_updated || null,
+      tool.description || null,
+      tool.github || null,
+      tool.homepage || null,
+      tool.repo_url || null,
+      tool.license || null,
+      tool.backends ? JSON.stringify(tool.backends) : null,
+      tool.authors ? JSON.stringify(tool.authors) : null,
+      tool.security ? JSON.stringify(tool.security) : null,
+      tool.package_urls ? JSON.stringify(tool.package_urls) : null,
+      tool.aqua_link || null,
+      now,
+    );
+}
+
+export async function upsertCatalogTools(
+  db: D1Database,
+  tools: ToolMetadata[],
+  now: string,
+) {
+  const failedTools: Array<{ name: string; error: string }> = [];
+  let upserted = 0;
+
+  for (let i = 0; i < tools.length; i += UPSERT_BATCH_SIZE) {
+    const batch = tools.slice(i, i + UPSERT_BATCH_SIZE).filter((tool) => {
+      if (tool.name) return true;
+      failedTools.push({ name: "(unnamed)", error: "Missing name" });
+      return false;
+    });
+    if (!batch.length) continue;
+
+    try {
+      await db.batch(batch.map((tool) => toolStatement(db, tool, now)));
+      upserted += batch.length;
+    } catch {
+      // D1 rolls back the batch on a statement error. Replay only this
+      // batch in order to isolate bad rows. The same name-based upserts
+      // and timestamp also make replay safe if the response was lost.
+      console.warn(`Retrying catalog batch at offset ${i} one tool at a time`);
+      for (const tool of batch) {
+        try {
+          await toolStatement(db, tool, now).run();
+          upserted++;
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          console.error(`Failed to sync tool ${tool.name}:`, message);
+          failedTools.push({ name: tool.name, error: message });
+        }
+      }
+    }
+  }
+  return { upserted, failedTools };
 }
