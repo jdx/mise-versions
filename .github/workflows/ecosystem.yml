@@ -12,6 +12,9 @@ permissions: {}
 
 jobs:
   refresh:
+    environment:
+      name: production
+      deployment: false
     permissions:
       contents: write
       actions: write

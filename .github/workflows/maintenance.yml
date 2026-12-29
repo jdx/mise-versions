@@ -39,6 +39,9 @@ concurrency:
 
 jobs:
   maintenance:
+    environment:
+      name: production
+      deployment: false
     # Download rollups add the Logpush beacon installs from
     # vars.LOGPUSH_CUTOVER_DATE on, so they run after the Logpush job; a failed
     # or skipped Logpush job still lets every other step run.

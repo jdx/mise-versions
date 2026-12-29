@@ -6,16 +6,15 @@ on:
 
 concurrency:
   group: tool-analysis
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
-env:
-  GITHUB_API_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-  GH_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-
 jobs:
   analyze:
+    environment:
+      name: production
+      deployment: false
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -23,6 +22,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # A queued run can predate the previous chart commit.
+          ref: main
           fetch-depth: 0 # Fetch full history for git analysis
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: uv run scripts/render-charts.py

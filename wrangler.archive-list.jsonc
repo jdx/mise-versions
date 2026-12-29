@@ -5,7 +5,7 @@
 //
 // Build the module first (archive-list/build.sh), then:
 //   aube exec wrangler deploy -c wrangler.archive-list.jsonc
-// .github/workflows/archive-list.yml does both on pushes to main.
+// CI publishes versions only. Use the full deploy above for queue changes.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "mise-archive-list",

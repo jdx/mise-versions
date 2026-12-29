@@ -193,3 +193,5 @@ web/public/tools/
 
 # cf / Cloudflare Vite plugin build output
 .cloudflare
+
+/wrangler.archive-version.json
