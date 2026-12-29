@@ -35,7 +35,6 @@ shellcheck = "latest"
 shfmt = "latest"
 oxfmt = "latest"
 uv = "latest"
-wait-for-gh-rate-limit = { version = "latest", minimum_release_age = "0s" }
 yq = "latest"
 
 [env]

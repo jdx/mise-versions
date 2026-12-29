@@ -3,6 +3,7 @@
 // get-token uses TOKEN_POOL_SECRET. Reporting and stats require the admin key.
 import https from "https";
 import http from "http";
+import { hasBudget, hasEmergencyBudget } from "../src/token-budget.ts";
 
 async function makeRequest(url, options = {}) {
   return new Promise((resolve, reject) => {
@@ -91,13 +92,33 @@ async function main() {
       });
 
       if (response.status !== 200) {
-        console.error(
-          `❌ Failed to fetch token: ${response.status} ${response.data}`,
-        );
+        console.error(`❌ Failed to fetch token: ${response.status}`);
         process.exit(1);
       }
 
-      const { token, installation_id, expires_at, token_id } = response.data;
+      // /api/token already checked GitHub live. Reject missing or insufficient
+      // quota rather than sending a second /rate_limit request per listing.
+      const {
+        token,
+        installation_id,
+        token_id,
+        rate_limit_remaining,
+        emergency,
+      } = response.data ?? {};
+      const id = token_id ?? installation_id;
+      const withinBudget = emergency === true ? hasEmergencyBudget : hasBudget;
+      if (
+        typeof token !== "string" ||
+        !token ||
+        /\s/.test(token) ||
+        !Number.isSafeInteger(id) ||
+        id <= 0 ||
+        !Number.isSafeInteger(rate_limit_remaining) ||
+        !withinBudget(rate_limit_remaining)
+      ) {
+        console.error("Invalid token checkout or insufficient quota");
+        process.exit(1);
+      }
 
       // Set GitHub Actions outputs
       if (process.env.GITHUB_ACTIONS === "true") {
@@ -106,7 +127,7 @@ async function main() {
       }
 
       // Return token and token_id
-      console.log(`${token} ${token_id || installation_id}`);
+      console.log(`${token} ${id}`);
     } else if (action === "mark-rate-limited") {
       const tokenId = process.argv[3];
       const resetTime = process.argv[4]; // Optional reset time (e.g. 2025-07-28 04:18:45 +10:00)

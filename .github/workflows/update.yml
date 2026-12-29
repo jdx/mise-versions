@@ -52,7 +52,7 @@ jobs:
         env:
           # The bulk lookup must not spend a volunteer pool token's quota.
           REGISTRY_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
-          PARALLEL_FETCHES: "8"
+          PARALLEL_FETCHES: "10"
           TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
           TOKEN_POOL_SECRET: ${{ secrets.TOKEN_POOL_SECRET }}
       - run: git checkout docs && git clean -df docs
