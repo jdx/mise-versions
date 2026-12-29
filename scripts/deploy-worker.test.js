@@ -103,5 +103,7 @@ test("archive deploy selects only the archive upload", (t) => {
   assert.deepEqual(result.versions, [
     { version_id: "22222222-2222-4333-8444-555555555555", percentage: 100 },
   ]);
-  assert.equal(deploy(t, [upload], worker).versions, null);
+  const missing = deploy(t, [upload], worker);
+  assert.notEqual(missing.status, 0);
+  assert.equal(missing.versions, null);
 });
