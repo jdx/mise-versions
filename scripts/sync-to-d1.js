@@ -5,7 +5,7 @@
  * This script reads TOML files directly and calls mise commands to gather
  * metadata, then syncs everything to D1 in one step.
  *
- * Usage: node sync-to-d1.js
+ * Usage: node sync-to-d1.js [registry.json]
  *
  * Environment variables:
  *   SYNC_API_URL - Base URL of the API (e.g., https://mise-versions.jdx.dev)
@@ -107,7 +107,26 @@ function registryInfoFromEntries(entries) {
   return { lookup, tools };
 }
 
-function getRegistryInfo() {
+function getRegistryInfo(snapshot) {
+  // A failed CI snapshot must never fall back to a second lookup or a
+  // manifest with missing security metadata and registry-only tools.
+  if (snapshot) {
+    const entries = JSON.parse(readFileSync(snapshot, "utf8"));
+    if (
+      !Array.isArray(entries) ||
+      !entries.length ||
+      entries.some(
+        (entry) =>
+          typeof entry?.short !== "string" ||
+          !entry.short ||
+          !Array.isArray(entry.backends),
+      )
+    ) {
+      throw new Error("Invalid registry snapshot");
+    }
+    return registryInfoFromEntries(entries);
+  }
+
   let output;
   try {
     output = runMiseRegistry(" --security");
@@ -375,8 +394,8 @@ async function main() {
   console.log("Building tool manifest from TOML files...");
 
   // Load backends + descriptions for every tool in one mise call.
-  console.log("Loading registry info from mise...");
-  const registryInfo = getRegistryInfo();
+  console.time("Build tool manifest");
+  const registryInfo = getRegistryInfo(process.argv[2]);
   const registryMap = registryInfo.lookup;
   console.log(`Loaded registry info for ${registryInfo.tools.length} tools`);
 
@@ -438,11 +457,14 @@ async function main() {
   console.log(`  - ${summary.withBackends} with backends`);
   console.log(`  - ${summary.withPackageUrls} with package URLs`);
 
+  console.timeEnd("Build tool manifest");
+
   // POST to sync endpoint
   const syncUrl = `${apiUrl}/api/admin/tools/sync`;
   console.log(`Syncing to ${syncUrl}...`);
 
   try {
+    console.time("Tool sync request including retries");
     const response = await fetchWithRetry(syncUrl, {
       method: "POST",
       headers: {
@@ -453,6 +475,7 @@ async function main() {
     });
 
     const result = await response.json();
+    console.timeEnd("Tool sync request including retries");
     console.log("Sync completed successfully:");
     console.log(`  - Upserted: ${result.upserted}`);
     console.log(`  - Deleted: ${result.deleted}`);
