@@ -10,6 +10,7 @@ export MISE_LOG_HTTP=1
 # GitHub Token Manager configuration
 export TOKEN_MANAGER_URL="$TOKEN_MANAGER_URL"
 export TOKEN_MANAGER_SECRET="$TOKEN_MANAGER_SECRET"
+export TOKEN_POOL_SECRET="${TOKEN_POOL_SECRET:?checkout key required}"
 
 # ============================================================================
 # Structured Logging
@@ -549,8 +550,8 @@ toml_has_versions() {
 
 # Function to get a fresh GitHub token from the token manager
 get_github_token() {
-	if [ -z "$TOKEN_MANAGER_URL" ] || [ -z "$TOKEN_MANAGER_SECRET" ]; then
-		log_error "TOKEN_MANAGER_URL and TOKEN_MANAGER_SECRET not set"
+	if [ -z "$TOKEN_MANAGER_URL" ] || [ -z "$TOKEN_POOL_SECRET" ]; then
+		log_error "TOKEN_MANAGER_URL and TOKEN_POOL_SECRET not set"
 		return 1
 	fi
 

@@ -69,7 +69,7 @@ export async function trackDownloadRequest({
     }
 
     const clientIP = getClientIP(request);
-    const ipHash = await hashIP(clientIP, env.API_SECRET);
+    const ipHash = await hashIP(clientIP, env.IP_HASH_SECRET);
 
     const db = drizzle(env.ANALYTICS_DB);
     const analyticsEvents = analyticsEventsBinding();

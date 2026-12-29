@@ -14,8 +14,11 @@ import { env } from "cloudflare:workers";
 
 // GET /api/token - Get next available token (for update workflow)
 export const GET: APIRoute = async ({ request, locals }) => {
-  // Require API auth
-  const authError = requireApiAuth(request, env.API_SECRET);
+  // A checkout key must never double as an admin credential.
+  if (!env.TOKEN_POOL_SECRET || env.TOKEN_POOL_SECRET === env.API_SECRET) {
+    return errorResponse("Token checkout is not configured", 503);
+  }
+  const authError = requireApiAuth(request, env.TOKEN_POOL_SECRET);
   if (authError) return authError;
 
   const db = drizzle(env.DB);

@@ -13,7 +13,6 @@ permissions:
   contents: read
 
 env:
-  GITHUB_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
   TOKEN_MANAGER_URL: https://mise-versions.jdx.dev
 
 jobs:
@@ -32,6 +31,8 @@ jobs:
       - name: Fetch and sync tool metadata
         run: node scripts/fetch-metadata.js
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           SYNC_API_URL: https://mise-versions.jdx.dev
           API_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
           TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
+          TOKEN_POOL_SECRET: ${{ secrets.TOKEN_POOL_SECRET }}

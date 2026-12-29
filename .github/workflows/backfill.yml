@@ -30,7 +30,6 @@ concurrency:
 permissions: {}
 
 env:
-  GITHUB_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
   TOKEN_MANAGER_URL: https://mise-versions.jdx.dev
   # Backfill must read from upstream, not from mise-versions itself —
   # the whole point is to repair entries the host has wrong/stale.
@@ -61,7 +60,7 @@ jobs:
 
       - name: Run backfill script
         env:
-          TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
+          TOKEN_POOL_SECRET: ${{ secrets.TOKEN_POOL_SECRET }}
           INPUT_SCRIPT: ${{ github.event.inputs.script }}
           INPUT_TOOL: ${{ github.event.inputs.tool }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}

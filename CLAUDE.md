@@ -113,7 +113,8 @@ With mise's experimental `verify_installs`, `mise lock` records a tree digest of
 
 The update workflow uses a token rotation system:
 
-- `TOKEN_MANAGER_URL` / `TOKEN_MANAGER_SECRET`: Cloudflare Worker API for token pool
+- `TOKEN_MANAGER_URL` / `TOKEN_POOL_SECRET`: Worker URL and checkout-only key
+- `TOKEN_MANAGER_SECRET`: Worker admin key for rate-limit reports, stats and sync
 - `scripts/github-token.js`: Gets tokens, marks rate-limited tokens
 - Tokens rotate automatically when rate limited
 

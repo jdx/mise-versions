@@ -9,7 +9,7 @@
 //
 // - users are identified by the same 12-hex-char HMAC-SHA256 of the client IP
 //   that web/src/lib/hash.ts writes to Analytics Engine `index1`, keyed by the
-//   Worker's API_SECRET;
+//   Worker's IP_HASH_SECRET;
 // - CI clients are excluded from users and downloads;
 // - downloads are deduplicated per (user, tool, version) per UTC day, keeping
 //   the os/arch/backend of the newest request.
