@@ -5,7 +5,7 @@
 export async function fetchWithRetry(
   url,
   init,
-  { attempts = 4, baseDelayMs = 2000 } = {},
+  { attempts = 4, baseDelayMs = 2000, onRetry } = {},
 ) {
   let lastErr;
   for (let i = 0; i < attempts; i++) {
@@ -28,6 +28,7 @@ export async function fetchWithRetry(
     } catch (e) {
       lastErr = e;
       if (e.fatal || i === attempts - 1) break;
+      onRetry?.();
       const delay = baseDelayMs * Math.pow(2, i);
       console.warn(
         `fetch ${url} attempt ${i + 1}/${attempts} failed: ${e.message}. Retrying in ${delay}ms...`,

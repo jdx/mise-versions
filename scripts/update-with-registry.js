@@ -30,7 +30,7 @@ async function registry() {
       "mise",
       ["registry", "--json", "--security"],
       {
-        env: { ...env, GITHUB_API_TOKEN: REGISTRY_TOKEN },
+        env: { ...env, GITHUB_API_TOKEN: REGISTRY_TOKEN, MISE_JOBS: "12" },
         maxBuffer: 32 * 1024 * 1024,
         signal: controller.signal,
       },

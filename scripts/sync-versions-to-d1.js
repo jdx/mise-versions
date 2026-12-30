@@ -109,6 +109,9 @@ async function main() {
   // Sync in batches with parallel requests
   let toolsSynced = 0;
   let versionsSynced = 0;
+  let versionsChanged = 0;
+  let hasChangeCounts = true;
+  let retried = false;
   let newVersions = 0;
   let errors = 0;
 
@@ -134,14 +137,22 @@ async function main() {
 
     const results = await Promise.allSettled(
       parallelBatches.map(async (batch, idx) => {
-        const response = await fetchWithRetry(syncUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${apiSecret}`,
+        const response = await fetchWithRetry(
+          syncUrl,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${apiSecret}`,
+            },
+            body: JSON.stringify({ tools: batch }),
           },
-          body: JSON.stringify({ tools: batch }),
-        });
+          {
+            onRetry: () => {
+              retried = true;
+            },
+          },
+        );
 
         return { batch, result: await response.json() };
       }),
@@ -151,6 +162,9 @@ async function main() {
       if (result.status === "fulfilled") {
         toolsSynced += result.value.result.tools_processed || 0;
         versionsSynced += result.value.result.versions_upserted || 0;
+        const changed = result.value.result.versions_changed;
+        if (Number.isInteger(changed)) versionsChanged += changed;
+        else hasChangeCounts = false;
         newVersions += result.value.result.new_versions || 0;
         errors += result.value.result.errors || 0;
       } else {
@@ -163,7 +177,14 @@ async function main() {
   console.log("\nSync completed:");
   console.log(`  - Tools synced: ${toolsSynced}`);
   console.log(`  - Versions synced: ${versionsSynced}`);
-  console.log(`  - New versions: ${newVersions}`);
+  // A lost response or a partial commit makes the final attempt's deltas incomplete.
+  if (retried) {
+    console.log("  - Change counts unavailable after retry");
+  } else if (errors === 0) {
+    if (hasChangeCounts)
+      console.log(`  - Versions inserted or updated: ${versionsChanged}`);
+    console.log(`  - New versions: ${newVersions}`);
+  }
   console.log(`  - Errors: ${errors}`);
 
   if (errors > 0) {

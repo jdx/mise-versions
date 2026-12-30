@@ -13,17 +13,16 @@ import {
 } from "../../../../../../src/analytics";
 import { rotateGitHubLatestReleaseGenerations } from "../../../../lib/github/release-generation";
 import {
+  filterCatalogReleases,
   findNewReleases,
   prewarmNewReleases,
 } from "../../../../lib/archive-list-prewarm";
 
-interface VersionData {
-  version: string;
-  created_at?: string | null;
-  release_url?: string | null;
-  prerelease?: boolean;
-  sort_order?: number | null;
-}
+import {
+  upsertVersions,
+  type VersionRow,
+  type VersionData,
+} from "../../../../../../src/version-sync";
 
 interface ToolVersions {
   tool: string;
@@ -123,12 +122,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
 
   let toolsProcessed = 0;
-  let versionsUpserted = 0;
   let errors = 0;
 
   // Step 5: Batch upsert versions for all tools
-  const allVersionStatements: D1PreparedStatement[] = [];
-  const toolIdToName = new Map<number, string>();
+  const rows: VersionRow[] = [];
 
   for (const toolData of body.tools) {
     if (!toolData.tool || !Array.isArray(toolData.versions)) {
@@ -143,55 +140,27 @@ export const POST: APIRoute = async ({ request, locals }) => {
       continue;
     }
 
-    toolIdToName.set(toolId, toolData.tool);
-
-    for (const v of toolData.versions) {
-      if (!v.version) continue;
-
-      allVersionStatements.push(
-        d1
-          .prepare(
-            `
-          INSERT INTO versions (tool_id, version, created_at, release_url, prerelease, from_mise, sort_order)
-          VALUES (?, ?, ?, ?, ?, 1, ?)
-          ON CONFLICT(tool_id, version) DO UPDATE SET
-            created_at = COALESCE(excluded.created_at, versions.created_at),
-            release_url = COALESCE(excluded.release_url, versions.release_url),
-            prerelease = excluded.prerelease,
-            from_mise = 1,
-            sort_order = COALESCE(excluded.sort_order, versions.sort_order)
-        `,
-          )
-          .bind(
-            toolId,
-            v.version,
-            v.created_at || null,
-            v.release_url || null,
-            v.prerelease === true ? 1 : 0,
-            v.sort_order ?? null,
-          ),
-      );
+    for (const data of toolData.versions) {
+      if (data.version) rows.push({ toolId, data });
     }
-
     toolsProcessed++;
   }
 
-  // Execute version upserts in batches
-  for (let i = 0; i < allVersionStatements.length; i += BATCH_SIZE) {
-    const batch = allVersionStatements.slice(i, i + BATCH_SIZE);
-    try {
-      await d1.batch(batch);
-      versionsUpserted += batch.length;
-    } catch (e) {
-      console.error(`Failed to upsert batch starting at ${i}:`, e);
-      errors += batch.length;
-    }
+  let versionsChanged = 0;
+  let upsertFailed = false;
+  try {
+    versionsChanged = await upsertVersions(d1, rows);
+  } catch (error) {
+    // A previous batch may have committed. Record its count delta and
+    // prewarm its releases now, as a retry will see them as already known.
+    console.error("Failed to upsert versions:", error);
+    upsertFailed = true;
   }
 
   // Step 6: Clean up stale versions (from_mise=1 versions not in the incoming data)
   // This removes phantom versions that no longer exist in mise ls-remote
   let versionsDeleted = 0;
-  for (const toolData of body.tools) {
+  for (const toolData of upsertFailed ? [] : body.tools) {
     if (!toolData.tool || !Array.isArray(toolData.versions)) continue;
 
     const toolId = toolIdMap.get(toolData.tool);
@@ -276,6 +245,21 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
   }
 
+  if (upsertFailed) {
+    try {
+      const committed = await filterCatalogReleases(
+        d1,
+        toolIdMap,
+        newReleases,
+        "known",
+      );
+      if (committed.length) await prewarmNewReleases(env, committed);
+    } catch (error) {
+      console.error("Failed to pre-warm committed releases:", error);
+    }
+    return errorResponse("Version sync failed", 503);
+  }
+
   // Rotate mutable `releases/latest` cache keys after the catalog is synced.
   // Exact-tag release caches remain reusable, while the next latest lookup is
   // guaranteed not to reuse metadata from an earlier catalog generation.
@@ -290,7 +274,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   return jsonResponse({
     success: true,
     tools_processed: toolsProcessed,
-    versions_upserted: versionsUpserted,
+    versions_upserted: rows.length,
+    versions_changed: versionsChanged,
     versions_deleted: versionsDeleted,
     new_versions: newVersionsTotal,
     latest_cache_generations: latestCacheGenerations,
