@@ -71,9 +71,12 @@ async function markRateLimited(baseUrl, secret, tokenId, resetTime) {
   });
 }
 
+// Only controlled diagnostics may reach worker logs.
+export class CheckoutError extends Error {}
+
 export async function checkoutToken(baseUrl, secret, signal) {
   if (!baseUrl || !secret)
-    throw new Error("Missing token checkout configuration");
+    throw new CheckoutError("Missing token checkout configuration");
   const response = await makeRequest(`${baseUrl}/api/token`, {
     signal,
     headers: {
@@ -82,7 +85,7 @@ export async function checkoutToken(baseUrl, secret, signal) {
   });
 
   if (response.status !== 200) {
-    throw new Error(`Failed to fetch token: ${response.status}`);
+    throw new CheckoutError(`Failed to fetch token: ${response.status}`);
   }
 
   // /api/token already checked GitHub live. Reject missing or insufficient
@@ -100,7 +103,7 @@ export async function checkoutToken(baseUrl, secret, signal) {
     !Number.isSafeInteger(rate_limit_remaining) ||
     !withinBudget(rate_limit_remaining)
   ) {
-    throw new Error("Invalid token checkout or insufficient quota");
+    throw new CheckoutError("Invalid token checkout or insufficient quota");
   }
 
   // Set GitHub Actions outputs

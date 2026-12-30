@@ -18,6 +18,11 @@ test(
       assert.equal(req.headers.authorization, "Bearer checkout");
       sockets.add(req.socket);
       const id = ++calls;
+      if (id === 6) {
+        res.writeHead(503);
+        res.end("fixture-secret-response");
+        return;
+      }
       res.end(
         JSON.stringify({
           token: "fixture" + id,
@@ -66,11 +71,13 @@ test(
       "2",
       "4",
       "5",
-      "6",
       "7",
       "8",
       "denied",
+      "denied",
     ]);
+    assert.match(err, /Invalid token checkout or insufficient quota/);
+    assert.match(err, /Failed to fetch token: 503/);
     assert.doesNotMatch(err, /fixture/);
   },
 );
@@ -132,6 +139,8 @@ test(
         signal: t.signal,
       },
     );
+    let err = "";
+    child.stderr.on("data", (chunk) => (err += chunk));
     const done = once(child, "close");
 
     child.stdin.end("first\nsecond\n");
@@ -139,5 +148,6 @@ test(
     const [code] = await done;
     assert.equal(code, 0);
     assert.equal(calls, 2);
+    assert.equal(err, "");
   },
 );

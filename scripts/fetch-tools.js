@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { checkoutToken } from "./github-token.js";
+import { CheckoutError, checkoutToken } from "./github-token.js";
 
 const parallel = Number(process.argv[2]);
 if (!Number.isSafeInteger(parallel) || parallel < 1)
@@ -37,8 +37,14 @@ async function run(tool) {
         TOKEN_POOL_SECRET,
         abort.signal,
       );
-    } catch {
-      // Never print a credential or response body. Empty means failure.
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      // Never log raw network errors, credentials or response bodies.
+      console.error(
+        error instanceof CheckoutError
+          ? error.message
+          : "Token checkout transport failed",
+      );
     }
     if (!abort.signal.aborted) channel.write(reply + "\n");
   });
