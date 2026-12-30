@@ -36,6 +36,15 @@ export async function findNewReleases(
   const candidates = recentReleases(tools, now)
     .filter((release) => toolIds.has(release.tool))
     .slice(0, MAX_CANDIDATES);
+  return filterCatalogReleases(d1, toolIds, candidates, "missing");
+}
+
+export async function filterCatalogReleases(
+  d1: D1Database,
+  toolIds: Map<string, number>,
+  candidates: PrewarmRelease[],
+  presence: "known" | "missing",
+): Promise<PrewarmRelease[]> {
   const known = new Set<string>();
   for (let i = 0; i < candidates.length; i += PAIRS_PER_QUERY) {
     const chunk = candidates.slice(i, i + PAIRS_PER_QUERY);
@@ -50,7 +59,9 @@ export async function findNewReleases(
     for (const row of rows.results) known.add(`${row.tool_id}\0${row.version}`);
   }
   return candidates.filter(
-    (c) => !known.has(`${toolIds.get(c.tool)!}\0${c.version}`),
+    (c) =>
+      (presence === "known") ===
+      known.has(`${toolIds.get(c.tool)!}\0${c.version}`),
   );
 }
 

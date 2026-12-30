@@ -13,6 +13,7 @@ import {
 } from "../../../../../../src/analytics";
 import { rotateGitHubLatestReleaseGenerations } from "../../../../lib/github/release-generation";
 import {
+  filterCatalogReleases,
   findNewReleases,
   prewarmNewReleases,
 } from "../../../../lib/archive-list-prewarm";
@@ -145,20 +146,21 @@ export const POST: APIRoute = async ({ request, locals }) => {
     toolsProcessed++;
   }
 
-  let versionsChanged: number;
+  let versionsChanged = 0;
+  let upsertFailed = false;
   try {
     versionsChanged = await upsertVersions(d1, rows);
   } catch (error) {
-    // A prior batch may have committed. Let CI replay the same payload
-    // before deleting stale versions or publishing cache updates.
+    // A previous batch may have committed. Record its count delta and
+    // prewarm its releases now, as a retry will see them as already known.
     console.error("Failed to upsert versions:", error);
-    return errorResponse("Version sync failed", 503);
+    upsertFailed = true;
   }
 
   // Step 6: Clean up stale versions (from_mise=1 versions not in the incoming data)
   // This removes phantom versions that no longer exist in mise ls-remote
   let versionsDeleted = 0;
-  for (const toolData of body.tools) {
+  for (const toolData of upsertFailed ? [] : body.tools) {
     if (!toolData.tool || !Array.isArray(toolData.versions)) continue;
 
     const toolId = toolIdMap.get(toolData.tool);
@@ -241,6 +243,21 @@ export const POST: APIRoute = async ({ request, locals }) => {
         }
       }
     }
+  }
+
+  if (upsertFailed) {
+    try {
+      const committed = await filterCatalogReleases(
+        d1,
+        toolIdMap,
+        newReleases,
+        "known",
+      );
+      if (committed.length) await prewarmNewReleases(env, committed);
+    } catch (error) {
+      console.error("Failed to pre-warm committed releases:", error);
+    }
+    return errorResponse("Version sync failed", 503);
   }
 
   // Rotate mutable `releases/latest` cache keys after the catalog is synced.
