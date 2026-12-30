@@ -3728,4 +3728,5 @@
 "3.17.158" = { created_at = 2026-12-28T21:48:23.000Z, release_url = "https://github.com/jenkins-x/jx/releases/tag/v3.17.158", prerelease = true }
 "3.17.159" = { created_at = 2026-12-28T21:58:24.000Z, release_url = "https://github.com/jenkins-x/jx/releases/tag/v3.17.159", prerelease = true }
 "3.17.160" = { created_at = 2026-12-28T22:13:48.000Z, release_url = "https://github.com/jenkins-x/jx/releases/tag/v3.17.160" }
-"3.17.161" = { created_at = 2026-12-30T01:20:36.000Z, release_url = "https://github.com/jenkins-x/jx/releases/tag/v3.17.161", prerelease = true }
+"3.17.161" = { created_at = 2026-12-30T01:20:36.000Z, release_url = "https://github.com/jenkins-x/jx/releases/tag/v3.17.161" }
+"3.17.162" = { created_at = 2026-12-30T03:00:08.000Z, release_url = "https://github.com/jenkins-x/jx/releases/tag/v3.17.162", prerelease = true }
