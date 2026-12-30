@@ -109,6 +109,8 @@ async function main() {
   // Sync in batches with parallel requests
   let toolsSynced = 0;
   let versionsSynced = 0;
+  let versionsChanged = 0;
+  let hasChangeCounts = true;
   let newVersions = 0;
   let errors = 0;
 
@@ -151,6 +153,9 @@ async function main() {
       if (result.status === "fulfilled") {
         toolsSynced += result.value.result.tools_processed || 0;
         versionsSynced += result.value.result.versions_upserted || 0;
+        const changed = result.value.result.versions_changed;
+        if (Number.isInteger(changed)) versionsChanged += changed;
+        else hasChangeCounts = false;
         newVersions += result.value.result.new_versions || 0;
         errors += result.value.result.errors || 0;
       } else {
@@ -163,6 +168,8 @@ async function main() {
   console.log("\nSync completed:");
   console.log(`  - Tools synced: ${toolsSynced}`);
   console.log(`  - Versions synced: ${versionsSynced}`);
+  if (hasChangeCounts && errors === 0)
+    console.log(`  - Versions inserted or updated: ${versionsChanged}`);
   console.log(`  - New versions: ${newVersions}`);
   console.log(`  - Errors: ${errors}`);
 

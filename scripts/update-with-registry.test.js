@@ -70,6 +70,7 @@ test("registry and fetch overlap with separate credentials, then sync the new TO
 set -e
 test "$*" = "registry --json --security"
 test "$GITHUB_API_TOKEN" = registry
+test "$MISE_JOBS" = 12
 test -z "$REGISTRY_TOKEN$TOKEN_MANAGER_SECRET$TOKEN_POOL_SECRET$API_SECRET"
 mkdir lookup
 for i in $(seq 1 100); do test -d fetching && break; sleep 0.05; done
@@ -83,6 +84,7 @@ echo '[{"short":"original","aliases":["alias"],"backends":["github:a/b"],"securi
 set -e
 test "$TOKEN_MANAGER_SECRET:$TOKEN_POOL_SECRET" = admin:pool
 test -z "$REGISTRY_TOKEN$GITHUB_API_TOKEN$API_SECRET"
+test -z "$MISE_JOBS"
 mkdir fetching
 for i in $(seq 1 100); do test -d lookup && break; sleep 0.05; done
 test -d lookup
