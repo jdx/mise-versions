@@ -83,7 +83,7 @@ test(
 );
 
 test(
-  "exiting workers cancel pending checkouts without blocking the next tool",
+  "killed workers cancel pending checkouts without blocking the next tool",
   { timeout: 15000 },
   async (t) => {
     const dir = mkdtempSync(join(tmpdir(), "exit-checkout-"));
@@ -116,13 +116,13 @@ test(
    echo checkout >&3
    if [[ "$1" == first ]]; then
      for ((i=0;i<500;i++)); do
-       [[ -f "$DIR/received" ]] && return 0
+       [[ -f "$DIR/received" ]] && kill -KILL "$$"
        sleep 0.01
      done
      exit 1
    fi
    read -r token id <&3 || exit 1
-   [[ "$token" == second && "$id" == 2 ]]
+   [[ "$token" == second && "$id" == 2 ]] && echo completed
  }
  export -f run_fetch
  exec node scripts/fetch-tools.js 1
@@ -139,6 +139,8 @@ test(
         signal: t.signal,
       },
     );
+    let out = "";
+    child.stdout.on("data", (chunk) => (out += chunk));
     let err = "";
     child.stderr.on("data", (chunk) => (err += chunk));
     const done = once(child, "close");
@@ -148,6 +150,7 @@ test(
     const [code] = await done;
     assert.equal(code, 0);
     assert.equal(calls, 2);
+    assert.equal(out, "completed\n");
     assert.equal(err, "");
   },
 );

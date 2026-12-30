@@ -49,10 +49,9 @@ async function run(tool) {
     if (!abort.signal.aborted) channel.write(reply + "\n");
   });
   try {
-    // run_fetch records listing failures in the per-tool status file.
-    // A failed wrapper itself means we cannot trust this run.
-    const [code] = await once(child, "exit");
-    if (code !== 0) process.exitCode = 1;
+    // update.sh pre-seeds a status file per tool. Even a killed shell
+    // leaves a failed result to aggregate, so continue scheduling its peers.
+    await once(child, "exit");
   } finally {
     abort.abort();
     requests.close();
