@@ -14,12 +14,14 @@ async function makeRequest(url, options = {}) {
       url,
       {
         method: options.method || "GET",
+        signal: options.signal,
         headers: {
           "Content-Type": "application/json",
           ...options.headers,
         },
       },
       (res) => {
+        res.on("error", reject);
         let data = "";
         res.on("data", (chunk) => (data += chunk));
         res.on("end", () => {
@@ -69,6 +71,48 @@ async function markRateLimited(baseUrl, secret, tokenId, resetTime) {
   });
 }
 
+export async function checkoutToken(baseUrl, secret, signal) {
+  if (!baseUrl || !secret)
+    throw new Error("Missing token checkout configuration");
+  const response = await makeRequest(`${baseUrl}/api/token`, {
+    signal,
+    headers: {
+      Authorization: `Bearer ${secret}`,
+    },
+  });
+
+  if (response.status !== 200) {
+    throw new Error(`Failed to fetch token: ${response.status}`);
+  }
+
+  // /api/token already checked GitHub live. Reject missing or insufficient
+  // quota rather than sending a second /rate_limit request per listing.
+  const { token, installation_id, token_id, rate_limit_remaining, emergency } =
+    response.data ?? {};
+  const id = token_id ?? installation_id;
+  const withinBudget = emergency === true ? hasEmergencyBudget : hasBudget;
+  if (
+    typeof token !== "string" ||
+    !token ||
+    /\s/.test(token) ||
+    !Number.isSafeInteger(id) ||
+    id <= 0 ||
+    !Number.isSafeInteger(rate_limit_remaining) ||
+    !withinBudget(rate_limit_remaining)
+  ) {
+    throw new Error("Invalid token checkout or insufficient quota");
+  }
+
+  // Set GitHub Actions outputs
+  if (process.env.GITHUB_ACTIONS === "true") {
+    // Mask the token in logs
+    console.error(`::add-mask::${token}`);
+  }
+
+  // Return token and token_id
+  return `${token} ${id}`;
+}
+
 async function main() {
   const baseUrl = process.env.TOKEN_MANAGER_URL;
   const action = process.argv[2] || "get-token";
@@ -85,49 +129,7 @@ async function main() {
 
   try {
     if (action === "get-token") {
-      const response = await makeRequest(`${baseUrl}/api/token`, {
-        headers: {
-          Authorization: `Bearer ${secret}`,
-        },
-      });
-
-      if (response.status !== 200) {
-        console.error(`❌ Failed to fetch token: ${response.status}`);
-        process.exit(1);
-      }
-
-      // /api/token already checked GitHub live. Reject missing or insufficient
-      // quota rather than sending a second /rate_limit request per listing.
-      const {
-        token,
-        installation_id,
-        token_id,
-        rate_limit_remaining,
-        emergency,
-      } = response.data ?? {};
-      const id = token_id ?? installation_id;
-      const withinBudget = emergency === true ? hasEmergencyBudget : hasBudget;
-      if (
-        typeof token !== "string" ||
-        !token ||
-        /\s/.test(token) ||
-        !Number.isSafeInteger(id) ||
-        id <= 0 ||
-        !Number.isSafeInteger(rate_limit_remaining) ||
-        !withinBudget(rate_limit_remaining)
-      ) {
-        console.error("Invalid token checkout or insufficient quota");
-        process.exit(1);
-      }
-
-      // Set GitHub Actions outputs
-      if (process.env.GITHUB_ACTIONS === "true") {
-        // Mask the token in logs
-        console.error(`::add-mask::${token}`);
-      }
-
-      // Return token and token_id
-      console.log(`${token} ${id}`);
+      console.log(await checkoutToken(baseUrl, secret));
     } else if (action === "mark-rate-limited") {
       const tokenId = process.argv[3];
       const resetTime = process.argv[4]; // Optional reset time (e.g. 2025-07-28 04:18:45 +10:00)
