@@ -586,21 +586,19 @@ toml_has_versions() {
 
 # Function to get a fresh GitHub token from the token manager
 get_github_token() {
-	if [ -z "$TOKEN_MANAGER_URL" ] || [ -z "$TOKEN_POOL_SECRET" ]; then
-		log_error "TOKEN_MANAGER_URL and TOKEN_POOL_SECRET not set"
-		return 1
-	fi
-
 	increment_stat "total_tokens_used"
-
-	local token_output
-	if ! token_output=$(node scripts/github-token.js get-token); then
-		log_error "No tokens available"
-		return 1
+	if [[ "${1:-}" == preflight ]]; then
+		node scripts/github-token.js get-token
+		return
 	fi
 
-	echo "$token_output"
-	return 0
+	# The scheduler gives each tool a private pipe on descriptor 3.
+	# Ask again on every retry, never reuse a previous checkout.
+	local token_output
+	printf 'checkout\n' >&3 || return 1
+	IFS= read -r token_output <&3 || return 1
+	[[ -n "$token_output" ]] || return 1
+	printf '%s\n' "$token_output"
 }
 
 # Run `mise ls-remote` for one tool inside the Docker sandbox, writing stdout to
@@ -806,7 +804,7 @@ fetch_timeout() {
 	esac
 }
 
-# Wrapper used by xargs -P. Ensures a non-empty status file exists even if
+# Wrapper used by fetch-tools.js. Ensures a non-empty status file exists even if
 # `fetch` times out or crashes, so the parent's aggregation sees every tool.
 # The tool name is passed as a positional argument (not interpolated into the
 # -c string) to avoid shell injection if a name ever contains quotes.
@@ -894,7 +892,7 @@ if setup_token_management; then
 	log_info "Tool registry loaded" "total_tools=$total_tools"
 
 	# Check if tokens are available before starting processing
-	if ! get_github_token >/dev/null 2>&1; then
+	if ! get_github_token preflight >/dev/null 2>&1; then
 		log_warn "No tokens available - stopping early"
 		log_group_end
 		generate_summary
@@ -949,14 +947,7 @@ if setup_token_management; then
 	export -f log log_debug log_info log_warn log_error should_log log_timestamp get_log_priority
 	export STATS_DIR LOG_LEVEL
 
-	# xargs -P parallelizes across workers. `-d '\n'` splits on newlines only
-	# (defensive against tool names with whitespace), `-r` skips on empty input,
-	# `|| true` prevents xargs's non-zero exit when any worker fails from
-	# killing the script under `set -e`. The `$0` inside the single-quoted
-	# bash -c refers to the positional arg passed by xargs, not a variable
-	# in this shell.
-	# shellcheck disable=SC2016
-	printf '%s\n' "$tools" | xargs -r -d '\n' -n 1 -P "$PARALLEL_FETCHES" bash -c 'run_fetch "$0"' || true
+	printf '%s\n' "$tools" | node scripts/fetch-tools.js "$PARALLEL_FETCHES"
 
 	log_group_end
 
