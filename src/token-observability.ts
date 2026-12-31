@@ -96,7 +96,7 @@ export type TokenObservabilityData = {
     configured: boolean;
     recipient: string | null;
     // Set when this check stored its snapshot but could not evaluate or send
-    // the alert (for example Resend rejecting the email).
+    // the alert (for example Cloudflare refusing the mail).
     error?: string | null;
   };
 };
@@ -937,9 +937,7 @@ function tokenObservabilityData(
     history: historyPoints(runs, historyObservations),
     growth,
     alerting: {
-      configured: Boolean(
-        env.RESEND_API_KEY && env.TOKEN_ALERT_TO && env.TOKEN_ALERT_FROM,
-      ),
+      configured: canSendMail(env),
       recipient: env.TOKEN_ALERT_TO ?? null,
     },
   };
@@ -1003,15 +1001,47 @@ function escapeHtml(value: string): string {
   });
 }
 
+function canSendMail(env: Env): boolean {
+  return Boolean(
+    env.TOKEN_ALERT_EMAIL && env.TOKEN_ALERT_TO && env.TOKEN_ALERT_FROM,
+  );
+}
+
+// Cloudflare needs no key for this. The binding only takes the sender and the
+// recipient that web/cloudflare.config.ts names.
+async function sendMail(
+  env: Env,
+  subject: string,
+  html: string,
+): Promise<void> {
+  await env.TOKEN_ALERT_EMAIL.send({
+    from: { name: "mise-versions", email: env.TOKEN_ALERT_FROM },
+    to: env.TOKEN_ALERT_TO,
+    subject: `[mise-versions] ${subject}`,
+    html: `${html}
+      <p><a href="https://mise-versions.jdx.dev/admin">Open token observability</a></p>`,
+  });
+}
+
+// Shows that mails arrive, without waiting for the pool to run low. It doesn't
+// touch the state of the real alerts.
+export async function sendTestAlert(env: Env): Promise<{ recipient: string }> {
+  if (!canSendMail(env)) throw new Error("mail alerts are not configured");
+  await sendMail(
+    env,
+    "Test mail",
+    "<h2>This is a test</h2><p>Token pool alerts would arrive like this one.</p>",
+  );
+  return { recipient: env.TOKEN_ALERT_TO };
+}
+
 async function sendAlert(
   env: Env,
   summary: TokenPoolSummary,
   recovery: boolean,
 ): Promise<void> {
-  if (!env.RESEND_API_KEY || !env.TOKEN_ALERT_TO || !env.TOKEN_ALERT_FROM)
-    return;
+  if (!canSendMail(env)) return;
   const label = recovery ? "recovered" : summary.level;
-  const subject = `[mise-versions] Token pool ${label}`;
   const reasons = summary.reasons.length
     ? `<ul>${summary.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>`
     : "<p>The token pool is back within its healthy thresholds.</p>";
@@ -1021,28 +1051,14 @@ async function sendAlert(
   const quotaLabel = summary.complete
     ? "Lendable quota"
     : "Checked-token lendable quota";
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: env.TOKEN_ALERT_FROM,
-      to: env.TOKEN_ALERT_TO,
-      subject,
-      html: `<h2>GitHub token pool ${escapeHtml(label)}</h2>${reasons}
-        <p><strong>Available tokens:</strong> ${availability}<br>
-        <strong>${quotaLabel}:</strong> ${summary.lendable.toLocaleString()} / ${summary.lendableLimit.toLocaleString()} requests above the ${MIN_REMAINING.toLocaleString()} floor (${summary.lendablePercent ?? "unknown"}%)<br>
-        <strong>Quota burn:</strong> ${summary.quotaBurnPerHour?.toLocaleString() ?? "collecting data"}/hour</p>
-        <p><a href="https://mise-versions.jdx.dev/admin">Open token observability</a></p>`,
-    }),
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Resend returned ${response.status}: ${(await response.text()).slice(0, 500)}`,
-    );
-  }
+  await sendMail(
+    env,
+    `Token pool ${label}`,
+    `<h2>GitHub token pool ${escapeHtml(label)}</h2>${reasons}
+      <p><strong>Available tokens:</strong> ${availability}<br>
+      <strong>${quotaLabel}:</strong> ${summary.lendable.toLocaleString()} / ${summary.lendableLimit.toLocaleString()} requests above the ${MIN_REMAINING.toLocaleString()} floor (${summary.lendablePercent ?? "unknown"}%)<br>
+      <strong>Quota burn:</strong> ${summary.quotaBurnPerHour?.toLocaleString() ?? "collecting data"}/hour</p>`,
+  );
 }
 
 const EMERGENCY_ALERT_LOCK = "token-emergency-alert";
@@ -1093,33 +1109,19 @@ export async function alertEmergencyTokenUse(
   let claimed = false;
   try {
     console.warn("token_pool_emergency_checkout", info);
-    if (!env.RESEND_API_KEY || !env.TOKEN_ALERT_TO || !env.TOKEN_ALERT_FROM)
-      return;
+    if (!canSendMail(env)) return;
     if (!(await claimEmergencyAlert(env.DB))) return;
     claimed = true;
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: env.TOKEN_ALERT_FROM,
-        to: env.TOKEN_ALERT_TO,
-        subject: "[mise-versions] Token pool emergency: lending low tokens",
-        html: `<h2>No token is above ${MIN_REMAINING.toLocaleString()} requests left</h2>
-          <p>To keep the update job going, a volunteer's token with only
-          <strong>${info.remaining.toLocaleString()} / ${info.limit.toLocaleString()}</strong>
-          requests left (token #${info.tokenId}) was lent out. Normally tokens at or below
-          ${MIN_REMAINING.toLocaleString()} are left alone; the hard minimum is
-          ${EMERGENCY_MIN_REMAINING.toLocaleString()}. This email is sent at most once an hour.</p>
-          <p><a href="https://mise-versions.jdx.dev/admin">Open token observability</a></p>`,
-      }),
-    });
-    if (!response.ok) {
-      console.error("emergency alert failed", response.status);
-      await releaseEmergencyAlert(env.DB);
-    }
+    await sendMail(
+      env,
+      "Token pool emergency: lending low tokens",
+      `<h2>No token is above ${MIN_REMAINING.toLocaleString()} requests left</h2>
+        <p>To keep the update job going, a volunteer's token with only
+        <strong>${info.remaining.toLocaleString()} / ${info.limit.toLocaleString()}</strong>
+        requests left (token #${info.tokenId}) was lent out. Normally tokens at or below
+        ${MIN_REMAINING.toLocaleString()} are left alone; the hard minimum is
+        ${EMERGENCY_MIN_REMAINING.toLocaleString()}. This email is sent at most once an hour.</p>`,
+    );
   } catch (error) {
     console.error("emergency alert error", errorMessage(error));
     // Only hand back a claim we actually hold.
@@ -1144,12 +1146,7 @@ async function maybeAlert(
   );
 
   let sentAt: string | null = null;
-  if (
-    shouldSend &&
-    env.RESEND_API_KEY &&
-    env.TOKEN_ALERT_TO &&
-    env.TOKEN_ALERT_FROM
-  ) {
+  if (shouldSend && canSendMail(env)) {
     await sendAlert(env, summary, recovery);
     sentAt = now.toISOString();
   }

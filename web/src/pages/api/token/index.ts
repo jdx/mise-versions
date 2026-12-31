@@ -103,7 +103,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
   const emergency = await findEmergencyToken(database);
   if (emergency) {
     await database.recordCheckout(emergency.token.id);
-    // Best-effort: don't make the update job wait on KV/Resend.
+    // Best-effort: don't make the update job wait on D1 or the mail.
     locals.cfContext.waitUntil(
       alertEmergencyTokenUse(env, {
         tokenId: emergency.token.id,

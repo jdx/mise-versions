@@ -1,5 +1,10 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
+// Token pool alerts. The sender's domain has to be set up for Email Sending in
+// Cloudflare, which a deploy doesn't check.
+const TOKEN_ALERT_FROM = "mise-versions@facteur.jdx.dev";
+const TOKEN_ALERT_TO = "mise-versions@ci.jdx.dev";
+
 // Configuration for the `mise-versions` Worker, read by @cloudflare/vite-plugin
 // (through @astrojs/cloudflare) and by `cf deploy`. The consumer Worker for
 // archive lists is separate and still deploys with Wrangler
@@ -126,9 +131,12 @@ export default defineConfig({
       ENVIRONMENT: bindings.text("production"),
       ANALYTICS_ENGINE_DATASET: bindings.text("mise_analytics_events"),
       ANALYTICS_ENGINE_CUTOVER_DATE: bindings.text("2026-06-12"),
-      TOKEN_ALERT_TO: bindings.text("mise-tools@mise.jdx.dev"),
-      // Resend only sends from verified domains; en.dev is the one on the account.
-      TOKEN_ALERT_FROM: bindings.text("mise-tools@en.dev"),
+      TOKEN_ALERT_TO: bindings.text(TOKEN_ALERT_TO),
+      TOKEN_ALERT_FROM: bindings.text(TOKEN_ALERT_FROM),
+      TOKEN_ALERT_EMAIL: bindings.sendEmail({
+        allowedSenderAddresses: [TOKEN_ALERT_FROM],
+        allowedDestinationAddresses: [TOKEN_ALERT_TO],
+      }),
       // Which repos the /api/github/repos mirror serves: "public" (any public
       // github.com repo), "registry" (mise registry repos only) or "off".
       // Restricted or disabled answers are 403s, which mise clients warn about.
@@ -157,6 +165,7 @@ export default defineConfig({
       // Signs session cookies. Apart from API_SECRET, which CI also holds.
       SESSION_SECRET: bindings.secret(),
       GITHUB_ACTIONS_TOKEN: bindings.secret(),
+      // No longer used. Kept until mails without it are known to arrive.
       RESEND_API_KEY: bindings.secret(),
     },
   },

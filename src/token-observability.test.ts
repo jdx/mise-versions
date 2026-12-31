@@ -3,11 +3,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  alertEmergencyTokenUse,
   alertFingerprint,
   buildPoolGrowth,
   getAlertDecision,
   historyPoints,
   observeTokenPool,
+  sendTestAlert,
   selectCurrentObservations,
   selectTokenBatch,
   shouldEvaluateAlert,
@@ -752,7 +754,11 @@ test("returns the fresh check when the alert email cannot be sent", async () => 
   };
   const env = {
     DB: db,
-    RESEND_API_KEY: "re_test",
+    TOKEN_ALERT_EMAIL: {
+      send: async () => {
+        throw new Error("sender is not verified");
+      },
+    },
     TOKEN_ALERT_TO: "ops@example.com",
     TOKEN_ALERT_FROM: "alerts@example.com",
   } as unknown as Env;
@@ -760,11 +766,7 @@ test("returns the fresh check when the alert email cannot be sent", async () => 
   const realFetch = globalThis.fetch;
   const realConsoleError = console.error;
   console.error = () => {};
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input instanceof Request ? input.url : input);
-    if (url.includes("api.resend.com")) {
-      return new Response("domain is not verified", { status: 403 });
-    }
+  globalThis.fetch = (async () => {
     return Response.json({
       resources: {
         core: { limit: 5_000, remaining: 500, reset: 1_790_000_000 },
@@ -780,9 +782,68 @@ test("returns the fresh check when the alert email cannot be sent", async () => 
 
     assert.equal(runs.length, 1, "the snapshot is stored before alerting");
     assert.equal(data.summary.observedAt, "2026-10-01T13:00:00.000Z");
-    assert.match(data.alerting.error ?? "", /Resend returned 403/);
+    assert.match(data.alerting.error ?? "", /sender is not verified/);
   } finally {
     globalThis.fetch = realFetch;
     console.error = realConsoleError;
+  }
+});
+
+function mailEnv(send: (mail: Record<string, unknown>) => Promise<void>) {
+  const writes: { sql: string; args: unknown[] }[] = [];
+  const statement = (sql: string, args: unknown[] = []) => ({
+    bind: (...bound: unknown[]) => statement(sql, bound),
+    run: async () => {
+      writes.push({ sql, args });
+      return { meta: { changes: 1 } };
+    },
+  });
+  const env = {
+    DB: { prepare: (sql: string) => statement(sql) },
+    TOKEN_ALERT_EMAIL: { send },
+    TOKEN_ALERT_TO: "ops@example.com",
+    TOKEN_ALERT_FROM: "alerts@example.com",
+  } as unknown as Env;
+  return { env, writes };
+}
+
+test("sends a test mail without touching the alert state", async () => {
+  const mails: Record<string, unknown>[] = [];
+  const { env, writes } = mailEnv(async (mail) => void mails.push(mail));
+  assert.deepEqual(await sendTestAlert(env), { recipient: "ops@example.com" });
+  assert.equal(mails.length, 1);
+  assert.deepEqual(mails[0].from, {
+    name: "mise-versions",
+    email: "alerts@example.com",
+  });
+  assert.equal(mails[0].to, "ops@example.com");
+  assert.equal(mails[0].subject, "[mise-versions] Test mail");
+  assert.deepEqual(writes, []);
+  await assert.rejects(
+    sendTestAlert({ ...env, TOKEN_ALERT_EMAIL: undefined } as unknown as Env),
+    /not configured/,
+  );
+});
+
+test("a failed emergency mail hands its hourly claim back", async () => {
+  const info = { tokenId: 7, remaining: 900, limit: 5_000 };
+  const { error, warn } = console;
+  console.error = console.warn = () => {};
+  try {
+    const mails: Record<string, unknown>[] = [];
+    const ok = mailEnv(async (mail) => void mails.push(mail));
+    await alertEmergencyTokenUse(ok.env, info);
+    assert.match(String(mails[0].html), /900 \/ 5,000/);
+    const released = (writes: { sql: string }[]) =>
+      writes.some(({ sql }) => sql.startsWith("UPDATE token_alert_locks"));
+    assert.equal(released(ok.writes), false);
+
+    const failing = mailEnv(async () => {
+      throw new Error("down");
+    });
+    await alertEmergencyTokenUse(failing.env, info);
+    assert.equal(released(failing.writes), true);
+  } finally {
+    Object.assign(console, { error, warn });
   }
 });
