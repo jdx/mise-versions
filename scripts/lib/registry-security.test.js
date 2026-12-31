@@ -96,9 +96,8 @@ test("only new tools and changed backends are looked up in between", async () =>
     entries.map((entry) => entry.security.length),
     [1, 0, 1, 0],
   );
-  // The daily lookup isn't put off by new tools.
-  assert.equal(state.checkedAt, previous.checkedAt);
-  assert.deepEqual([...state.tools.keys()].length, 4);
+  // A failed lookup looks the same as no details, so the next run asks again.
+  assert.equal(state, null);
 });
 
 test("many new tools are looked up at once", async () => {
@@ -107,20 +106,65 @@ test("many new tools are looked up at once", async () => {
   assert.deepEqual(run.calls, ["--json", "--json --security"]);
 });
 
-test("a lookup that lost details isn't kept, and the saved ones are used", async () => {
+const lose = (count) => (short) =>
+  Number(short.split("-")[1]) < count ? [] : checksum;
+
+test("a few lost details are accepted", async () => {
   const tools = catalog(20);
-  const lose = (count) => (short) =>
-    Number(short.split("-")[1]) < count ? [] : checksum;
+  const { entries, state } = await loadRegistry({
+    ...setup(tools, lose(1)),
+    previous: saved(tools, 30),
+  });
+  assert.equal(state.checkedAt, NOW);
+  assert.deepEqual(entries[0].security, []);
+});
+
+test("many lost details are accepted once a later lookup confirms them", async () => {
+  const tools = catalog(20);
   const previous = saved(tools, 30);
+  const first = await loadRegistry({ ...setup(tools, lose(5)), previous });
+  assert.ok(first.entries.every((entry) => entry.security.length === 1));
+  assert.equal(first.state.checkedAt, previous.checkedAt);
+  const rejected = parseState(serializeState(first.state));
+  assert.deepEqual(rejected, first.state);
 
-  const bad = await loadRegistry({ ...setup(tools, lose(2)), previous });
-  assert.equal(bad.state, null);
-  assert.ok(bad.entries.every((entry) => entry.security.length === 1));
+  // Until then, the saved details are used without asking GitHub.
+  const waiting = setup(tools);
+  await loadRegistry({
+    ...waiting,
+    previous: rejected,
+    now: NOW + 5 * HOUR,
+  });
+  assert.deepEqual(waiting.calls, ["--json"]);
 
-  // A single tool may really have lost its details.
-  const fine = await loadRegistry({ ...setup(tools, lose(1)), previous });
-  assert.equal(fine.state.checkedAt, NOW);
-  assert.deepEqual(fine.entries[0].security, []);
+  const now = NOW + 6 * HOUR;
+  const other = await loadRegistry({
+    ...setup(tools, lose(15)),
+    previous: rejected,
+    now,
+  });
+  assert.equal(other.state.checkedAt, previous.checkedAt);
+  assert.equal(other.state.rejected.at, now);
+
+  const same = await loadRegistry({
+    ...setup(tools, lose(5)),
+    previous: rejected,
+    now,
+  });
+  assert.equal(same.state.checkedAt, now);
+  assert.equal(same.state.rejected, undefined);
+  assert.deepEqual(same.entries[0].security, []);
+});
+
+test("a requested full lookup accepts any loss", async () => {
+  const tools = catalog(20);
+  const { entries, state } = await loadRegistry({
+    ...setup(tools, () => []),
+    force: true,
+    previous: saved(tools, 1),
+  });
+  assert.equal(state.checkedAt, NOW);
+  assert.deepEqual(entries[0].security, []);
 });
 
 test("nothing looked up is kept once GitHub's limit is used up", async () => {
@@ -143,6 +187,7 @@ test("damaged saved details are ignored", () => {
     '{"checkedAt":"x","tools":[]}',
     '{"checkedAt":"2026-01-01T00:00:00Z"}',
     '{"checkedAt":"2026-01-01T00:00:00Z","tools":[{"short":"a"}]}',
+    '{"checkedAt":"2026-01-01T00:00:00Z","tools":[],"rejected":{}}',
   ])
     assert.equal(parseState(json), null);
 });
