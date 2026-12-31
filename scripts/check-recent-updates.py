@@ -8,15 +8,12 @@
 # ///
 """
 Check if there have been tool updates in the last 24 hours.
-If not, send an email notification via resend.
+If not, tool-analysis.yml sends a mail through facteur.
 """
 
 import os
-import sys
 import git
-import requests
-import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 def get_recent_tool_updates(repo_path=".", hours_back=24):
@@ -80,82 +77,30 @@ def get_recent_tool_updates(repo_path=".", hours_back=24):
     return has_updates, list(updated_tools)
 
 
-def send_no_updates_email():
+def last_update_in_week():
     """
-    Send an email notification that there haven't been any tool updates.
+    When docs/ last changed, or an empty string if that is over a week ago.
     """
-    url = "https://api.resend.com/emails"
-    
-    # Get the API key from environment variable for security
-    api_key = os.environ['RESEND_API_KEY']
-    
-    headers = {
-        'Authorization': f'Bearer {api_key}',
-        'Content-Type': 'application/json'
-    }
-    
-    # Calculate when we last had updates (for context)
     repo = git.Repo(".")
-    recent_commits = list(repo.iter_commits(
-        since=datetime.now() - timedelta(days=7),
-        paths="docs/"
-    ))
-    
-    last_update = None
-    if recent_commits:
-        last_update = recent_commits[0].committed_datetime.strftime('%Y-%m-%d %H:%M UTC')
-    
-    # Create email content
-    subject = "⚠️ No Tool Updates in 24 Hours - mise-versions"
-    
-    html_content = f"""
-    <h2>🚨 Tool Update Alert</h2>
-    <p>No tool updates have been detected in the <strong>mise-versions</strong> repository in the last 24 hours.</p>
-    
-    <h3>📊 Details:</h3>
-    <ul>
-        <li><strong>Time checked:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M UTC')}</li>
-        <li><strong>Period checked:</strong> Last 24 hours</li>
-        <li><strong>Repository:</strong> mise-versions</li>
-        {f'<li><strong>Last update detected:</strong> {last_update}</li>' if last_update else '<li><strong>Last update:</strong> No recent updates found</li>'}
-    </ul>
-    
-    <p>This could indicate:</p>
-    <ul>
-        <li>The update workflow is not running properly</li>
-        <li>No new tool versions have been released</li>
-        <li>There are issues with the tool update process</li>
-    </ul>
-    
-    <p>Please check the <a href="https://github.com/jdx/mise-versions/actions">GitHub Actions</a> to ensure the update workflow is running correctly.</p>
-    
-    <hr>
-    <p><small>This alert is sent when no tool updates are detected in a 24-hour period.</small></p>
+    commit = next(
+        repo.iter_commits(since=datetime.now() - timedelta(days=7), paths="docs/"),
+        None,
+    )
+    if commit is None:
+        return ""
+    return commit.committed_datetime.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+
+
+def write_outputs(**values):
     """
-    
-    data = {
-        "from": "mise-tools@en.dev",
-        "to": "mise-tools@mise.jdx.dev",
-        "subject": subject,
-        "html": html_content
-    }
-    
-    try:
-        print("📧 Sending no-updates email notification...")
-        response = requests.post(url, headers=headers, json=data)
-        
-        if response.status_code == 200:
-            print("✅ Email sent successfully!")
-            print(f"📧 Email ID: {response.json().get('id', 'unknown')}")
-            return True
-        else:
-            print(f"❌ Failed to send email: {response.status_code}")
-            print(f"Response: {response.text}")
-            return False
-            
-    except Exception as e:
-        print(f"❌ Error sending email: {e}")
-        return False
+    Hand the result to the workflow, whose mail job sends the warning.
+    """
+    path = os.environ.get('GITHUB_OUTPUT')
+    if not path:
+        return
+    with open(path, 'a') as output:
+        for name, value in values.items():
+            output.write(f"{name.replace('_', '-')}={value}\n")
 
 
 def main():
@@ -164,19 +109,12 @@ def main():
     # Check if there have been updates in the last 24 hours
     has_updates, updated_tools = get_recent_tool_updates(hours_back=24)
     
-    if not has_updates:
-        print("\n⚠️  No tool updates in the last 24 hours - sending notification email")
-        success = send_no_updates_email()
-        
-        if success:
-            print("✅ Notification sent successfully")
-        else:
-            print("❌ Failed to send notification")
-            sys.exit(1)
-    else:
+    if has_updates:
         print(f"\n✅ Tool updates are current - {len(updated_tools)} tools updated in the last 24 hours")
-        print("📧 No notification email needed")
+    else:
+        print("\n⚠️  No tool updates in the last 24 hours - tool-analysis.yml sends a mail")
+    write_outputs(stale=str(not has_updates).lower(), last_update=last_update_in_week())
 
 
 if __name__ == "__main__":
-    main() 
+    main()

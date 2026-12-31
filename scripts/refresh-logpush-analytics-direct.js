@@ -127,9 +127,7 @@ Capacity warnings (see lib/logpush-capacity.js; warnings never fail the run):
   LOGPUSH_CAPACITY_RUNTIME_RATIO   Warn above this share of the timeout; default 0.5
   LOGPUSH_CAPACITY_RSS_RATIO       Warn when peak RSS passes this share of the heap limit; default 0.5
   LOGPUSH_CAPACITY_MAX_DAY_LINES   Warn when a day has more log lines; default 100000000
-  RESEND_API_KEY                   Emails a warning through Resend; without it, only annotations
-  CAPACITY_ALERT_TO                Alert recipient; defaults to DIGEST_TO, then the digest's default
-  DIGEST_TO, DIGEST_FROM           The daily digest's recipient and sender, reused for the alert
+  GITHUB_OUTPUT                    Gets the alert for the workflow to mail; without it, only annotations
 `);
 }
 
@@ -844,14 +842,14 @@ async function main() {
     // After all rollup work, so runtime and memory cover it, and also on
     // failure, so a run that dies part way still records the days it
     // finished. Never throws.
-    await reportCapacity(
+    reportCapacity(
       {
         jobElapsedMs: Date.now() - jobStartedAtMs(),
         peakRssBytes: peakRssBytes(),
         days: results.filter((r) => r.capacity).map((r) => r.capacity),
       },
       capacityLimitsFromEnv(),
-      { email: !config.dryRun, outcome },
+      { alert: !config.dryRun, outcome },
     );
   }
 }

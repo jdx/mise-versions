@@ -1,6 +1,12 @@
 name: tool-analysis
 on:
   workflow_dispatch:
+    inputs:
+      test_mail:
+        description: "Send a test mail, even if tools were updated"
+        required: false
+        default: false
+        type: boolean
   schedule:
     - cron: "0 8 * * *"
 
@@ -19,6 +25,9 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      stale: ${{ steps.updates.outputs.stale }}
+      last-update: ${{ steps.updates.outputs.last-update }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -28,8 +37,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: uv run scripts/render-charts.py
       - run: uv run scripts/check-recent-updates.py
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        id: updates
       - run: |
           git config --local user.email "189793748+mise-en-versions@users.noreply.github.com"
           git config --local user.name "mise-en-versions"
@@ -40,3 +48,25 @@ jobs:
             git commit -m "📊 Update tool analysis charts - $(date -u '+%Y-%m-%d %H:%M UTC')"
             git push
           fi
+
+  # Its own job, so that the one that can push to main gets no token for this.
+  # `!cancelled()`, because the charts can still fail after the check.
+  mail:
+    needs: analyze
+    if: ${{ !cancelled() && (needs.analyze.outputs.stale == 'true' || inputs.test_mail) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write # facteur
+    steps:
+      - uses: jdx/facteur@b3fba6c0438d6b73908147e62312d0504a9e4249 # v0.1.0
+        with:
+          url: https://facteur.jdx.dev
+          title: ${{ needs.analyze.outputs.stale == 'true' && '⚠️ No tool updates in 24 hours' || 'Test mail' }}
+          text: |
+            ${{ needs.analyze.outputs.stale == 'true' && 'No tool was updated in the last 24 hours.' || 'This is a test. Tools were updated in the last 24 hours, or the check failed.' }}
+
+            Last update in the last 7 days: ${{ needs.analyze.outputs.last-update || 'none found' }}
+
+            If there was none, the update workflow may not be running:
+            https://github.com/jdx/mise-versions/actions/workflows/update.yml
