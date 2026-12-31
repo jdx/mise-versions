@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       full_sync:
-        description: "Force full sync of all versions to D1"
+        description: "Force full sync of all versions to D1, and look up all security details"
         required: false
         default: "false"
         type: boolean
@@ -47,14 +47,33 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: curl https://mise.run | MISE_INSTALL_PATH="$HOME/.local/share/mise/bin/mise" sh && mise --version
       - run: aube ci
+      # Security details are looked up once a day and kept in between. Without
+      # the saved ones, this run looks them all up again.
+      - name: Restore security details
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: .cache/registry-security
+          key: registry-security-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: registry-security-
       - name: Fetch versions and registry metadata
+        id: fetch
         run: node scripts/update-with-registry.js
         env:
+          SECURITY_STATE: .cache/registry-security/state.json
+          FULL_SECURITY_LOOKUP: ${{ inputs.full_sync || 'false' }}
           # The bulk lookup must not spend a volunteer pool token's quota.
           REGISTRY_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
           PARALLEL_FETCHES: "10"
           TOKEN_MANAGER_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
           TOKEN_POOL_SECRET: ${{ secrets.TOKEN_POOL_SECRET }}
+      - name: Save security details
+        if: steps.fetch.outputs.security-changed == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: .cache/registry-security
+          key: registry-security-${{ github.run_id }}-${{ github.run_attempt }}
       - run: git checkout docs && git clean -df docs
       - name: Sync tools to D1
         run: node scripts/sync-to-d1.js "$RUNNER_TEMP/registry.json"

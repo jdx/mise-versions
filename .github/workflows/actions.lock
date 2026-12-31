@@ -41,6 +41,7 @@ workflows:
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01'
     '.github/workflows/update.yml':
+        - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01'
 dependencies:

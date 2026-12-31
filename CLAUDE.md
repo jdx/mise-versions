@@ -52,6 +52,7 @@ mise run deploy            # builds, copies python-precompiled lists (needs CLOU
    - Writes plain text to `docs/<tool>` and TOML with timestamps to `docs/<tool>.toml`
    - Syncs tool metadata to D1 via `scripts/sync-to-d1.js` (reads TOML files + mise commands)
    - Syncs version data to D1 via `scripts/sync-versions-to-d1.js`
+   - Looks up security details once a day, and at once for new tools (`scripts/lib/registry-security.js`). The Actions cache keeps them between runs
 
 2. **Metadata Collection** (`scripts/fetch-metadata.js`, weekly):
    - Fetches license, homepage, authors from GitHub/npm/crates.io/PyPI/RubyGems
