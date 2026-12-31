@@ -6,13 +6,12 @@
  * The rollup records what each day cost (read/parse time, objects, bytes,
  * lines) plus the run's peak RSS and job runtime, prints them, and checks them
  * against the limits here. Crossing a threshold never fails the rollup: it
- * emits `::warning::` annotations and emails jdx through Resend (the daily
- * digest's sender and recipient), once per day.
+ * emits `::warning::` annotations and hands an alert to the workflow, whose
+ * `capacity-mail` job sends it through facteur.
  */
 
+import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
-import { DEFAULT_FROM, DEFAULT_TO } from "../daily-digest.js";
-import { fetchWithRetry } from "./fetch-with-retry.js";
 
 export const CAPACITY_WARNING_TITLE = "Logpush rollup approaching capacity";
 
@@ -117,7 +116,7 @@ export function capacityWarnings(metrics, limits) {
   return warnings;
 }
 
-// Markdown for the step summary and the alert email.
+// Markdown for the step summary and the alert mail.
 export function capacityMarkdown(metrics, limits, warnings) {
   const rows = metrics.days.map(
     (day) =>
@@ -164,15 +163,7 @@ function alertDate(metrics, now) {
   return dates.at(-1) ?? utcDay(now);
 }
 
-/**
- * The Resend payload for a capacity alert. Sender and recipient follow the
- * daily digest (DIGEST_FROM / DIGEST_TO); CAPACITY_ALERT_TO overrides the
- * recipient. The idempotency key is the UTC calendar day the alert is sent
- * (`now`), not the day it is about, so any number of runs on one day (the
- * nightly run, a rerun, a manual backfill of other dates) send at most one
- * email. Resend keeps idempotency keys for about 24 hours, which covers a day.
- */
-// How the run ended, in words for the alert email.
+// How the run ended, in words for the alert mail.
 function outcomeText(outcome) {
   if (outcome?.ok === false) {
     return [
@@ -189,7 +180,8 @@ function outcomeText(outcome) {
   ];
 }
 
-export function capacityAlertEmail(
+/** The subject and text of a capacity alert. facteur puts the repository first. */
+export function capacityAlert(
   metrics,
   limits,
   warnings,
@@ -197,13 +189,11 @@ export function capacityAlertEmail(
   now = Date.now(),
   outcome = { ok: true },
 ) {
-  const date = alertDate(metrics, now);
   const url = runUrl(env);
-  const markdown = capacityMarkdown(metrics, limits, warnings);
   const text = [
     ...outcomeText(outcome),
     "",
-    markdown,
+    capacityMarkdown(metrics, limits, warnings),
     url ? `Run: ${url}` : null,
     "",
     "Thresholds are set in the logpush job of .github/workflows/maintenance.yml.",
@@ -212,49 +202,19 @@ export function capacityAlertEmail(
     .filter((line) => line !== null)
     .join("\n");
   return {
-    idempotencyKey: `mise-versions-logpush-capacity-${utcDay(now)}`,
-    body: {
-      from: env.DIGEST_FROM || DEFAULT_FROM,
-      to: env.CAPACITY_ALERT_TO || env.DIGEST_TO || DEFAULT_TO,
-      subject: `⚠ mise-versions: ${CAPACITY_WARNING_TITLE} (${date})`,
-      text,
-    },
+    title: `⚠ ${CAPACITY_WARNING_TITLE} (${alertDate(metrics, now)})`,
+    text,
   };
 }
 
-// The whole send (request, retries, response body) gets this long.
-export const ALERT_SEND_TIMEOUT_MS = 15_000;
-
-async function sendCapacityAlert(email, env, fetchOptions, timeoutMs) {
-  const signal = AbortSignal.timeout(timeoutMs);
-  const send = async () => {
-    const response = await fetchWithRetry(
-      "https://api.resend.com/emails",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": email.idempotencyKey,
-        },
-        body: JSON.stringify(email.body),
-        signal,
-      },
-      { attempts: 2, baseDelayMs: 1000, ...fetchOptions },
-    );
-    return response.json();
-  };
-  // The signal aborts the request in flight; the race also ends a retry
-  // backoff that would otherwise run past the deadline.
-  const deadline = new Promise((_, reject) => {
-    signal.addEventListener(
-      "abort",
-      () => reject(new Error(`timed out after ${timeoutMs} ms`)),
-      { once: true },
-    );
-  });
-  const body = await Promise.race([send(), deadline]);
-  console.log(`Sent capacity alert email ${body.id ?? "(no id)"}`);
+// The step's outputs. `alert` is one of its own because GitHub drops an output
+// that contains a secret, and an error message in the text could.
+function writeAlertOutputs(file, { title, text }) {
+  const end = `end-${randomUUID()}`;
+  appendFileSync(
+    file,
+    `alert=true\nalert-title=${title}\nalert-text<<${end}\n${text}\n${end}\n`,
+  );
 }
 
 const annotation = (title, message) =>
@@ -264,20 +224,18 @@ const annotation = (title, message) =>
 
 /**
  * Print the metrics, write the step summary, and on a warning emit
- * `::warning::` annotations and email jdx through Resend (unless `email` is
- * false, as in a dry run). `outcome` is how the rollup ended,
+ * `::warning::` annotations and the step outputs for the alert mail (unless
+ * `alert` is false, as in a dry run). `outcome` is how the rollup ended,
  * `{ ok: true }` or `{ ok: false, error }`. Each part fails on its own, and
  * none of them throws: capacity reporting must not fail the rollup.
  */
-export async function reportCapacity(
+export function reportCapacity(
   metrics,
   limits,
   {
     env = process.env,
-    email = true,
+    alert = true,
     outcome = { ok: true },
-    fetchOptions,
-    timeoutMs = ALERT_SEND_TIMEOUT_MS,
     now = Date.now(),
   } = {},
 ) {
@@ -304,20 +262,18 @@ export async function reportCapacity(
   for (const warning of warnings) {
     annotation(CAPACITY_WARNING_TITLE, warning.message);
   }
-  if (warnings.length === 0 || !email) return warnings;
-  if (!env.RESEND_API_KEY) {
-    annotation("Capacity alert not emailed", "RESEND_API_KEY is not set");
+  if (warnings.length === 0 || !alert) return warnings;
+  if (!env.GITHUB_OUTPUT) {
+    annotation("Capacity alert not mailed", "GITHUB_OUTPUT is not set");
     return warnings;
   }
   try {
-    await sendCapacityAlert(
-      capacityAlertEmail(metrics, limits, warnings, env, now, outcome),
-      env,
-      fetchOptions,
-      timeoutMs,
+    writeAlertOutputs(
+      env.GITHUB_OUTPUT,
+      capacityAlert(metrics, limits, warnings, env, now, outcome),
     );
   } catch (error) {
-    annotation("Capacity alert email failed", error?.message ?? error);
+    annotation("Capacity alert failed", error?.message ?? error);
   }
   return warnings;
 }

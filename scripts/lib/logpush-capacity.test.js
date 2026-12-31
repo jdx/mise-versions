@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
 import {
   DEFAULT_MAX_DAY_LINES,
-  capacityAlertEmail,
+  capacityAlert,
   capacityLimitsFromEnv,
   capacityMarkdown,
   capacityWarnings,
@@ -58,12 +58,9 @@ async function captureLog(fn) {
   return logged;
 }
 
-const originalFetch = globalThis.fetch;
-
 describe("logpush-capacity", () => {
   let dir;
   afterEach(() => {
-    globalThis.fetch = originalFetch;
     if (dir) rmSync(dir, { recursive: true, force: true });
     dir = undefined;
   });
@@ -194,8 +191,8 @@ describe("logpush-capacity", () => {
     assert.match(md, /No capacity thresholds crossed/);
   });
 
-  it("builds the alert email", () => {
-    const email = capacityAlertEmail(
+  it("builds the alert", () => {
+    const alert = capacityAlert(
       metrics({
         jobElapsedMs: 50 * 60_000,
         days: [day({ date: "2026-10-13" }), day({ date: "2026-10-14" })],
@@ -203,72 +200,67 @@ describe("logpush-capacity", () => {
       LIMITS,
       [{ threshold: "runtime", message: "job runtime 50.0 min exceeds" }],
       {
-        DIGEST_TO: "digest@example.com",
         GITHUB_SERVER_URL: "https://github.com",
         GITHUB_REPOSITORY: "jdx/mise-versions",
         GITHUB_RUN_ID: "42",
       },
       Date.UTC(2026, 9, 15, 2, 30),
     );
-    // Keyed by the day it is sent; the subject names the newest day read.
+    // The title names the newest day read, not the day it is sent.
     assert.equal(
-      email.idempotencyKey,
-      "mise-versions-logpush-capacity-2026-10-15",
+      alert.title,
+      "⚠ Logpush rollup approaching capacity (2026-10-14)",
     );
-    assert.equal(email.body.from, "mise-tools@en.dev");
-    assert.equal(email.body.to, "digest@example.com");
-    assert.equal(
-      email.body.subject,
-      "⚠ mise-versions: Logpush rollup approaching capacity (2026-10-14)",
-    );
-    assert.match(email.body.text, /job runtime 50\.0 min exceeds/);
-    assert.match(email.body.text, /\| 2026-10-13 \| 115\.0 \|/);
+    assert.match(alert.text, /The run\nsucceeded and wrote its data/);
+    assert.match(alert.text, /job runtime 50\.0 min exceeds/);
+    assert.match(alert.text, /\| 2026-10-13 \| 115\.0 \|/);
     assert.match(
-      email.body.text,
+      alert.text,
       /Run: https:\/\/github\.com\/jdx\/mise-versions\/actions\/runs\/42/,
     );
 
-    const override = capacityAlertEmail(
+    // A run that died before it finished a day.
+    const failed = capacityAlert(
       metrics({ days: [] }),
       LIMITS,
       [],
-      {
-        DIGEST_TO: "digest@example.com",
-        DIGEST_FROM: "from@example.com",
-        CAPACITY_ALERT_TO: "alerts@example.com",
-      },
+      {},
       Date.UTC(2026, 9, 15, 3),
+      { ok: false, error: "D1 query failed: 503" },
     );
-    assert.equal(override.body.to, "alerts@example.com");
-    assert.equal(override.body.from, "from@example.com");
-    assert.equal(
-      override.idempotencyKey,
-      "mise-versions-logpush-capacity-2026-10-15",
-    );
-    assert.doesNotMatch(override.body.text, /Run: /);
-    assert.equal(
-      capacityAlertEmail(metrics(), LIMITS, [], {}).body.to,
-      "mise-tools@mise.jdx.dev",
-    );
+    assert.match(failed.title, /\(2026-10-15\)$/);
+    assert.match(failed.text, /FAILED: D1 query failed: 503/);
+    assert.doesNotMatch(failed.text, /succeeded|Run: /);
   });
 
-  it("writes the summary and annotations and emails a warning", async () => {
+  // Reads the file as the runner does.
+  function outputs(file) {
+    const lines = readFileSync(file, "utf8").split("\n");
+    const result = {};
+    while (lines.length > 1) {
+      const line = lines.shift();
+      const [, name, end] = /^([\w-]+)<<(.+)$/.exec(line) ?? [];
+      if (name) {
+        result[name] = lines.splice(0, lines.indexOf(end)).join("\n");
+        lines.shift();
+      } else {
+        const split = line.indexOf("=");
+        result[line.slice(0, split)] = line.slice(split + 1);
+      }
+    }
+    return result;
+  }
+
+  it("writes the summary, annotations and outputs for a warning", async () => {
     dir = mkdtempSync(join(tmpdir(), "logpush-capacity-warning-"));
     const env = {
       GITHUB_STEP_SUMMARY: join(dir, "summary.md"),
-      RESEND_API_KEY: "re_test",
-      DIGEST_TO: "digest@example.com",
+      GITHUB_OUTPUT: join(dir, "output"),
     };
-    const requests = [];
-    globalThis.fetch = async (url, init) => {
-      requests.push({ url, init });
-      return new Response(JSON.stringify({ id: "email-1" }), { status: 200 });
-    };
+    const run = { jobElapsedMs: 50 * 60_000 };
+    const outcome = { ok: false, error: "boom\nalert=false" };
     const logged = await captureLog(() =>
-      reportCapacity(metrics({ jobElapsedMs: 50 * 60_000 }), LIMITS, {
-        env,
-        now: Date.UTC(2026, 9, 15, 2, 30),
-      }),
+      reportCapacity(metrics(run), LIMITS, { env, outcome }),
     );
     assert.match(logged[0], /^capacity: \{/);
     assert.equal(
@@ -279,174 +271,72 @@ describe("logpush-capacity", () => {
       logged[1],
       /^::warning title=Logpush rollup approaching capacity::job runtime/,
     );
-    assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, "utf8"), /\| Day \|/);
-    assert.match(
-      readFileSync(env.GITHUB_STEP_SUMMARY, "utf8"),
-      /Thresholds crossed/,
-    );
-    assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, "https://api.resend.com/emails");
-    assert.equal(requests[0].init.headers.Authorization, "Bearer re_test");
-    assert.equal(
-      requests[0].init.headers["Idempotency-Key"],
-      "mise-versions-logpush-capacity-2026-10-15",
-    );
-    const body = JSON.parse(requests[0].init.body);
-    assert.equal(body.to, "digest@example.com");
-    assert.match(body.subject, /approaching capacity \(2026-10-14\)/);
+    const summary = readFileSync(env.GITHUB_STEP_SUMMARY, "utf8");
+    assert.match(summary, /\| Day \|/);
+    assert.match(summary, /Thresholds crossed/);
+    const {
+      alert,
+      "alert-title": title,
+      "alert-text": text,
+    } = outputs(env.GITHUB_OUTPUT);
+    assert.equal(alert, "true");
+    assert.match(title, /approaching capacity \(2026-10-14\)$/);
+    assert.match(text, /FAILED: boom\nalert=false/);
+    assert.match(text, /maintenance\.yml\.\n$/);
   });
 
-  it("annotates a failed send without throwing", async () => {
-    globalThis.fetch = async () =>
-      new Response("bad key", { status: 401, statusText: "Unauthorized" });
-    let warnings;
-    const logged = await captureLog(async () => {
-      warnings = await reportCapacity(
-        metrics({ peakRssBytes: 4_000 * MB }),
-        LIMITS,
-        { env: { RESEND_API_KEY: "re_bad" }, fetchOptions: { attempts: 1 } },
-      );
-    });
-    assert.deepEqual(thresholds(warnings), ["memory"]);
-    assert.match(
-      logged.at(-1),
-      /^::warning title=Capacity alert email failed::401 Unauthorized/,
-    );
-  });
-
-  it("sends one email per UTC day whatever dates the runs read", () => {
-    const warn = [{ threshold: "lines", message: "too many lines" }];
-    const key = (dates, now) =>
-      capacityAlertEmail(
-        metrics({ days: dates.map((date) => day({ date })) }),
-        LIMITS,
-        warn,
-        {},
-        now,
-      ).idempotencyKey;
-    // The nightly run and a manual backfill of older dates, same UTC day.
-    const nightly = key(["2026-10-13", "2026-10-14"], Date.UTC(2026, 9, 15, 2));
-    const backfill = key(["2026-10-01"], Date.UTC(2026, 9, 15, 18));
-    assert.equal(nightly, backfill);
-    // The next UTC day alerts again.
-    assert.notEqual(
-      key(["2026-10-14", "2026-10-15"], Date.UTC(2026, 9, 16, 2)),
-      nightly,
-    );
-  });
-
-  it("states a failed run accurately in the email", () => {
-    const ok = capacityAlertEmail(metrics(), LIMITS, [], {});
-    assert.match(ok.body.text, /The run\nsucceeded and wrote its data/);
-    const failed = capacityAlertEmail(metrics(), LIMITS, [], {}, Date.now(), {
-      ok: false,
-      error: "D1 query failed: 503",
-    });
-    assert.match(failed.body.text, /FAILED: D1 query failed: 503/);
-    assert.doesNotMatch(failed.body.text, /succeeded/);
-  });
-
-  it("passes the run outcome into the email", async () => {
-    const requests = [];
-    globalThis.fetch = async (url, init) => {
-      requests.push(JSON.parse(init.body));
-      return new Response("{}", { status: 200 });
-    };
-    await captureLog(() =>
-      reportCapacity(metrics({ peakRssBytes: 4_000 * MB }), LIMITS, {
-        env: { RESEND_API_KEY: "re_test" },
-        outcome: { ok: false, error: "boom" },
-      }),
-    );
-    assert.match(requests[0].text, /FAILED: boom/);
-  });
-
-  it("gives up on a send that outlasts its deadline", async () => {
-    let aborted = false;
-    globalThis.fetch = (url, init) =>
-      new Promise((_, reject) => {
-        init.signal.addEventListener("abort", () => {
-          aborted = true;
-          reject(init.signal.reason);
-        });
-      });
-    const started = Date.now();
-    let warnings;
-    const logged = await captureLog(async () => {
-      warnings = await reportCapacity(
-        metrics({ peakRssBytes: 4_000 * MB }),
-        LIMITS,
-        {
-          env: { RESEND_API_KEY: "re_test" },
-          timeoutMs: 50,
-          fetchOptions: { baseDelayMs: 2_000 },
-        },
-      );
-    });
-    assert.ok(Date.now() - started < 1_000);
-    assert.ok(aborted);
-    assert.deepEqual(thresholds(warnings), ["memory"]);
-    assert.match(
-      logged.at(-1),
-      /^::warning title=Capacity alert email failed::timed out after 50 ms/,
-    );
-  });
-
-  it("still annotates and emails when the step summary write fails", async () => {
+  it("annotates instead of throwing when a file can't be written", async () => {
     dir = mkdtempSync(join(tmpdir(), "logpush-capacity-warning-"));
-    let sent = 0;
-    globalThis.fetch = async () => {
-      sent++;
-      return new Response("{}", { status: 200 });
-    };
-    const logged = await captureLog(() =>
-      reportCapacity(metrics({ peakRssBytes: 4_000 * MB }), LIMITS, {
-        // A directory, so appending to it throws.
-        env: { GITHUB_STEP_SUMMARY: dir, RESEND_API_KEY: "re_test" },
-      }),
-    );
-    assert.ok(
-      logged.some((l) =>
-        l.startsWith("::warning title=Capacity step summary failed::"),
-      ),
-    );
-    assert.ok(
-      logged.some((l) =>
-        l.startsWith("::warning title=Logpush rollup approaching capacity::"),
-      ),
-    );
-    assert.equal(sent, 1);
+    let warnings;
+    const logged = await captureLog(() => {
+      warnings = reportCapacity(
+        metrics({ peakRssBytes: 4_000 * MB }),
+        LIMITS,
+        // Directories.
+        { env: { GITHUB_STEP_SUMMARY: dir, GITHUB_OUTPUT: dir } },
+      );
+    });
+    assert.deepEqual(thresholds(warnings), ["memory"]);
+    for (const title of [
+      "Capacity step summary failed",
+      "Logpush rollup approaching capacity",
+      "Capacity alert failed",
+    ]) {
+      assert.ok(
+        logged.some((l) => l.startsWith(`::warning title=${title}::`)),
+        title,
+      );
+    }
   });
 
-  it("annotates instead of emailing without a Resend key", async () => {
-    globalThis.fetch = async () => assert.fail("must not send");
+  it("annotates when there is no workflow to mail the alert", async () => {
     const logged = await captureLog(() =>
       reportCapacity(metrics({ peakRssBytes: 4_000 * MB }), LIMITS, {
         env: {},
       }),
     );
-    assert.match(logged.at(-1), /RESEND_API_KEY is not set/);
+    assert.match(logged.at(-1), /GITHUB_OUTPUT is not set/);
   });
 
-  it("sends nothing without a warning or in a dry run", async () => {
+  it("hands over no alert without a warning or in a dry run", async () => {
     dir = mkdtempSync(join(tmpdir(), "logpush-capacity-warning-"));
     const env = {
       GITHUB_STEP_SUMMARY: join(dir, "summary.md"),
-      RESEND_API_KEY: "re_test",
+      GITHUB_OUTPUT: join(dir, "output"),
     };
-    globalThis.fetch = async () => assert.fail("must not send");
-    await captureLog(async () => {
-      assert.deepEqual(await reportCapacity(metrics(), LIMITS, { env }), []);
+    await captureLog(() => {
+      assert.deepEqual(reportCapacity(metrics(), LIMITS, { env }), []);
       assert.deepEqual(
         thresholds(
-          await reportCapacity(metrics({ peakRssBytes: 4_000 * MB }), LIMITS, {
+          reportCapacity(metrics({ peakRssBytes: 4_000 * MB }), LIMITS, {
             env,
-            email: false,
+            alert: false,
           }),
         ),
         ["memory"],
       );
     });
+    assert.ok(!existsSync(env.GITHUB_OUTPUT));
     assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, "utf8"), /No capacity/);
   });
 });
