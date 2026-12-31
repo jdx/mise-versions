@@ -40,6 +40,9 @@ function fixture(t) {
               }
             : {
                 REGISTRY_TOKEN: "registry",
+                SECURITY_STATE: "saved/state.json",
+                GITHUB_OUTPUT: join(cwd, "output"),
+                NODE_OPTIONS: "--import=./limit.mjs",
                 GITHUB_API_TOKEN: "ambient",
                 API_SECRET: "ambient",
                 TOKEN_MANAGER_SECRET: "admin",
@@ -58,11 +61,24 @@ function fixture(t) {
     };
   `,
   );
+  write(
+    "limit.mjs",
+    `
+    import { writeFileSync } from "node:fs";
+    globalThis.fetch = async (url, options) => {
+      if (url !== "https://api.github.com/rate_limit") throw new Error(url);
+      if (options.headers.Authorization !== "Bearer registry")
+        throw new Error("wrong token");
+      writeFileSync("looked-up", "");
+      return Response.json({resources: {core: {remaining: 1}}});
+    };
+  `,
+  );
   return { cwd, write, read, run };
 }
 
 test("registry and fetch overlap with separate credentials, then sync the new TOML", (t) => {
-  const { write, read, run } = fixture(t);
+  const { cwd, write, read, run } = fixture(t);
   // Each command must see its peer start before it can finish.
   write(
     "mise",
@@ -104,17 +120,44 @@ printf '[versions."2.0"]\\n[versions."3.0-rc"]\\nprerelease=true\\n' > docs/alia
   assert.equal(tools[0].latest_version, "3.0-rc");
   assert.equal(tools[0].latest_stable_version, "2.0");
   assert.deepEqual(tools[0].security, ["checksum"]);
+  assert.equal(read("output"), "security-changed=true\n");
+
+  // The next run keeps the details, without a lookup or a change to save.
+  write(
+    "mise",
+    `#!/bin/sh
+set -e
+test "$*" = "registry --json"
+echo '[{"short":"original","aliases":["alias"],"backends":["github:a/b"]},{"short":"extra","backends":["github:a/c"]}]'
+`,
+  );
+  write("scripts/update.sh", "#!/bin/sh\n");
+  rmSync(join(cwd, "registry.json"));
+  rmSync(join(cwd, "output"));
+  const next = run("./update-with-registry.js");
+  assert.equal(next.status, 0, next.stderr);
+  assert.ok(!existsSync(join(cwd, "output")));
+  assert.equal(run("./sync-to-d1.js", "registry.json").status, 0);
+  assert.deepEqual(JSON.parse(read("payload")).tools, tools);
 });
 
 test("neither failure publishes a snapshot", (t) => {
   const { cwd, write, run } = fixture(t);
-  for (const fail of ["mise", "scripts/update.sh"]) {
-    for (const cmd of ["mise", "scripts/update.sh"]) {
-      write(cmd, "#!/bin/sh\necho '[]'\nexit " + Number(cmd === fail));
-    }
+  const registry = `echo '[{"short":"a","backends":["github:a/b"]}]'`;
+  // Fails only once the lookup is done, so that nothing may be saved early.
+  const late =
+    "for i in $(seq 1 100); do test -e looked-up && break; sleep 0.05; done\ntest -e looked-up && touch waited\nsleep 0.2\nexit 1";
+  for (const [mise, update] of [
+    ["exit 1", "exit 0"],
+    [registry, late],
+  ]) {
+    write("mise", "#!/bin/sh\n" + mise);
+    write("scripts/update.sh", "#!/bin/sh\n" + update);
     assert.equal(run("./update-with-registry.js").status, 1);
-    assert.ok(!existsSync(join(cwd, "registry.json")));
+    for (const file of ["registry.json", "saved", "output"])
+      assert.ok(!existsSync(join(cwd, file)));
   }
+  assert.ok(existsSync(join(cwd, "waited")));
 });
 
 test("missing or invalid snapshots cannot trigger a fallback lookup or POST", (t) => {
