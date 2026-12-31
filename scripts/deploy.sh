@@ -51,7 +51,6 @@ prompt_for_secret "API_SECRET" "A secure random string for API authentication (g
 prompt_for_secret "TOKEN_POOL_SECRET" "Independent random string for token checkout"
 prompt_for_secret "IP_HASH_SECRET" "Independent stable random string for analytics"
 prompt_for_secret "SESSION_SECRET" "A different random string for signing session cookies (generate one with: openssl rand -hex 32)"
-prompt_for_secret "RESEND_API_KEY" "Resend API key for token pool capacity alerts"
 
 echo ""
 echo "🏗️  Deploying to Cloudflare Workers..."

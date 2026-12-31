@@ -165,8 +165,6 @@ export default defineConfig({
       // Signs session cookies. Apart from API_SECRET, which CI also holds.
       SESSION_SECRET: bindings.secret(),
       GITHUB_ACTIONS_TOKEN: bindings.secret(),
-      // No longer used. Kept until mails without it are known to arrive.
-      RESEND_API_KEY: bindings.secret(),
     },
   },
 });
