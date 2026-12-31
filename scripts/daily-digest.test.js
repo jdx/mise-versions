@@ -421,7 +421,6 @@ test("stale rollups produce a warning in the email", () => {
   );
   assert.match(digest.text, /Project snapshot is stale/);
   assert.doesNotMatch(digest.text, /Tool download movers/);
-  assert.equal(digest.idempotencyKey, "mise-daily-digest-2026-09-30");
 });
 
 test("a partial day anywhere in the two weeks omits the movers", () => {

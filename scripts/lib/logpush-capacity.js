@@ -10,8 +10,8 @@
  * `capacity-mail` job sends it through facteur.
  */
 
-import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
+import { writeOutputs } from "./github-output.js";
 
 export const CAPACITY_WARNING_TITLE = "Logpush rollup approaching capacity";
 
@@ -207,16 +207,6 @@ export function capacityAlert(
   };
 }
 
-// The step's outputs. `alert` is one of its own because GitHub drops an output
-// that contains a secret, and an error message in the text could.
-function writeAlertOutputs(file, { title, text }) {
-  const end = `end-${randomUUID()}`;
-  appendFileSync(
-    file,
-    `alert=true\nalert-title=${title}\nalert-text<<${end}\n${text}\n${end}\n`,
-  );
-}
-
 const annotation = (title, message) =>
   console.log(
     `::warning title=${title}::${String(message).replace(/[\r\n]+/g, " ")}`,
@@ -268,10 +258,21 @@ export function reportCapacity(
     return warnings;
   }
   try {
-    writeAlertOutputs(
-      env.GITHUB_OUTPUT,
-      capacityAlert(metrics, limits, warnings, env, now, outcome),
+    const { title, text } = capacityAlert(
+      metrics,
+      limits,
+      warnings,
+      env,
+      now,
+      outcome,
     );
+    // `alert` is an output of its own because GitHub drops one that contains a
+    // secret, and an error message in the text could.
+    writeOutputs(env.GITHUB_OUTPUT, {
+      alert: "true",
+      "alert-title": title,
+      "alert-text": text,
+    });
   } catch (error) {
     annotation("Capacity alert failed", error?.message ?? error);
   }
