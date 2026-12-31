@@ -4,9 +4,10 @@ name: dependency-updates
 # pull request's code, and mise refuses a pull request it did not open.
 # arbitre ignore=dangerous-triggers
 on:
-  # `schedule` in mise.toml says what a daily run does.
+  # `schedule` in mise.toml says what a daily run does, by the UTC day it
+  # starts on. GitHub often starts it hours late, so it is set early in the day.
   schedule:
-    - cron: "21 13 * * *"
+    - cron: "21 1 * * *"
   workflow_dispatch:
   # Someone ticked the rebase box mise commented on an update pull request.
   issue_comment:
