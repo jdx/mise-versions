@@ -4,22 +4,22 @@
  * the day before.
  *
  * Reads rollups straight from Cloudflare D1 (like the other *-direct.js
- * scripts) plus the committed project snapshots under web/src/data, then sends
- * one email through Resend. Pass --dry-run to print the email instead.
+ * scripts) plus the committed project snapshots under web/src/data. The workflow
+ * then sends the result through facteur: the HTML from DIGEST_HTML_FILE, the
+ * subject and text from the step's outputs. Pass --dry-run to print the email
+ * instead.
  *
  * The HTML charts are plain tables and inline-styled divs rather than images or
  * SVG, so they render in every mail client and need no chart service.
  */
 
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { dateStrAgo, lastCompleteUtcDate } from "./lib/rollup-dates.js";
 import { fetchWithRetry } from "./lib/fetch-with-retry.js";
+import { writeOutputs } from "./lib/github-output.js";
 import { mergeAudienceRows } from "../src/analytics/audience.js";
 
 const DEFAULT_ANALYTICS_DB_ID = "21a8b89a-c2cc-4a8a-9805-b4bcfcd4f6c8";
-// Also the capacity alert's sender and recipient (lib/logpush-capacity.js).
-export const DEFAULT_FROM = "mise-tools@en.dev";
-export const DEFAULT_TO = "mise-tools@mise.jdx.dev";
 const STAR_MILESTONES = [
   100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000,
 ];
@@ -595,8 +595,6 @@ export function buildDigest({
   const footer = "https://mise-versions.jdx.dev/stats";
   return {
     subject,
-    // Stable per day so a retried send cannot deliver the digest twice.
-    idempotencyKey: `mise-daily-digest-${day}`,
     text: `${renderText(model)}\n\n${footer}\n`,
     html: `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:640px;background:#ffffff;color:${COLOR.text};padding:8px 16px">${renderHtml(model)}<p style="margin-top:24px"><a href="${footer}">${footer}</a></p></div>`,
   };
@@ -821,33 +819,17 @@ export function digestFromData(data, now = Date.now()) {
   });
 }
 
-async function sendEmail({ subject, text, html, idempotencyKey }) {
-  const response = await fetchWithRetry("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${requiredEnv("RESEND_API_KEY")}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": idempotencyKey,
-    },
-    body: JSON.stringify({
-      from: process.env.DIGEST_FROM || DEFAULT_FROM,
-      to: process.env.DIGEST_TO || DEFAULT_TO,
-      subject,
-      text,
-      html,
-    }),
-  });
-  const body = await response.json();
-  console.log(`Sent digest email ${body.id ?? "(no id)"}`);
-}
-
 async function main() {
   const digest = digestFromData(await collect());
   if (process.argv.includes("--dry-run")) {
     console.log(`Subject: ${digest.subject}\n\n${digest.text}`);
     return;
   }
-  await sendEmail(digest);
+  await writeFile(requiredEnv("DIGEST_HTML_FILE"), digest.html);
+  writeOutputs(requiredEnv("GITHUB_OUTPUT"), {
+    subject: digest.subject,
+    text: digest.text,
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
