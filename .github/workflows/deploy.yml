@@ -26,8 +26,6 @@ on:
         required: true
       CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN:
         required: true
-      RESEND_API_KEY:
-        required: false
       MISE_GITHUB_TOKEN:
         required: true
       PYTHON_PRECOMPILED_R2_ACCESS_KEY_ID:
@@ -129,18 +127,6 @@ jobs:
         run: node scripts/bake-github-versions.js --ack
         env:
           API_SECRET: ${{ secrets.TOKEN_MANAGER_SECRET }}
-
-      - name: Configure Resend alert secret
-        run: |
-          if [ -z "${RESEND_API_KEY:-}" ]; then
-            echo "::warning::RESEND_API_KEY is not configured; preserving the existing Worker secret"
-            exit 0
-          fi
-          printf '%s' "$RESEND_API_KEY" | aube exec wrangler secret put RESEND_API_KEY --name mise-versions
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Configure GitHub Actions dispatcher secret
         run: |
