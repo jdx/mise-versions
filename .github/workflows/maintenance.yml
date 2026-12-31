@@ -65,7 +65,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          min_version: 2026.12.22
+          min_version: 2026.12.23
 
       - name: Maintenance status
         if: env.TASK == 'status'
@@ -214,7 +214,7 @@ jobs:
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          min_version: 2026.12.22
+          min_version: 2026.12.23
 
       - name: Refresh Logpush shadow analytics
         id: rollup

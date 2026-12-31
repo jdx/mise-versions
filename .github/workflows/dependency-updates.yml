@@ -4,8 +4,9 @@ name: dependency-updates
 # pull request's code, and mise refuses a pull request it did not open.
 # arbitre ignore=dangerous-triggers
 on:
+  # `schedule` in mise.toml says what a daily run does.
   schedule:
-    - cron: "21 13 * * 5"
+    - cron: "21 13 * * *"
   workflow_dispatch:
   # Someone ticked the rebase box mise commented on an update pull request.
   issue_comment:
@@ -49,7 +50,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          min_version: 2026.12.22
+          min_version: 2026.12.23
       - name: Fetch the archive reader's pinned Cargo dependency
         run: bash archive-list/build.sh --fetch-only
       # mise strips publishing credentials from subprocesses. Give the action
@@ -73,9 +74,11 @@ jobs:
         run: |
           git pull --quiet --ff-only origin main
           bash archive-list/build.sh --fetch-only
-      # REBASE is the pull request whose box was ticked, or empty to run every group.
-      - run: mise upgrade --pr ${REBASE:+--pr-rebase "$REBASE"}
+      # REBASE is the pull request whose box was ticked. GROUP is set when someone
+      # started the run by hand, which runs every group, whatever day it is.
+      - run: mise upgrade --pr ${REBASE:+--pr-rebase "$REBASE"} ${GROUP:+--group "$GROUP"}
         env:
+          GROUP: ${{ github.event_name == 'workflow_dispatch' && '*' || '' }}
           REBASE: ${{ github.event_name == 'issue_comment' && github.event.issue.number || '' }}
           MISE_EXPERIMENTAL: "1"
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}

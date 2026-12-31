@@ -1,4 +1,4 @@
-min_version = "2026.12.22"
+min_version = "2026.12.23"
 
 # cache-break: 2025-12-15
 tasks.build = { depends = ["types"], run = "aube exec tsc" }
@@ -45,6 +45,9 @@ _.path = ["./node_modules/.bin"]
 # Every update pull request waits for review.
 [upgrade_prs]
 extends = "git::https://github.com/jdx/workflows.git//upgrade-prs.toml"
+# Other days bring only security fixes, and the groups that the shared rules
+# run daily.
+schedule = "friday"
 automerge = false
 
 # Keep tool requests (including Node 24) and refresh their locked versions.
