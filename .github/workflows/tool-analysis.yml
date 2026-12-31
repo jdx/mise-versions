@@ -35,6 +35,8 @@ jobs:
           ref: main
           fetch-depth: 0 # Fetch full history for git analysis
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          min_version: 2026.12.22
       - run: uv run scripts/render-charts.py
       - run: uv run scripts/check-recent-updates.py
         id: updates

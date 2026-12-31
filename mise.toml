@@ -1,3 +1,5 @@
+min_version = "2026.12.22"
+
 # cache-break: 2025-12-15
 tasks.build = { depends = ["types"], run = "aube exec tsc" }
 tasks.dev = "aube --dir web exec cf dev"
@@ -40,22 +42,14 @@ yq = "latest"
 [env]
 _.path = ["./node_modules/.bin"]
 
-# Keep tool requests (including Node 24) and refresh their locked versions.
+# Every update pull request waits for review.
 [upgrade_prs]
-minimum_release_age = "7d"
+extends = "git::https://github.com/jdx/workflows.git//upgrade-prs.toml"
+automerge = false
 
+# Keep tool requests (including Node 24) and refresh their locked versions.
 [upgrade_prs.groups.tools]
-tools = ["*"]
-
-[upgrade_prs.groups.npm]
-npm = ["*"]
-bump = true
-breaking = "separate"
-
-[upgrade_prs.groups.actions]
-github-actions = ["*"]
-bump = true
-breaking = "separate"
+bump = false
 
 # The built-in Cargo PR provider requires every path dependency's manifest
 # to be tracked. The archive reader comes from the pinned mise source instead.
