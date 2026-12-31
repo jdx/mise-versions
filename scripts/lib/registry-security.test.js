@@ -137,6 +137,19 @@ test("many lost details are accepted once a later lookup confirms them", async (
   });
   assert.deepEqual(waiting.calls, ["--json"]);
 
+  // Even many new tools don't confirm the loss early.
+  const more = catalog(80);
+  const early = setup(more, lose(5));
+  const soon = await loadRegistry({
+    ...early,
+    previous: rejected,
+    now: NOW + HOUR,
+  });
+  assert.ok(!early.calls.includes("--json --security"));
+  assert.equal(early.calls.length, 61);
+  assert.equal(soon.state, null);
+  assert.ok(soon.entries.every((entry) => entry.security.length === 1));
+
   const now = NOW + 6 * HOUR;
   const other = await loadRegistry({
     ...setup(tools, lose(15)),

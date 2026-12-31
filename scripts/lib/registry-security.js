@@ -117,7 +117,8 @@ export async function loadRegistry({
       const known = previous.tools.get(short);
       return !known || !sameBackends(known.backends, backends);
     });
-    if (missing.length <= MAX_SINGLE_LOOKUPS) {
+    // A full lookup now would confirm a rejected one too early.
+    if (missing.length <= MAX_SINGLE_LOOKUPS || previous.rejected) {
       // These aren't kept, because a failed lookup looks like a tool without
       // details. Each run repeats them until the next full lookup.
       const found = new Map();
