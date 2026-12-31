@@ -91,13 +91,9 @@ rate-limited, below-reserve or unreachable tokens, or a rotation that has not
 yet covered the whole pool, do not warn on their own; the dashboard still
 shows them.
 
-Alerts use Resend. `TOKEN_ALERT_TO` and `TOKEN_ALERT_FROM` are non-secret Worker
-variables in `web/cloudflare.config.ts`; configure `RESEND_API_KEY` as a Worker secret:
-
-```sh
-aube exec wrangler secret put RESEND_API_KEY --name mise-versions
-```
+Alerts are mailed through Cloudflare's Email Service, which needs no key. The
+`TOKEN_ALERT_EMAIL` binding in `web/cloudflare.config.ts` only takes the sender and
+recipient named there. "Send test mail" on the admin page shows whether mails arrive.
 
 Alerts are sent on warning/critical transitions, repeated after 12 hours while
-unhealthy, and followed by a recovery notification. The deploy workflow syncs
-the existing GitHub Actions `RESEND_API_KEY` secret into the Worker.
+unhealthy, and followed by a recovery notification.

@@ -42,6 +42,11 @@ if (!isAdmin(auth)) {
         </div>
         <div class="flex items-center gap-3">
           <span id="alert-status" class="text-xs text-gray-500">Checking alert setup…</span>
+          <button
+            id="test-alert-btn"
+            type="button"
+            class="hidden text-xs text-gray-400 underline hover:text-white disabled:opacity-60 disabled:cursor-wait"
+          >Send test mail</button>
           <span id="capacity-check-result" role="status" aria-live="polite" class="hidden text-xs"></span>
           <button
             id="check-capacity-btn"
@@ -678,9 +683,10 @@ if (!isAdmin(auth)) {
 
     const alertStatus = document.getElementById('alert-status');
     if (alertStatus) {
-      alertStatus.textContent = data.alerting.configured ? `Resend alerts → ${data.alerting.recipient}` : 'Resend alerts not configured';
+      alertStatus.textContent = data.alerting.configured ? `Mail alerts → ${data.alerting.recipient}` : 'Mail alerts not configured';
       alertStatus.className = `text-xs ${data.alerting.configured ? 'text-green-400' : 'text-orange-400'}`;
     }
+    document.getElementById('test-alert-btn')?.classList.toggle('hidden', !data.alerting.configured);
 
     const headroom = document.getElementById('token-headroom');
     if (headroom) {
@@ -770,6 +776,21 @@ if (!isAdmin(auth)) {
       return `Check failed (HTTP ${response.status}${detail})`;
     }
     return `Check failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+
+  async function sendTestAlert() {
+    const button = document.getElementById('test-alert-btn') as HTMLButtonElement | null;
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch('/api/admin/token-alert-test', { method: 'POST' });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
+      showCapacityResult(`Test mail sent to ${body.recipient}`, 'success');
+    } catch (error) {
+      showCapacityResult(`Test mail failed: ${error instanceof Error ? error.message : String(error)}`, 'error');
+    } finally {
+      if (button) button.disabled = false;
+    }
   }
 
   // Reads race with "Check now" (initial load, Refresh All, scheduled snapshots),
@@ -1540,6 +1561,7 @@ if (!isAdmin(auth)) {
   document.getElementById('refresh-btn')?.addEventListener('click', refreshAll);
   document.getElementById('refresh-mau-btn')?.addEventListener('click', refreshMau);
   document.getElementById('check-capacity-btn')?.addEventListener('click', () => loadCapacity(true));
+  document.getElementById('test-alert-btn')?.addEventListener('click', sendTestAlert);
   document.getElementById('token-search')?.addEventListener('input', renderTokenTable);
   document.getElementById('token-filter')?.addEventListener('change', renderTokenTable);
 </script>
