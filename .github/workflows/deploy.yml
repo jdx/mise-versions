@@ -67,6 +67,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_SNIPPET_TOKEN }}
 
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          min_version: 2026.12.22
 
       - name: Install dependencies
         run: aube ci
