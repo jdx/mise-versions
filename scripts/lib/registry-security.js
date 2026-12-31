@@ -145,7 +145,10 @@ export async function loadRegistry({
   const entries = parseEntries(await registry(["--json", "--security"]));
   const limited = !(await limitLeft());
   const { had, lost } = findLost(entries, previous);
-  const lostBefore = new Set(previous?.rejected?.lost);
+  const rejected = previous?.rejected;
+  const lostBefore = new Set(
+    rejected && now - rejected.at >= RETRY_AFTER ? rejected.lost : [],
+  );
   const unexpected = lost.filter((short) => !lostBefore.has(short));
   if (!limited && (force || unexpected.length <= had * MAX_LOST)) {
     console.log(`Security details: looked up all ${entries.length}`);

@@ -64,10 +64,12 @@ function fixture(t) {
   write(
     "limit.mjs",
     `
+    import { writeFileSync } from "node:fs";
     globalThis.fetch = async (url, options) => {
       if (url !== "https://api.github.com/rate_limit") throw new Error(url);
       if (options.headers.Authorization !== "Bearer registry")
         throw new Error("wrong token");
+      writeFileSync("looked-up", "");
       return Response.json({resources: {core: {remaining: 1}}});
     };
   `,
@@ -141,14 +143,21 @@ echo '[{"short":"original","aliases":["alias"],"backends":["github:a/b"]},{"shor
 
 test("neither failure publishes a snapshot", (t) => {
   const { cwd, write, run } = fixture(t);
-  for (const fail of ["mise", "scripts/update.sh"]) {
-    for (const cmd of ["mise", "scripts/update.sh"]) {
-      write(cmd, "#!/bin/sh\necho '[]'\nexit " + Number(cmd === fail));
-    }
+  const registry = `echo '[{"short":"a","backends":["github:a/b"]}]'`;
+  // Fails only once the lookup is done, so that nothing may be saved early.
+  const late =
+    "for i in $(seq 1 100); do test -e looked-up && break; sleep 0.05; done\ntest -e looked-up && touch waited\nsleep 0.2\nexit 1";
+  for (const [mise, update] of [
+    ["exit 1", "exit 0"],
+    [registry, late],
+  ]) {
+    write("mise", "#!/bin/sh\n" + mise);
+    write("scripts/update.sh", "#!/bin/sh\n" + update);
     assert.equal(run("./update-with-registry.js").status, 1);
-    assert.ok(!existsSync(join(cwd, "registry.json")));
-    assert.ok(!existsSync(join(cwd, "saved")));
+    for (const file of ["registry.json", "saved", "output"])
+      assert.ok(!existsSync(join(cwd, file)));
   }
+  assert.ok(existsSync(join(cwd, "waited")));
 });
 
 test("missing or invalid snapshots cannot trigger a fallback lookup or POST", (t) => {

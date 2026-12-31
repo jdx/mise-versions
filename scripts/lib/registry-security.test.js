@@ -150,6 +150,15 @@ test("many lost details are accepted once a later lookup confirms them", async (
   assert.equal(soon.state, null);
   assert.ok(soon.entries.every((entry) => entry.security.length === 1));
 
+  // Nor does a rejection dated in the future.
+  const future = await loadRegistry({
+    ...setup(tools, lose(5)),
+    previous: rejected,
+    now: NOW - 1000,
+  });
+  assert.equal(future.state.checkedAt, previous.checkedAt);
+  assert.ok(future.entries.every((entry) => entry.security.length === 1));
+
   const now = NOW + 6 * HOUR;
   const other = await loadRegistry({
     ...setup(tools, lose(15)),
