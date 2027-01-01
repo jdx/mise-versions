@@ -16,7 +16,7 @@
     "astro": "^7.5.3",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "wrangler": "^4.177.0"
   },
   "dependencies": {
