@@ -1,5 +1,9 @@
 [versions]
 "bbat-v0.1.0" = { created_at = 2027-01-01T22:29:16.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/bbat-v0.1.0" }
+"bbench-v0.1.0" = { created_at = 2027-01-01T22:45:30.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/bbench-v0.1.0" }
+"bdiff-v0.2.4" = { created_at = 2027-01-01T22:44:22.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/bdiff-v0.2.4" }
+"bgrep-v0.1.10" = { created_at = 2027-01-01T23:04:33.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/bgrep-v0.1.10" }
+"blood-sd-v0.1.0" = { created_at = 2027-01-01T23:04:00.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/blood-sd-v0.1.0" }
 "bsed-v0.1.0" = { created_at = 2027-01-01T22:31:04.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/bsed-v0.1.0" }
 "bsort-v0.1.2" = { created_at = 2027-01-01T22:30:20.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/bsort-v0.1.2" }
 "bwc-v0.1.0" = { created_at = 2027-01-01T22:08:13.000Z, release_url = "https://github.com/anomalyco/blood/releases/tag/bwc-v0.1.0" }
