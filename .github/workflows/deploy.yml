@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "docs/*.toml"
+      - "docs/version-host-fallbacks.json"
+      - "scripts/build-static-version-files.js"
+      - "scripts/build-versions-index.js"
       - "web/**"
       - "src/**"
       - "snippets/**"

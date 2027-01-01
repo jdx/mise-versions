@@ -25,6 +25,7 @@ describe("build-static-version-files.js", () => {
     outputDir = join(tempDir, "public", "data");
     legacyOutputDir = join(tempDir, "public", "tools");
     mkdirSync(docsDir, { recursive: true });
+    writeFileSync(join(docsDir, "version-host-fallbacks.json"), "[]");
   });
 
   afterEach(() => {
@@ -93,6 +94,51 @@ describe("build-static-version-files.js", () => {
     );
     assert.strictEqual(existsSync(join(legacyOutputDir, "stale.toml")), false);
     assert.strictEqual(existsSync(join(legacyOutputDir, "README.md")), false);
+  });
+
+  it("makes ranged backend names fall back without contaminating the preferred catalog or index", () => {
+    const strict =
+      '[versions]\n"3.0.0" = { created_at = 2026-12-20T00:00:00.000Z }\n"3.0.1" = { created_at = 2026-12-31T00:00:00.000Z }\n';
+    const ghorg =
+      '[versions]\n"1.11.17" = { created_at = 2026-12-20T00:00:00.000Z }\n';
+    writeFileSync(join(docsDir, "ecspresso.toml"), strict);
+    writeFileSync(join(docsDir, "ghorg.toml"), ghorg);
+    writeFileSync(join(docsDir, "node.toml"), strict);
+    writeFileSync(
+      join(docsDir, "version-host-fallbacks.json"),
+      JSON.stringify(["ecspresso", "ghorg"]),
+    );
+
+    buildStaticVersionFiles({ docsDir, outputDir, legacyOutputDir });
+
+    for (const dir of [outputDir, legacyOutputDir]) {
+      assert.equal(
+        readFileSync(join(dir, "ecspresso.toml"), "utf8"),
+        "[versions]\n",
+      );
+      assert.equal(
+        readFileSync(join(dir, "ghorg.toml"), "utf8"),
+        "[versions]\n",
+      );
+      assert.equal(readFileSync(join(dir, "node.toml"), "utf8"), strict);
+    }
+    assert.equal(readFileSync(join(docsDir, "ecspresso.toml"), "utf8"), strict);
+    assert.equal(readFileSync(join(docsDir, "ghorg.toml"), "utf8"), ghorg);
+    const index = JSON.parse(readFileSync(join(outputDir, "index.v1.json")));
+    assert.deepEqual(Object.keys(index.tools), ["node"]);
+  });
+
+  it("refuses to publish an invalid fallback list", () => {
+    writeFileSync(join(docsDir, "version-host-fallbacks.json"), "{}");
+    assert.throws(
+      () => buildStaticVersionFiles({ docsDir, outputDir, legacyOutputDir }),
+      /Invalid version-host fallback list/,
+    );
+    rmSync(join(docsDir, "version-host-fallbacks.json"));
+    assert.throws(
+      () => buildStaticVersionFiles({ docsDir, outputDir, legacyOutputDir }),
+      /ENOENT/,
+    );
   });
 
   it("rejects destructive source and output path collisions", () => {

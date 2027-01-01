@@ -314,3 +314,25 @@ fall back more often by design.
   format. The server then publishes `index.v2.json` alongside `index.v1.json`,
   and keeps v1 until the mise releases that read it are out of support.
 - Tuning the heuristics (horizon, caps, key budgets) is not a format change.
+
+### Registry version-range compatibility
+
+The unversioned per-tool URL does not identify the backend in the client's
+registry. A new Packslip backend with a minimum version, for example, may
+publish only signed 3.x releases while an older client still uses Aqua and
+needs 2.x. Do not union unsigned releases into the strict preferred-backend
+catalog: a Packslip client treats that catalog as signed-release candidates.
+
+For registry names whose preferred backend has a minimum version and another
+backend serves older versions (including aliases),
+`docs/version-host-fallbacks.json` records names for which the shared lookup
+must fall back. The update job reads bounds from the exact pulled mise image's
+source revision and retains previous names for compatibility with older
+registries, unless the preferred backend has an explicit maximum (such as a
+renamed project). The static build publishes empty `[versions]` tables for these
+names at both TOML paths, excludes them from the compact index, and leaves
+the original strict catalog in `docs/` unchanged. Older dynamic version-list
+routes likewise return 404 before reading cached or database rows. Both
+responses make mise query its own backend. This deliberately trades the
+shared per-tool cache for correct version discovery until clients can identify
+the requested backend in a versioned catalog protocol.

@@ -67,23 +67,37 @@ export function buildStaticVersionFiles({
 } = {}) {
   const paths = assertSafeOutputDirs(docsDir, [outputDir, legacyOutputDir]);
 
+  const fallbackPath = join(paths.docsDir, "version-host-fallbacks.json");
+  const fallbacks = JSON.parse(readFileSync(fallbackPath, "utf8"));
+  if (
+    !Array.isArray(fallbacks) ||
+    !fallbacks.every((name) => typeof name === "string" && name.length > 0)
+  ) {
+    throw new Error("Invalid version-host fallback list");
+  }
   for (const dir of paths.outputDirs) {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
   }
 
+  const fallbackTools = new Set(fallbacks);
   const files = readdirSync(paths.docsDir)
     .filter((file) => file.endsWith(".toml"))
     .sort();
 
   for (const file of files) {
-    const tomlContent = readFileSync(join(paths.docsDir, file));
+    // A successful empty list makes both old and current mise clients query
+    // their own backend. Do not publish a union that a Packslip client could
+    // mistake for a list of signed releases. Keep the strict source unchanged.
+    const tomlContent = fallbackTools.has(file.slice(0, -".toml".length))
+      ? "[versions]\n"
+      : readFileSync(join(paths.docsDir, file));
     for (const dir of paths.outputDirs) {
       writeFileSync(join(dir, file), tomlContent);
     }
   }
 
-  const index = buildVersionsIndex({ docsDir: paths.docsDir, now });
+  const index = buildVersionsIndex({ docsDir: paths.outputDirs[0], now });
   // outputDirs[0] is /data; the legacy /tools copy has no index.
   writeFileSync(join(paths.outputDirs[0], INDEX_FILE), JSON.stringify(index));
 

@@ -871,6 +871,39 @@ pull_mise_image() {
 	docker pull --quiet ghcr.io/jdx/mise:dev >/dev/null
 }
 
+# Read the registry from the exact revision of the locally pulled mise image.
+# The plain registry CLI output does not expose min/max_version. Fetch only
+# the registry directory from the public source, never execute that checkout.
+update_version_host_fallbacks() (
+	local revision registry_checkout attempt
+	revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/jdx/mise:dev)
+	[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || {
+		log_error "Missing mise image source revision"
+		return 1
+	}
+	registry_checkout=$(mktemp -d)
+	trap 'rm -rf "$registry_checkout"' EXIT
+	git init -q "$registry_checkout"
+	git -C "$registry_checkout" remote add origin https://github.com/jdx/mise.git
+	git -C "$registry_checkout" config remote.origin.promisor true
+	git -C "$registry_checkout" config remote.origin.partialclonefilter blob:none
+	git -C "$registry_checkout" sparse-checkout set registry
+	# Checkout can fetch blobs lazily, so retry both operations together.
+	for attempt in 1 2 3; do
+		if git -C "$registry_checkout" fetch --depth=1 --filter=blob:none origin "$revision" &&
+			git -C "$registry_checkout" -c core.hooksPath=/dev/null checkout --detach --force FETCH_HEAD; then
+			node scripts/update-version-host-fallbacks.js "$registry_checkout/registry" docs/version-host-fallbacks.json
+			return
+		fi
+		if ((attempt < 3)); then
+			log_warn "Fetching the mise registry failed, retrying" "attempt=$attempt"
+			sleep $((attempt * 15))
+		fi
+	done
+	log_error "Could not fetch the mise registry"
+	return 1
+)
+
 # Setup token management before starting
 phase_start=$SECONDS
 if setup_token_management; then
@@ -881,6 +914,9 @@ if setup_token_management; then
 		log_group_end
 		exit 1
 	fi
+
+	# Abort publication if we cannot determine which version lists are ambiguous.
+	update_version_host_fallbacks
 
 	CUR_MISE_VERSION=$(docker run --rm ghcr.io/jdx/mise:dev -v)
 	export CUR_MISE_VERSION
@@ -979,9 +1015,9 @@ if setup_token_management; then
 
 	# Stage all TOML changes at once, then determine which actually changed.
 	# Git index mutation must be serialized — this runs after all workers finish.
-	# We stage TOMLs only; any stray plain-text files are cleaned up by the
+	# We stage TOMLs and the fallback list; stray plain-text files are cleaned up by the
 	# workflow's `git checkout docs && git clean -df docs` step.
-	git add 'docs/*.toml' 2>/dev/null || true
+	git add 'docs/*.toml' docs/version-host-fallbacks.json
 	# `--diff-filter=d` excludes deletions so obsolete tools removed by the
 	# cleanup loop above aren't miscounted as updates (and aren't written
 	# into updated_tools.txt, which sync-versions-to-d1.js would then try
