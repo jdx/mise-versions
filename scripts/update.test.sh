@@ -254,8 +254,8 @@ test_every_image_reference_uses_the_dev_tag() {
 	references=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -cE '(jdxcode|jdx)/mise:')
 	pinned=$(grep -vE '^[[:space:]]*#' scripts/update.sh | grep -c 'ghcr.io/jdx/mise:dev')
 
-	assert_equals "5" "$references" \
-		"The updater pulls the mise image (with a retry) and runs it for the version probe, the registry load, and listings"
+	assert_equals "6" "$references" \
+		"The updater pulls and inspects the mise image, then runs it for the version probe, registry load and listings"
 	assert_equals "$references" "$pinned" \
 		"Every mise image reference is ghcr.io/jdx/mise:dev"
 }

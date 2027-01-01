@@ -1,3 +1,4 @@
+import fallbackTools from "../../../docs/version-host-fallbacks.json";
 import type { APIRoute } from "astro";
 import { drizzle } from "drizzle-orm/d1";
 import { env } from "cloudflare:workers";
@@ -47,6 +48,12 @@ export const GET: APIRoute = async ({ request, params, locals }) => {
       status: 400,
       headers: { "Content-Type": "text/plain" },
     });
+  }
+
+  // Bypass stale edge/D1 answers for names whose unqualified catalog is
+  // ambiguous across client registry versions. A 404 means list upstream.
+  if (fallbackTools.includes(tool)) {
+    return new Response("List versions upstream", { status: 404 });
   }
 
   try {
