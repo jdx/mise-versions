@@ -875,7 +875,7 @@ pull_mise_image() {
 # The plain registry CLI output does not expose min/max_version. Fetch only
 # the registry directory from the public source, never execute that checkout.
 update_version_host_fallbacks() (
-	local revision registry_checkout
+	local revision registry_checkout attempt
 	revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' ghcr.io/jdx/mise:dev)
 	[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || {
 		log_error "Missing mise image source revision"
@@ -888,9 +888,20 @@ update_version_host_fallbacks() (
 	git -C "$registry_checkout" config remote.origin.promisor true
 	git -C "$registry_checkout" config remote.origin.partialclonefilter blob:none
 	git -C "$registry_checkout" sparse-checkout set registry
-	git -C "$registry_checkout" fetch --depth=1 --filter=blob:none origin "$revision"
-	git -C "$registry_checkout" -c core.hooksPath=/dev/null checkout --detach FETCH_HEAD
-	node scripts/update-version-host-fallbacks.js "$registry_checkout/registry" docs/version-host-fallbacks.json
+	# Checkout can fetch blobs lazily, so retry both operations together.
+	for attempt in 1 2 3; do
+		if git -C "$registry_checkout" fetch --depth=1 --filter=blob:none origin "$revision" &&
+			git -C "$registry_checkout" -c core.hooksPath=/dev/null checkout --detach --force FETCH_HEAD; then
+			node scripts/update-version-host-fallbacks.js "$registry_checkout/registry" docs/version-host-fallbacks.json
+			return
+		fi
+		if ((attempt < 3)); then
+			log_warn "Fetching the mise registry failed, retrying" "attempt=$attempt"
+			sleep $((attempt * 15))
+		fi
+	done
+	log_error "Could not fetch the mise registry"
+	return 1
 )
 
 # Setup token management before starting

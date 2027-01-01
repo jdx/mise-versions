@@ -708,6 +708,58 @@ test_add_to_list
 echo ""
 
 # ============================================
+# Test: Registry refresh retries
+# ============================================
+echo "--- Registry Refresh Retry Tests ---"
+
+# Stub functions are called by the production function loaded with eval.
+# shellcheck disable=SC2329
+run_registry_refresh() (
+	local scenario="$1"
+	local events="$TEMP_DIR/registry-refresh-events"
+	: >"$events"
+	eval "$(sed -n '/^update_version_host_fallbacks() (/,/^)/p' scripts/update.sh)"
+	docker() { printf '%040d\n' 1; }
+	git() {
+		case " $* " in
+		*" fetch "*)
+			echo fetch >>"$events"
+			[[ "$scenario" != "always-fail" ]] || return 1
+			if [[ "$scenario" == "fetch" && $(grep -c '^fetch$' "$events") == 1 ]]; then
+				return 1
+			fi
+			;;
+		*" checkout "*)
+			echo checkout >>"$events"
+			if [[ "$scenario" == "checkout" && $(grep -c '^checkout$' "$events") == 1 ]]; then
+				return 1
+			fi
+			;;
+		esac
+		return 0
+	}
+	node() { echo publish >>"$events"; }
+	sleep() { echo "sleep $1" >>"$events"; }
+	log_warn() { :; }
+	log_error() { :; }
+	if update_version_host_fallbacks; then
+		echo success >>"$events"
+	else
+		echo failure >>"$events"
+	fi
+	paste -sd ' ' "$events"
+)
+
+assert_equals "fetch sleep 15 fetch checkout publish success" "$(run_registry_refresh fetch)" \
+	"Registry refresh retries a failed fetch"
+assert_equals "fetch checkout sleep 15 fetch checkout publish success" "$(run_registry_refresh checkout)" \
+	"Registry refresh retries a failed lazy-blob checkout"
+assert_equals "fetch sleep 15 fetch sleep 30 fetch failure" "$(run_registry_refresh always-fail)" \
+	"Registry refresh stops publication after three attempts"
+
+echo ""
+
+# ============================================
 # Summary
 # ============================================
 echo "=== Test Summary ==="
