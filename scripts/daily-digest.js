@@ -21,6 +21,7 @@ import { mergeAudienceRows } from "../src/analytics/audience.js";
 import {
   incompleteLogpushDays,
   isLogpushDayIncomplete,
+  isLogpushDayMissing,
 } from "../src/analytics/logpush-gaps.js";
 
 const DEFAULT_ANALYTICS_DB_ID = "21a8b89a-c2cc-4a8a-9805-b4bcfcd4f6c8";
@@ -788,6 +789,17 @@ export function digestFromData(collected, now = Date.now()) {
     warnings.push(
       `Request logs are incomplete for ${gaps.join(", ")}; DAU and downloads leave those days out, and MAU is slightly low`,
     );
+  else {
+    // The MAU of the two weeks shown covers the 29 days before them too.
+    const mauGaps = incompleteLogpushDays(
+      dateStrAgo(day, 2 * WEEK - 1 + 29),
+      day,
+    );
+    if (mauGaps.length)
+      warnings.push(
+        `MAU is slightly low: its 30 days include ${mauGaps.join(", ")}, which have incomplete request logs`,
+      );
+  }
   for (const [label, rows] of [
     ["MAU", data.mau],
     ["DAU", data.dau],
@@ -797,7 +809,10 @@ export function digestFromData(collected, now = Date.now()) {
       .map((r) => r.date)
       .sort()
       .at(-1);
-    if (latest !== day && !(label !== "MAU" && gaps.includes(day)))
+    // A day without any logs has no MAU row; a partial day has one.
+    const absent =
+      label === "MAU" ? isLogpushDayMissing(day) : gaps.includes(day);
+    if (latest !== day && !absent)
       warnings.push(
         `${label} rollup is stale (latest ${latest ?? "none"}, expected ${day})`,
       );

@@ -367,22 +367,30 @@ function VersionTrendsChart({
               const color = VERSION_COLORS[idx % VERSION_COLORS.length];
 
               // Build area path
-              const point = (i: number, edge: "y0" | "y1") => {
+              const point = (i: number, edge: "y0" | "y1", dx = 0) => {
                 const versionData = stackedData[i].values.find(
                   (v) => v.version === version,
                 );
                 const y = versionData ? yScale(versionData[edge]) : chartHeight;
-                return `${xScale(i)} ${y}`;
+                return `${xScale(i) + dx} ${y}`;
               };
-              // Each stretch runs along y1 and back along y0
+              // Each stretch runs along y1 and back along y0. A day on its own
+              // would have no width, so it gets a narrow bar.
+              const half = xScale(1) / 4;
               const path = stretches
-                .map(
-                  (days) =>
-                    `M ${[
-                      ...days.map((i) => point(i, "y1")),
-                      ...days.toReversed().map((i) => point(i, "y0")),
-                    ].join(" L ")} Z`,
-                )
+                .map((days) => {
+                  const ends =
+                    days.length > 1
+                      ? days.map((i) => [i, 0])
+                      : [
+                          [days[0], -half],
+                          [days[0], half],
+                        ];
+                  return `M ${[
+                    ...ends.map(([i, dx]) => point(i, "y1", dx)),
+                    ...ends.toReversed().map(([i, dx]) => point(i, "y0", dx)),
+                  ].join(" L ")} Z`;
+                })
                 .join(" ");
 
               return (

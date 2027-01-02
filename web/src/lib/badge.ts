@@ -12,9 +12,10 @@ export function formatCount(count: number): string {
   return count.toString();
 }
 
-// The downloads of the last `days` complete UTC days. With a "+" when the logs
-// of one of them are incomplete, since the real number is higher.
-export function recentCount(
+// The downloads of the last `days` complete UTC days, as a badge says it. With
+// a "+" when the logs of one of them are incomplete, since the real number is
+// higher.
+export function recentDownloads(
   count: number,
   days: number,
   now = Date.now(),
@@ -22,7 +23,8 @@ export function recentCount(
   const day = (ago: number) =>
     new Date(now - ago * 86_400_000).toISOString().slice(0, 10);
   const incomplete = incompleteLogpushDays(day(days), day(1)).length > 0;
-  return `${formatCount(count)}${incomplete ? "+" : ""}`;
+  if (count === 0 && !incomplete) return "no downloads";
+  return `${formatCount(count)}${incomplete ? "+" : ""} downloads`;
 }
 
 // Calculate text width (approximate, based on character count)
