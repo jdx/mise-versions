@@ -73,6 +73,72 @@ shared key to a fresh analytics key can count the same user twice in a
 30-day Logpush window. Rebuild the affected daily user sets from retained
 logs with the new key, or flag mixed windows until all 30 days use it.
 
+## Request logs (Logpush)
+
+Users and downloads are counted from Cloudflare's request logs. A Logpush job
+each on `jdx.dev` and `en.dev` writes them to the R2 bucket `mise-logs`, about
+two objects a minute. Cloudflare does not deliver missed logs later.
+
+The scheduled Worker looks for new objects every 15 minutes. It mails when a
+domain has had none for 30 minutes, every 12 hours while that lasts, and once
+they are back.
+
+### When logs stop
+
+See what Cloudflare reports for the job. `last_error` and `error_message` say
+why it failed. This needs an API token with Logs Edit on both zones:
+
+```bash
+curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/zones/ZONE_ID/logpush/jobs" |
+  jq '.result[] | {id, enabled, last_complete, last_error, error_message}'
+```
+
+`destination_conf` in the full answer holds the job's R2 key, so don't paste
+it anywhere.
+
+### Replace the key
+
+The dashboard can't change the key of an existing job. The API can, with a
+`PUT` that has only `destination_conf` and `enabled`; the job keeps its fields,
+filter and file names.
+
+1. Create an R2 API token with Object Read & Write on `mise-logs` only. Don't
+   revoke the old one yet.
+2. Copy the job's present `destination_conf` and replace only
+   `access-key-id` and `secret-access-key` in it. Percent-encode characters
+   such as `/` and `+` in the values. Write the request to a file, so that the
+   key stays out of the shell history:
+
+   ```json
+   {
+     "destination_conf": "r2://mise-logs/http_requests/ZONE_NAME/{DATE}?account-id=ACCOUNT_ID&access-key-id=KEY_ID&secret-access-key=SECRET",
+     "enabled": true
+   }
+   ```
+
+3. Send it, once for the job of each zone, and delete the files:
+
+   ```bash
+   curl -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+     -H "Content-Type: application/json" --data @job.json \
+     "https://api.cloudflare.com/client/v4/zones/ZONE_ID/logpush/jobs/JOB_ID"
+   ```
+
+4. Check that new objects arrive under both
+   `http_requests/jdx.dev/` and `http_requests/en.dev/`, then revoke the old
+   token. `enabled` has to be in the request, since Cloudflare turns off a job
+   that keeps failing.
+
+The nightly rollup reads the bucket with its own key
+(`LOGPUSH_R2_ACCESS_KEY_ID`), which this does not change.
+
+### After a gap
+
+Add the time without logs to `src/analytics/logpush-gaps.js`, from the end of
+the last object before it to the start of the first one after it. The object
+names have both times. Until then the nightly run fails on a day without logs.
+
 ## Token pool observability
 
 The scheduled Worker records GitHub core-rate-limit snapshots every 15 minutes,

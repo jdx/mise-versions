@@ -1001,7 +1001,12 @@ function escapeHtml(value: string): string {
   });
 }
 
-function canSendMail(env: Env): boolean {
+type MailEnv = Pick<
+  Env,
+  "TOKEN_ALERT_EMAIL" | "TOKEN_ALERT_FROM" | "TOKEN_ALERT_TO"
+>;
+
+export function canSendMail(env: MailEnv): boolean {
   return Boolean(
     env.TOKEN_ALERT_EMAIL && env.TOKEN_ALERT_TO && env.TOKEN_ALERT_FROM,
   );
@@ -1009,8 +1014,8 @@ function canSendMail(env: Env): boolean {
 
 // Cloudflare needs no key for this. The binding only takes the sender and the
 // recipient that web/cloudflare.config.ts names.
-async function sendMail(
-  env: Env,
+export async function sendAlertMail(
+  env: MailEnv,
   subject: string,
   html: string,
 ): Promise<void> {
@@ -1018,9 +1023,21 @@ async function sendMail(
     from: { name: "mise-versions", email: env.TOKEN_ALERT_FROM },
     to: env.TOKEN_ALERT_TO,
     subject: `[mise-versions] ${subject}`,
-    html: `${html}
-      <p><a href="https://mise-versions.jdx.dev/admin">Open token observability</a></p>`,
+    html,
   });
+}
+
+async function sendMail(
+  env: Env,
+  subject: string,
+  html: string,
+): Promise<void> {
+  await sendAlertMail(
+    env,
+    subject,
+    `${html}
+      <p><a href="https://mise-versions.jdx.dev/admin">Open token observability</a></p>`,
+  );
 }
 
 // Shows that mails arrive, without waiting for the pool to run low. It doesn't
