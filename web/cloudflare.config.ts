@@ -1,7 +1,7 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
-// Token pool alerts. The sender's domain has to be set up for Email Sending in
-// Cloudflare, which a deploy doesn't check.
+// Token pool and request log alerts. The sender's domain has to be set up for
+// Email Sending in Cloudflare, which a deploy doesn't check.
 const TOKEN_ALERT_FROM = "mise-versions@facteur.jdx.dev";
 const TOKEN_ALERT_TO = "mise-versions@ci.jdx.dev";
 
@@ -72,7 +72,8 @@ export default defineConfig({
       // Match the dashboard order for strict version uploads.
       // */10: the GitHub version-list refresher (web/src/lib/github/versions.ts).
       triggers.scheduled({ schedule: "*/10 * * * *" }),
-      // */15: the token-pool observability check.
+      // */15: the token-pool observability check and the watch over the
+      // request logs (src/logpush-watch.ts).
       triggers.scheduled({ schedule: "*/15 * * * *" }),
       // 23 4: the dead-token cleanup.
       triggers.scheduled({ schedule: "23 4 * * *" }),
@@ -93,6 +94,10 @@ export default defineConfig({
       // Archive lists (src/archive-list), kept apart from DATA_BUCKET so the
       // consumer Worker that writes them is not bound to the data mise trusts.
       ARCHIVE_LIST_BUCKET: bindings.r2({ name: "mise-archive-lists" }),
+      // Cloudflare's request logs, which hold IP addresses. Only for
+      // src/logpush-watch.ts, which lists object names: never read an object
+      // in the Worker.
+      LOG_BUCKET: bindings.r2({ name: "mise-logs" }),
       ANALYTICS_EVENTS: bindings.analyticsEngineDataset({
         name: "mise_analytics_events",
       }),

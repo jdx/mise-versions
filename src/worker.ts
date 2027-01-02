@@ -8,6 +8,7 @@ import {
   cleanupDeadTokens,
   DEAD_TOKEN_CLEANUP_CRON,
 } from "./dead-token-cleanup.js";
+import { watchLogpush } from "./logpush-watch.js";
 import { observeTokenPool } from "./token-observability.js";
 import {
   dispatchUpdateWorkflow,
@@ -45,6 +46,13 @@ export default {
         ctx.waitUntil(
           observeWithSchemaRetry(env).catch((error: unknown) => {
             console.error("token_observability_failed", {
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }),
+        );
+        ctx.waitUntil(
+          watchLogpush(env).catch((error: unknown) => {
+            console.error("logpush_watch_failed", {
               error: error instanceof Error ? error.message : String(error),
             });
           }),
