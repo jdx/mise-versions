@@ -89,7 +89,7 @@ Astro.response.headers.set('Cache-Control', auth ? 'private, no-store' : 'public
         <li>Your OAuth token (and its refresh token and expiry, if GitHub issues them)</li>
         <li>When the token was last used, how many times, and whether it is currently rate limited</li>
       </ul>
-      <p>The token lives in our server-side database and is never sent to your browser or shown on any page. It is sent over HTTPS to the update job so it can call GitHub; apart from that, only our servers use it, and only to call GitHub. Your browser only gets a signed cookie saying who you are. We don't sell, share or email anything.</p>
+      <p>The token lives in our server-side database and is never sent to your browser or shown on any page. It is sent over HTTPS to the update job and to the end-to-end tests of mise's maintainers so they can call GitHub; apart from that, only our servers use it, and only to call GitHub. Your browser only gets a signed cookie saying who you are. We don't sell, share or email anything.</p>
     </section>
 
     <section aria-labelledby="permissions">

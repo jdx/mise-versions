@@ -62,6 +62,9 @@ suitably authorized operator and keep `web/cloudflare.config.ts` in sync.
 
 Use independent random values. Keep the admin and analytics keys out of
 downstream repositories. Keep all four out of jobs that run PR code.
+The one exception is the checkout key in jdx/mise: the e2e jobs of pull requests
+by maintainers use it, and only their test step gets the tokens. Never give it to
+other pull requests.
 The checkout route fails closed when its key is absent or matches the admin
 key. It never accepts the admin key as a fallback.
 
