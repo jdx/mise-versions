@@ -131,4 +131,31 @@ describe("watchLogpush", () => {
     await watch("2026-03-01T12:15:00Z");
     assert.equal(mails.length, 1);
   });
+
+  it("tries a failed recovery mail again", async () => {
+    const { watch, mails, email, bucket } = setup([]);
+    await watch("2026-03-01T12:00:00Z");
+    bucket.keys.push(...both("2026-03-01T12:10:00Z"));
+    email.failing = true;
+    await assert.rejects(watch("2026-03-01T12:15:00Z"), /refused/);
+    email.failing = false;
+    await watch("2026-03-01T12:30:00Z");
+    assert.deepEqual(mails.slice(1), [
+      "[mise-versions] Request logs are back for jdx.dev and en.dev",
+    ]);
+  });
+
+  it("mails a new stop at once after a recovery mail failed", async () => {
+    const { watch, mails, email, bucket } = setup([]);
+    await watch("2026-03-01T12:00:00Z");
+    bucket.keys.push(...both("2026-03-01T12:10:00Z"));
+    email.failing = true;
+    await assert.rejects(watch("2026-03-01T12:30:00Z"), /refused/);
+    email.failing = false;
+    await watch("2026-03-01T12:45:00Z");
+    await watch("2026-03-01T13:00:00Z");
+    assert.deepEqual(mails.slice(1), [
+      "[mise-versions] No request logs for jdx.dev and en.dev",
+    ]);
+  });
 });

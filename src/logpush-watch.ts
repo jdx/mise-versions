@@ -41,7 +41,8 @@ export async function hasLogsSince(
   return objects.length > 0;
 }
 
-// A zone has a row while its logs are missing.
+// A zone has a row from the mail that its logs are missing until the mail that
+// they are back. `last_sent_at` is empty once they are.
 async function loadAlerts(db: D1Database): Promise<Map<string, string>> {
   await db
     .prepare(
@@ -96,6 +97,15 @@ export async function watchLogpush(
 
   const back = [...alerts.keys()].filter((zone) => !silent.includes(zone));
   if (back.length > 0) {
+    // First, so that if this mail fails and the logs stop again, that counts as
+    // a new stop and is mailed at once.
+    await env.DB.batch(
+      back.map((zone) =>
+        env.DB.prepare(
+          "UPDATE logpush_alerts SET last_sent_at = '' WHERE zone = ?",
+        ).bind(zone),
+      ),
+    );
     await sendAlertMail(
       env,
       `Request logs are back for ${back.join(" and ")}`,
