@@ -1,5 +1,5 @@
 // The archive-list queue consumer: a Worker of its own
-// (wrangler.archive-list.jsonc), so its long CPU limit and the Wasm module
+// (archive-list/cloudflare.config.ts), so its long CPU limit and the Wasm module
 // stay out of the main site. consumer.ts does the work.
 
 import wasmModule from "./mise_archive_list.wasm";

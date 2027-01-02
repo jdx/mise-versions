@@ -170,7 +170,6 @@ dist
 # Finder (MacOS) folder config
 .DS_Store
 
-.wrangler
 .dev.vars
 
 .venv/
@@ -189,5 +188,3 @@ web/public/tools/
 
 # cf / Cloudflare Vite plugin build output
 .cloudflare
-
-/wrangler.archive-version.json

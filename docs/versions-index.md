@@ -66,7 +66,7 @@ without changing the per-tool schema.
 
 `scripts/build-static-version-files.js` writes the index and every
 `data/<tool>.toml` from the same `docs/` checkout during the web build. A single
-`wrangler deploy` then publishes them together, so the index is never staler
+`cf deploy` then publishes them together, so the index is never staler
 than the per-tool files. The deploy runs on every push to `docs/*.toml`, and the
 update workflow pushes every 15 minutes. `generated_at` records when the index
 was built.

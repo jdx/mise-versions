@@ -12,14 +12,15 @@ echo "=========================================="
 echo "📦 Installing dependencies..."
 aube ci
 
-# Check if user is logged in to Wrangler
-if ! aube exec wrangler whoami &>/dev/null; then
-	echo "🔐 Please log in to Wrangler first:"
-	echo "   aube exec wrangler login"
+# Check if user is logged in to Cloudflare. `cf auth whoami` exits 0 even when
+# nobody is, so read its answer.
+if ! aube --dir web exec cf auth whoami --json | jq -e .authenticated >/dev/null; then
+	echo "🔐 Please log in to Cloudflare first:"
+	echo "   aube --dir web exec cf auth login"
 	exit 1
 fi
 
-echo "✅ Wrangler is installed and you're logged in"
+echo "✅ You're logged in to Cloudflare"
 
 # Function to prompt for secret
 prompt_for_secret() {
@@ -30,11 +31,11 @@ prompt_for_secret() {
 	echo "🔑 Setting up $secret_name"
 	echo "   Description: $description"
 
-	if aube exec wrangler secret list | grep -q "$secret_name"; then
+	if aube --dir web exec cf workers secrets list --worker mise-versions | grep -q "\"$secret_name\""; then
 		echo "   ✅ $secret_name already exists"
 	else
 		echo "   Please enter the value:"
-		aube exec wrangler secret put "$secret_name"
+		aube --dir web exec cf workers secrets update "$secret_name" --worker mise-versions --type secret_text
 	fi
 }
 
@@ -54,38 +55,33 @@ prompt_for_secret "SESSION_SECRET" "A different random string for signing sessio
 
 echo ""
 echo "🏗️  Deploying to Cloudflare Workers..."
-aube exec wrangler deploy
+mise run deploy
 
-# Get the deployment URL
-WORKER_URL=$(aube exec wrangler deployments list --name mise-versions --json | jq -r '.[0].url' 2>/dev/null || echo "")
+# A custom domain in web/cloudflare.config.ts.
+WORKER_URL=https://mise-versions.jdx.dev
 
-if [ -z "$WORKER_URL" ]; then
-	echo "⚠️  Could not automatically detect worker URL. Please check your deployment manually."
-	echo "   Run: aube exec wrangler deployments list"
-else
-	echo ""
-	echo "🎉 Deployment successful!"
-	echo "📍 Worker URL: $WORKER_URL"
-	echo ""
-	echo "✅ Database will auto-initialize on first request"
+echo ""
+echo "🎉 Deployment successful!"
+echo "📍 Worker URL: $WORKER_URL"
+echo ""
+echo "✅ Database will auto-initialize on first request"
 
-	echo ""
-	echo "📝 Next steps:"
-	echo "1. Update your GitHub App settings:"
-	echo "   - Webhook URL: $WORKER_URL/webhooks/github"
-	echo "   - Homepage URL: $WORKER_URL"
-	echo ""
-	echo "2. Install your GitHub App on the repositories you want to manage"
-	echo ""
-	echo "3. Add these secrets to the main-only production environment in GitHub Actions:"
-	echo "   - TOKEN_POOL_SECRET and IP_HASH_SECRET: match the respective Worker secrets"
-	echo "   - TOKEN_MANAGER_SECRET: (the API_SECRET you set above)"
-	echo ""
-	echo "4. Test the deployment:"
-	echo "   curl $WORKER_URL/health"
-	echo ""
-	echo "📖 See README.md for usage instructions and examples."
-fi
+echo ""
+echo "📝 Next steps:"
+echo "1. Update your GitHub App settings:"
+echo "   - Webhook URL: $WORKER_URL/webhooks/github"
+echo "   - Homepage URL: $WORKER_URL"
+echo ""
+echo "2. Install your GitHub App on the repositories you want to manage"
+echo ""
+echo "3. Add these secrets to the main-only production environment in GitHub Actions:"
+echo "   - TOKEN_POOL_SECRET and IP_HASH_SECRET: match the respective Worker secrets"
+echo "   - TOKEN_MANAGER_SECRET: (the API_SECRET you set above)"
+echo ""
+echo "4. Test the deployment:"
+echo "   curl $WORKER_URL/health"
+echo ""
+echo "📖 See README.md for usage instructions and examples."
 
 echo ""
 echo "🎯 Deployment complete! Happy coding!"

@@ -50,7 +50,7 @@ esac
         WORKER: worker,
         UPLOAD_CMD:
           worker === "mise-archive-list"
-            ? "exec wrangler versions upload -c wrangler.archive-version.json"
+            ? "--dir archive-list exec cf workers versions create --prebuilt --mode version"
             : "--dir web exec cf workers versions create --prebuilt",
       },
     },

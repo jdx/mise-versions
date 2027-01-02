@@ -139,7 +139,7 @@ jobs:
             echo "::error::MISE_GITHUB_TOKEN is required for the Cloudflare update scheduler"
             exit 1
           fi
-          printf '%s' "$GITHUB_ACTIONS_TOKEN" | aube exec wrangler secret put GITHUB_ACTIONS_TOKEN --name mise-versions
+          printf '%s' "$GITHUB_ACTIONS_TOKEN" | aube --dir web exec cf workers secrets update GITHUB_ACTIONS_TOKEN --worker mise-versions --type secret_text
         env:
           GITHUB_ACTIONS_TOKEN: ${{ secrets.MISE_GITHUB_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_MISE_VERSIONS_DEPLOY_TOKEN }}

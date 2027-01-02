@@ -13,6 +13,19 @@ tasks.gen.run = [
   "oxfmt ./src/database.types.ts",
 ]
 
+[tasks."db:seed"]
+description = "Fill the local analytics database with sample data"
+# In pieces: local D1 refuses a query as long as the whole file.
+run = """
+set -eu
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+split -l 500 web/scripts/seed.sql "$dir/"
+for part in "$dir"/*; do
+  aube --dir web exec cf d1 raw 21a8b89a-c2cc-4a8a-9805-b4bcfcd4f6c8 --local --sql:file "$part" >/dev/null
+done
+"""
+
 [tasks.deploy]
 depends = ["build"]
 # Mirrors .github/workflows/deploy.yml: web/cloudflare.config.ts serves

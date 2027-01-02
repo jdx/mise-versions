@@ -7,8 +7,7 @@ const TOKEN_ALERT_TO = "mise-versions@ci.jdx.dev";
 
 // Configuration for the `mise-versions` Worker, read by @cloudflare/vite-plugin
 // (through @astrojs/cloudflare) and by `cf deploy`. The consumer Worker for
-// archive lists is separate and still deploys with Wrangler
-// (wrangler.archive-list.jsonc).
+// archive lists is separate (archive-list/cloudflare.config.ts).
 export default defineConfig({
   worker: {
     name: "mise-versions",
@@ -98,8 +97,9 @@ export default defineConfig({
         name: "mise_analytics_events",
       }),
       // Artifacts to list for mise's verify_installs, consumed by the
-      // mise-archive-list Worker (wrangler.archive-list.jsonc). The queue must
-      // exist before this deploys: `wrangler queues create mise-archive-list`.
+      // mise-archive-list Worker (archive-list/cloudflare.config.ts). The queue must
+      // exist before this deploys:
+      // `cf queues create --queue-name mise-archive-list`.
       ARCHIVE_LIST_QUEUE: bindings.queue({ name: "mise-archive-list" }),
       // Uncached GitHub visibility lookups per client IP (see
       // web/src/lib/github/visibility.ts). Cached answers are not counted.

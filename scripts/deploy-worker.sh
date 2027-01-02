@@ -9,7 +9,7 @@ set -euo pipefail
 worker=${1:-mise-versions}
 case "$worker" in
 mise-versions) upload_cmd=(aube --dir web exec cf workers versions create --prebuilt) ;;
-mise-archive-list) upload_cmd=(aube exec wrangler versions upload -c wrangler.archive-version.json) ;;
+mise-archive-list) upload_cmd=(aube --dir archive-list exec cf workers versions create --prebuilt --mode version) ;;
 *) exit 2 ;;
 esac
 
