@@ -2,6 +2,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { completedDates } from "./lib/rollup-dates.js";
+import { isLogpushDayMissing } from "../src/analytics/logpush-gaps.js";
 
 /**
  * Refresh daily download rollups directly from GitHub Actions.
@@ -507,11 +508,20 @@ async function refreshDate(config, date) {
     );
   }
 
+  const usesLogpush =
+    config.logpushCutoverDate && date >= config.logpushCutoverDate;
+  // The Analytics Engine events of such a day exist, but only cover the older
+  // clients that still POST /api/tools/<tool>. Stored on their own they would
+  // read as a collapse in downloads, so the day gets no rows at all.
+  if (usesLogpush && isLogpushDayMissing(date)) {
+    console.warn(
+      `${date}: Logpush logs are known to be missing; leaving the day without download rollups`,
+    );
+    return { date, knownMissing: true };
+  }
+
   console.log(`Refreshing download rollups for ${date}`);
-  const logpush =
-    config.logpushCutoverDate && date >= config.logpushCutoverDate
-      ? await loadLogpushRows(config, date)
-      : null;
+  const logpush = usesLogpush ? await loadLogpushRows(config, date) : null;
   const { start, end } = dateRange(date);
   const range = `timestamp >= toDateTime('${start}') AND timestamp <= toDateTime('${end}')`;
   const dedupedDownloads = `(

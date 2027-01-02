@@ -298,6 +298,15 @@ describe("refresh-download-rollups-direct", () => {
     );
   });
 
+  it("writes nothing for a day whose logs are known to be missing", async () => {
+    globalThis.fetch = async () => assert.fail("no request expected");
+    const withCutover = { ...config(), logpushCutoverDate: "2026-10-15" };
+    assert.deepEqual(await refreshDate(withCutover, "2027-01-01"), {
+      date: "2027-01-01",
+      knownMissing: true,
+    });
+  });
+
   it("refuses to publish a cutover day without its Logpush DAU", async () => {
     globalThis.fetch = async (_url, options) => {
       const { sql } = decodeD1Body(options.body);
