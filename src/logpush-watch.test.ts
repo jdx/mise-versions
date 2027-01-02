@@ -13,11 +13,14 @@ function fakeBucket(keys: string[]) {
   let lists = 0;
   return {
     keys,
+    failing: "",
     get lists() {
       return lists;
     },
     async list({ prefix = "", startAfter = "", limit = 1000 }: R2ListOptions) {
       lists++;
+      if (this.failing && prefix.includes(this.failing))
+        throw new Error("list failed");
       const objects = [...this.keys]
         .sort()
         .filter((k) => k.startsWith(prefix) && k > startAfter)
@@ -130,6 +133,19 @@ describe("watchLogpush", () => {
     email.failing = false;
     await watch("2026-03-01T12:15:00Z");
     assert.equal(mails.length, 1);
+  });
+
+  it("judges one domain when the other can't be listed", async () => {
+    const { watch, mails, bucket } = setup([]);
+    bucket.failing = "en.dev";
+    await watch("2026-03-01T12:00:00Z");
+    assert.deepEqual(mails, ["[mise-versions] No request logs for jdx.dev"]);
+    bucket.failing = "jdx.dev";
+    await watch("2026-03-01T12:15:00Z");
+    // jdx.dev is unknown now, which is not a recovery.
+    assert.deepEqual(mails.slice(1), [
+      "[mise-versions] No request logs for en.dev",
+    ]);
   });
 
   it("tries a failed recovery mail again", async () => {
