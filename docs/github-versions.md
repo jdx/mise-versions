@@ -379,7 +379,7 @@ Three parts, each with its own job:
      removal was baked cannot linger.
    - It writes the tree into `web/dist/client/data/github/`, where the files
      deploy as static assets.
-   - After `wrangler deploy`, it acknowledges the bake, so the refresher
+   - After `cf deploy`, it acknowledges the bake, so the refresher
      dispatches deploys only for later changes. The acknowledgement leaves out
      the last 2 minutes, because KV's list metadata can trail a write by up to a
      minute. A change made just before the bake read therefore still gets a

@@ -1,7 +1,7 @@
 name: archive-list
 # Builds mise's archive reader as WebAssembly (archive-list/build.sh), tests
 # the archive-list endpoint and consumer with it, and on main deploys the
-# consumer Worker (wrangler.archive-list.jsonc). The main Worker's deploy
+# consumer Worker (archive-list/cloudflare.config.ts). The main Worker's deploy
 # does not build Rust; it only uses the committed src/archive-list/aqua-hosts.ts,
 # which this workflow checks is what the pinned mise revision gives.
 #
@@ -15,7 +15,6 @@ on:
       - "archive-list/**"
       - "scripts/deploy-worker.sh"
       - "src/archive-list/**"
-      - "wrangler.archive-list.jsonc"
       - ".github/workflows/archive-list.yml"
   push:
     branches:
@@ -24,7 +23,6 @@ on:
       - "archive-list/**"
       - "scripts/deploy-worker.sh"
       - "src/archive-list/**"
-      - "wrangler.archive-list.jsonc"
       - ".github/workflows/archive-list.yml"
 
 permissions:
@@ -53,7 +51,7 @@ jobs:
         run: git diff --exit-code -- src/archive-list/aqua-hosts.ts
       - run: aube exec tsx --test src/archive-list/*.test.ts
       - name: Bundle the consumer
-        run: aube exec wrangler deploy -c wrangler.archive-list.jsonc --dry-run --outdir dist/archive-list
+        run: aube --dir archive-list exec cf deploy --dry-run
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -82,7 +80,8 @@ jobs:
         with:
           name: mise-archive-list-wasm
           path: src/archive-list
-      - run: node archive-list/version-config.mjs
+      - name: Bundle the consumer without its queue
+        run: aube --dir archive-list exec cf build --mode version
       - name: Deploy the consumer version without changing the queue
         run: bash scripts/deploy-worker.sh mise-archive-list
         env:

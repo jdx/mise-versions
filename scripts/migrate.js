@@ -68,7 +68,7 @@ async function getMigrationStatus(baseUrl, secret) {
   return response.data;
 }
 
-// Right after `wrangler deploy` the new Worker version can take a few seconds
+// Right after a deploy the new Worker version can take a few seconds
 // to reach every edge location, so the first call may hit the old version
 // (404 for a route that only exists in the new one) or fail to connect.
 //

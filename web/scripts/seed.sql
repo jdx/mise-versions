@@ -1,5 +1,5 @@
 -- Seed data for local development
--- Run: npx wrangler d1 execute ANALYTICS_DB --local --file=web/scripts/seed.sql
+-- Run: mise run db:seed
 
 -- Create tables
 CREATE TABLE IF NOT EXISTS tools (

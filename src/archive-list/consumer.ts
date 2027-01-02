@@ -31,7 +31,7 @@ const MAX_REDIRECTS = 5;
  * about 1 MB/s. A slower one gives up its consumer slot and is retried. The
  * listing runs between reads, so its time counts too, but the deadline only
  * stops the next read: a call into the reader runs to its end, bounded by
- * the Worker's CPU limit (wrangler.archive-list.jsonc). A list finished in
+ * the Worker's CPU limit (archive-list/cloudflare.config.ts). A list finished in
  * time is stored even if the deadline passes while storing it.
  */
 export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
