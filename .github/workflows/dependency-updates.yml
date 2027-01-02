@@ -1,6 +1,6 @@
 name: dependency-updates
 
-# An issue_comment run holds the publishing key. It checks out main, never the
+# An issue_comment run can request a publishing token. It checks out main, never the
 # pull request's code, and mise refuses a pull request it did not open.
 # arbitre ignore=dangerous-triggers
 on:
@@ -18,15 +18,15 @@ permissions: {}
 jobs:
   update:
     # A comment edit runs only when a person ticked the box in a comment by
-    # jdx-aube-lock[bot] (user 307251117), which opens these pull requests, on one
+    # jdx-octroi[bot] (user 375777018), which opens these pull requests, on one
     # of its own. Only people with write access can edit its comments. mise checks
     # the box and the pull request again.
     if: >-
       github.repository == 'jdx/mise-versions' && github.ref == 'refs/heads/main' &&
       (github.event_name != 'issue_comment' || (
         github.event.issue.pull_request &&
-        github.event.issue.user.id == 307251117 &&
-        github.event.comment.user.id == 307251117 &&
+        github.event.issue.user.id == 375777018 &&
+        github.event.comment.user.id == 375777018 &&
         github.event.sender.type != 'Bot' &&
         github.event.changes.body &&
         contains(github.event.comment.body, '- [x] <!-- mise rebase -->') &&
@@ -43,43 +43,49 @@ jobs:
     timeout-minutes: 55
     permissions:
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Rebasing needs the newest main, which can move while a run waits.
           ref: main
           persist-credentials: false
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
+        # Strip the OIDC request credentials before installing tools.
+        env:
+          MISE_ACTION_UPGRADE: "1"
         with:
           min_version: 2026.12.23
       - name: Fetch the archive reader's pinned Cargo dependency
-        run: bash archive-list/build.sh --fetch-only
-      # mise strips publishing credentials from subprocesses. Give the action
-      # lockfile tools a read-only credential through the GitHub CLI.
-      - run: gh auth login --with-token --insecure-storage <<<"$READ_TOKEN"
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          bash archive-list/build.sh --fetch-only
+      - name: Give lockfile tools a read-only GitHub CLI login
         env:
           READ_TOKEN: ${{ github.token }}
-      - name: Create a publishing token for this repository
-        id: app
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          gh auth login --with-token --insecure-storage <<<"$READ_TOKEN"
+      - uses: jdx/octroi@ff3c001d449283c2187fe657694486b99e0c840e # v0.1.1
+        id: octroi
         with:
-          client-id: Iv23ct0esfAqqzDuwjhI
-          private-key: ${{ secrets.DEPENDENCY_UPDATES_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-          permission-workflows: write
+          url: ${{ vars.OCTROI_URL }}
+          rule: dependency-updates-versions
       # mise rebases only from the newest main, and bots push to it often. Pick up
       # what landed during the steps above.
       - name: Pull the newest main before a rebase
         if: github.event_name == 'issue_comment'
         run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
           git pull --quiet --ff-only origin main
           bash archive-list/build.sh --fetch-only
       # REBASE is the pull request whose box was ticked. GROUP is set when someone
       # started the run by hand, which runs every group, whatever day it is.
-      - run: mise upgrade --pr ${REBASE:+--pr-rebase "$REBASE"} ${GROUP:+--group "$GROUP"}
+      - run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          mise upgrade --pr ${REBASE:+--pr-rebase "$REBASE"} ${GROUP:+--group "$GROUP"}
         env:
           GROUP: ${{ github.event_name == 'workflow_dispatch' && '*' || '' }}
           REBASE: ${{ github.event_name == 'issue_comment' && github.event.issue.number || '' }}
           MISE_EXPERIMENTAL: "1"
-          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.octroi.outputs.token }}
