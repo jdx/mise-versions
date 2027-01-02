@@ -5,6 +5,7 @@ import MauHistory from '../components/MauHistory.astro';
 import MiseAdoption from '../components/MiseAdoption.astro';
 import WeeklyMauGrowth from '../components/WeeklyMauGrowth.astro';
 import DailyActivityChart from '../components/DailyActivityChart.astro';
+import LogGapNote from '../components/LogGapNote.astro';
 import { drizzle } from 'drizzle-orm/d1';
 import { setupAnalytics } from '../../../src/analytics';
 import { getMiseReleaseDailyBinaryDownloads, type MiseReleaseDailyBinaryDownloads } from '../../../src/analytics/mise-releases';
@@ -22,6 +23,8 @@ Astro.response.headers.set('Cache-Control','public, max-age=300, stale-while-rev
   <div class="stats-page space-y-8">
     <StatsNav />
     <div class="page-heading"><h1>mise stats</h1><p>Audience growth and adoption over time.</p></div>
+    {/* The oldest MAU shown covers the 29 days before it too. */}
+    <LogGapNote days={370+29}>Daily active users and CDN downloads leave these days out. MAU counts a little too few users in every 30-day window that includes them.</LogGapNote>
     {audience?.daily.length?<>
       <section class="audience-panel" aria-label="Audience growth"><MauHistory daily={audience.daily}/></section>
       <WeeklyMauGrowth daily={audience.daily}/>

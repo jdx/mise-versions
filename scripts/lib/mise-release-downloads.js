@@ -110,13 +110,23 @@ export class MiseReleaseDayAggregator {
 }
 
 // Whether every zone's Logpush objects cover `date` with no hole longer than
-// MAX_GAP_MS: not before the first object, between objects, or after the
-// last one. `objects` are the day's listed objects with a `zone` field.
+// `maxGapMs`: not before the first object, between objects, or after the
+// last one. Holes inside `knownGaps` (src/analytics/logpush-gaps.js) are not
+// counted. `objects` are the day's listed objects with a `zone` field.
 // Returns { complete, zones: { [zone]: { objects, firstStart, lastEnd,
 // largestGapSeconds } } }.
-export function dayCoverage(objects, zones, date) {
+export function dayCoverage(
+  objects,
+  zones,
+  date,
+  { maxGapMs = MAX_GAP_MS, knownGaps = [] } = {},
+) {
   const dayStart = Date.parse(`${date}T00:00:00Z`);
   const dayEnd = dayStart + 86_400_000;
+  const known = knownGaps.map((gap) => ({
+    startMs: Date.parse(gap.start),
+    endMs: Date.parse(gap.end),
+  }));
   const result = { complete: true, zones: {} };
   for (const zone of zones) {
     const zoneObjects = objects.filter((object) => object.zone === zone);
@@ -127,13 +137,16 @@ export function dayCoverage(objects, zones, date) {
     // `reached`: how far into the day the windows so far cover, end to end.
     let reached = dayStart;
     let largestGap = 0;
-    for (const window of windows) {
+    const covered = [...windows, ...known].sort(
+      (a, b) => a.startMs - b.startMs,
+    );
+    for (const window of covered) {
       if (window.startMs >= dayEnd) break;
       largestGap = Math.max(largestGap, window.startMs - reached);
       reached = Math.max(reached, window.endMs);
     }
     largestGap = Math.max(largestGap, dayEnd - reached);
-    if (largestGap > MAX_GAP_MS) result.complete = false;
+    if (largestGap > maxGapMs) result.complete = false;
     result.zones[zone] = {
       objects: zoneObjects.length,
       firstStart:

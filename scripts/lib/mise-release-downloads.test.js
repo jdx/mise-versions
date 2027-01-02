@@ -137,6 +137,31 @@ describe("MiseReleaseDayAggregator", () => {
 });
 
 describe("dayCoverage", () => {
+  it("does not count holes inside known gaps", () => {
+    const objects = [
+      {
+        zone: "jdx.dev",
+        key: "x/20261015T000000Z_20261015T060000Z_a.log.gz",
+      },
+      {
+        zone: "jdx.dev",
+        key: "x/20261015T120000Z_20261015T235959Z_b.log.gz",
+      },
+    ];
+    const complete = (start, end) =>
+      dayCoverage(objects, ["jdx.dev"], "2026-10-15", {
+        knownGaps: [{ start, end }],
+      }).complete;
+    assert.equal(
+      complete("2026-10-15T06:00:00Z", "2026-10-15T12:00:00Z"),
+      true,
+    );
+    assert.equal(
+      complete("2026-10-15T06:00:00Z", "2026-10-15T10:00:00Z"),
+      false,
+    );
+  });
+
   const stamp = (ms) =>
     new Date(ms)
       .toISOString()

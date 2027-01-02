@@ -16,6 +16,8 @@ import {
   mergeAudienceRows,
   trimPendingRollups,
 } from "./daily-series.js";
+import { isLogpushDayIncomplete, logpushMauWindow } from "./logpush-gaps.js";
+import { completeDaysSum, periodGrowth } from "./period-growth.js";
 import type { AnalyticsEngineSqlConfig } from "./analytics-engine.js";
 
 interface TrendsOptions {
@@ -98,23 +100,31 @@ export function createTrendsFunctions(
       // later), without their CI machines. Older releases count CI machines as
       // users, so this is far closer to the people count; it still holds some CI
       // that the marker misses (see MauHistory.astro).
-      // Only full windows: a partial one counts too few days to compare.
+      // Only full windows: a partial one counts too few days to compare. Days
+      // whose logs are known to be lost don't count against a window, as for
+      // the MAU above; mau_incomplete marks those.
       const markedMauResults = await db
         .select({
           date: logpushDailyMarkedMau.date,
           mau: logpushDailyMarkedMau.mau,
+          days_covered: logpushDailyMarkedMau.days_covered,
         })
         .from(logpushDailyMarkedMau)
         .where(
           and(
             sql`${logpushDailyMarkedMau.date} >= ${startDate}`,
             sql`${logpushDailyMarkedMau.date} < ${today}`,
-            sql`${logpushDailyMarkedMau.days_covered} >= ${LOGPUSH_MAU_WINDOW_DAYS}`,
           ),
         )
         .all();
       const markedMauMap = new Map(
-        markedMauResults.map((r) => [r.date, r.mau]),
+        markedMauResults
+          .filter(
+            (r) =>
+              r.days_covered + logpushMauWindow(r.date).missingDays >=
+              LOGPUSH_MAU_WINDOW_DAYS,
+          )
+          .map((r) => [r.date, r.mau]),
       );
 
       // Where Logpush took over, so older Analytics Engine rows only fill in
@@ -144,7 +154,11 @@ export function createTrendsFunctions(
         dau: number;
         mau: number;
         marked_mau: number | null;
+        // False when the day has no DAU, or only one counted from part of
+        // the day's logs, which is too low to chart.
         dau_available: boolean;
+        // Logs are missing for part of the 30 days, so MAU is a bit too low.
+        mau_incomplete: boolean;
       }> = [];
       for (let i = days - 1; i >= 1; i--) {
         const dayTimestamp = now - i * 86400;
@@ -152,8 +166,9 @@ export function createTrendsFunctions(
         dailyData.push({
           date,
           dau: dauMap.get(date) ?? 0,
-          dau_available: dauMap.has(date),
+          dau_available: dauMap.has(date) && !isLogpushDayIncomplete(date),
           mau: mauMap.get(date) ?? 0,
+          mau_incomplete: logpushMauWindow(date).incomplete,
           marked_mau: markedMauMap.get(date) ?? null,
         });
       }
@@ -239,7 +254,7 @@ export function createTrendsFunctions(
       const topVersions = versions.slice(0, 10).map((v) => v.version);
       const timeline: Array<{
         date: string;
-        [version: string]: number | string;
+        [version: string]: number | string | null;
       }> = [];
       const versionCounts = new Map<string, Map<string, number>>();
 
@@ -256,11 +271,14 @@ export function createTrendsFunctions(
           .split("T")[0];
         const dayCounts = versionCounts.get(date) || new Map();
 
-        const dayData: { date: string; [version: string]: number | string } = {
-          date,
-        };
+        const dayData: {
+          date: string;
+          [version: string]: number | string | null;
+        } = { date };
+        // null rather than a count for a day whose logs are incomplete.
+        const incomplete = isLogpushDayIncomplete(date);
         for (const version of topVersions) {
-          dayData[version] = dayCounts.get(version) || 0;
+          dayData[version] = incomplete ? null : dayCounts.get(version) || 0;
         }
         timeline.push(dayData);
       }
@@ -268,7 +286,15 @@ export function createTrendsFunctions(
       const firstWeekEnd = 7;
       const lastWeekStart = Math.max(days - 7, firstWeekEnd);
 
+      // Weeks with lost days can't be compared; the trend then stays "stable".
+      const weeksComplete = timeline.every(
+        (day, i) =>
+          (i >= firstWeekEnd && i < lastWeekStart) ||
+          !isLogpushDayIncomplete(day.date),
+      );
+
       for (const v of versions) {
+        if (!weeksComplete) break;
         let firstWeekTotal = 0;
         let lastWeekTotal = 0;
 
@@ -323,22 +349,39 @@ export function createTrendsFunctions(
         .toISOString()
         .split("T")[0];
 
+      const currentDay = new Date(now * 1000).toISOString().split("T")[0];
+      const thisWeekPeriod = { start: thisWeekStart, end: currentDay };
+      const lastWeekPeriod = { start: lastWeekStart, end: thisWeekStart };
+      const thisMonthPeriod = { start: thisMonthStart, end: currentDay };
+      const lastMonthPeriod = { start: lastMonthStart, end: thisMonthStart };
+
       const periods = await Promise.all([
         db
           .select({
             total: sql<number>`coalesce(sum(${dailyToolStats.downloads}), 0)`,
+            complete: completeDaysSum(
+              dailyToolStats.downloads,
+              dailyToolStats.date,
+              thisWeekPeriod,
+            ),
           })
           .from(dailyToolStats)
           .where(
             and(
               eq(dailyToolStats.tool_id, toolRecord.id),
               sql`${dailyToolStats.date} >= ${thisWeekStart}`,
+              sql`${dailyToolStats.date} < ${currentDay}`,
             ),
           )
           .get(),
         db
           .select({
             total: sql<number>`coalesce(sum(${dailyToolStats.downloads}), 0)`,
+            complete: completeDaysSum(
+              dailyToolStats.downloads,
+              dailyToolStats.date,
+              lastWeekPeriod,
+            ),
           })
           .from(dailyToolStats)
           .where(
@@ -352,18 +395,29 @@ export function createTrendsFunctions(
         db
           .select({
             total: sql<number>`coalesce(sum(${dailyToolStats.downloads}), 0)`,
+            complete: completeDaysSum(
+              dailyToolStats.downloads,
+              dailyToolStats.date,
+              thisMonthPeriod,
+            ),
           })
           .from(dailyToolStats)
           .where(
             and(
               eq(dailyToolStats.tool_id, toolRecord.id),
               sql`${dailyToolStats.date} >= ${thisMonthStart}`,
+              sql`${dailyToolStats.date} < ${currentDay}`,
             ),
           )
           .get(),
         db
           .select({
             total: sql<number>`coalesce(sum(${dailyToolStats.downloads}), 0)`,
+            complete: completeDaysSum(
+              dailyToolStats.downloads,
+              dailyToolStats.date,
+              lastMonthPeriod,
+            ),
           })
           .from(dailyToolStats)
           .where(
@@ -380,10 +434,20 @@ export function createTrendsFunctions(
         (p) => p?.total ?? 0,
       );
 
-      const wow =
-        lastWeek > 0 ? ((thisWeek - lastWeek) / lastWeek) * 100 : null;
-      const mom =
-        lastMonth > 0 ? ((thisMonth - lastMonth) / lastMonth) * 100 : null;
+      const [completeWeek, completeLastWeek, completeMonth, completeLastMonth] =
+        periods.map((p) => p?.complete ?? 0);
+      const wow = periodGrowth(
+        thisWeekPeriod,
+        completeWeek,
+        lastWeekPeriod,
+        completeLastWeek,
+      );
+      const mom = periodGrowth(
+        thisMonthPeriod,
+        completeMonth,
+        lastMonthPeriod,
+        completeLastMonth,
+      );
 
       const sparklineStart = new Date((now - 14 * 86400) * 1000)
         .toISOString()
@@ -405,7 +469,7 @@ export function createTrendsFunctions(
         .orderBy(dailyToolStats.date)
         .all();
 
-      const sparkline: number[] = [];
+      const sparkline: Array<number | null> = [];
       const sparklineMap = new Map(
         sparklineData.map((d) => [d.date, d.downloads]),
       );
@@ -413,7 +477,9 @@ export function createTrendsFunctions(
         const date = new Date((now - i * 86400) * 1000)
           .toISOString()
           .split("T")[0];
-        sparkline.push(sparklineMap.get(date) ?? 0);
+        sparkline.push(
+          isLogpushDayIncomplete(date) ? null : (sparklineMap.get(date) ?? 0),
+        );
       }
 
       return {
@@ -430,7 +496,7 @@ export function createTrendsFunctions(
     // Get sparklines for multiple tools at once
     async getBatchSparklines(
       toolNames: string[],
-    ): Promise<Record<string, number[]>> {
+    ): Promise<Record<string, Array<number | null>>> {
       if (toolNames.length === 0) return {};
 
       const now = Math.floor(Date.now() / 1000);
@@ -483,15 +549,17 @@ export function createTrendsFunctions(
         dataByTool.get(d.tool_id)!.set(d.date, d.downloads);
       }
 
-      const result: Record<string, number[]> = {};
+      const result: Record<string, Array<number | null>> = {};
       for (const [toolId, toolName] of toolIdMap) {
         const dateMap = dataByTool.get(toolId) || new Map();
-        const sparkline: number[] = [];
+        const sparkline: Array<number | null> = [];
         for (let i = 13; i >= 1; i--) {
           const date = new Date((now - i * 86400) * 1000)
             .toISOString()
             .split("T")[0];
-          sparkline.push(dateMap.get(date) ?? 0);
+          sparkline.push(
+            isLogpushDayIncomplete(date) ? null : (dateMap.get(date) ?? 0),
+          );
         }
         result[toolName] = sparkline;
       }
@@ -506,7 +574,8 @@ export function createTrendsFunctions(
         downloads_30d: number;
         trendingScore: number;
         dailyBoost: number;
-        sparkline: number[];
+        // null for a day whose logs are incomplete
+        sparkline: Array<number | null>;
         description?: string;
         backends?: string[];
         security?: Array<{ type: string; algorithm?: string }>;

@@ -648,3 +648,49 @@ test("the digest day follows the rollup run, not a late start", () => {
   assert.equal(digestDay("2026-12-20T00:00:00Z", now), "2026-12-13");
   assert.throws(() => digestDay("yesterday", now), /Invalid DIGEST_AS_OF/);
 });
+
+test("a day with lost request logs is a gap, not a slump", () => {
+  const day = "2027-01-02";
+  const rows = (value) =>
+    Array.from({ length: 30 }, (_, i) => ({ date: dateStrAgo(day, i), value }))
+      .filter((r) => r.date !== "2027-01-01")
+      .map((r) => (r.date === day ? { ...r, value: value / 2 } : r));
+  const digest = digestFromData(
+    fullData({
+      day,
+      dau: rows(1000),
+      downloads: rows(5000),
+      toolDaily: rows(5000),
+    }),
+    Date.parse("2027-01-03T10:00:00Z"),
+  );
+  assert.match(
+    digest.text,
+    /Request logs are incomplete for 2026-12-31, 2027-01-01, 2027-01-02/,
+  );
+  assert.match(digest.text, /DAU: no data/);
+  assert.match(digest.text, /Tool downloads: no data/);
+  assert.match(digest.text, /tool movers omitted/);
+  assert.doesNotMatch(digest.text, /(DAU|Tool downloads) rollup is stale/);
+  assert.doesNotMatch(digest.subject, /downloads/);
+});
+
+test("the digest of a day without any logs does not call MAU stale", () => {
+  const mau = (latest) => series(latest, Array(30).fill(9000));
+  const text = (day, latest) =>
+    digestFromData(
+      fullData({ day, mau: mau(latest) }),
+      Date.parse(`${day}T10:00:00Z`) + 86_400_000,
+    ).text;
+  assert.doesNotMatch(text("2027-01-01", "2026-12-31"), /MAU rollup is stale/);
+  // A partial day has a MAU row, so a missing one is reported.
+  assert.match(text("2027-01-02", "2026-12-31"), /MAU rollup is stale/);
+});
+
+test("the digest says that MAU is low while its 30 days include lost logs", () => {
+  const text = (day) =>
+    digestFromData(fullData({ day }), Date.parse(`${day}T10:00:00Z`)).text;
+  assert.match(text("2027-01-20"), /MAU is slightly low: .*2027-01-01/);
+  assert.match(text("2027-02-13"), /MAU is slightly low: .*2027-01-02/);
+  assert.doesNotMatch(text("2027-02-14"), /MAU is slightly low/);
+});

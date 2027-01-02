@@ -1,3 +1,5 @@
+import { incompleteLogpushDays } from "./logpush-gaps.js";
+
 export type PlatformCount = { os: string; arch: string; downloads: number };
 export type Momentum = {
   tool: string;
@@ -26,6 +28,13 @@ export async function getEcosystemInsights(db: D1Database, now = Date.now()) {
     start = date(30),
     week = date(7),
     previous = date(14);
+  // Only days with complete logs count as recorded, so a comparison is not
+  // offered while either week has a lost or partial day.
+  const gaps = incompleteLogpushDays(start, date(1));
+  const recordedDays =
+    gaps.length === 0
+      ? "COUNT(DISTINCT date)"
+      : `COUNT(DISTINCT CASE WHEN date NOT IN (${gaps.map((day) => `'${day}'`).join(",")}) THEN date END)`;
   const results = await db.batch([
     db
       .prepare(
@@ -34,7 +43,7 @@ export async function getEcosystemInsights(db: D1Database, now = Date.now()) {
       .bind(start, today),
     db
       .prepare(
-        `SELECT MAX(date) AS latest, COUNT(DISTINCT date) AS days FROM daily_tool_platform_stats WHERE date>=? AND date<?`,
+        `SELECT MAX(date) AS latest, ${recordedDays} AS days FROM daily_tool_platform_stats WHERE date>=? AND date<?`,
       )
       .bind(start, today),
     db
@@ -44,7 +53,7 @@ export async function getEcosystemInsights(db: D1Database, now = Date.now()) {
       .bind(week, week, previous, today),
     db
       .prepare(
-        `SELECT MAX(date) AS latest,COUNT(DISTINCT date) AS days FROM daily_tool_stats WHERE date>=? AND date<?`,
+        `SELECT MAX(date) AS latest,${recordedDays} AS days FROM daily_tool_stats WHERE date>=? AND date<?`,
       )
       .bind(previous, today),
   ]);

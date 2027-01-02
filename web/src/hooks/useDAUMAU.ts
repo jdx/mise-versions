@@ -4,7 +4,9 @@ export interface DAUMAUData {
   daily: Array<{
     date: string;
     dau: number;
+    dau_available: boolean;
     mau: number;
+    mau_incomplete: boolean;
     marked_mau: number | null;
   }>;
   current_mau: number;

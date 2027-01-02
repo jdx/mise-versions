@@ -8,6 +8,7 @@ import {
 
 import { FavoriteButton } from "./FavoriteButton";
 import { PackslipBadge } from "./PackslipBadge";
+import { sparklinePath } from "../lib/sparkline";
 
 // Keystrokes settle for this long before the directory refetches.
 const SEARCH_DEBOUNCE_MS = 200;
@@ -31,7 +32,7 @@ interface TrendingTool {
   downloads_30d: number;
   trendingScore: number;
   dailyBoost: number;
-  sparkline: number[];
+  sparkline: Array<number | null>;
   description?: string;
   backends?: string[];
   security?: Array<{ type: string; algorithm?: string }>;
@@ -160,24 +161,13 @@ function Sparkline({
   data,
   color = "var(--accent)",
 }: {
-  data: number[];
+  data: Array<number | null>;
   color?: string;
 }) {
   if (!data || data.length === 0) return null;
 
-  const max = Math.max(...data, 1);
   const width = 80;
   const height = 24;
-  const padding = 2;
-
-  const points = data
-    .map((value, i) => {
-      const x =
-        padding + (i / Math.max(data.length - 1, 1)) * (width - padding * 2);
-      const y = height - padding - (value / max) * (height - padding * 2);
-      return `${x},${y}`;
-    })
-    .join(" ");
 
   return (
     <svg
@@ -185,8 +175,8 @@ function Sparkline({
       height={height}
       class="opacity-60 group-hover:opacity-100 transition-opacity"
     >
-      <polyline
-        points={points}
+      <path
+        d={sparklinePath(data, width, height)}
         fill="none"
         stroke={color}
         stroke-width="1.5"

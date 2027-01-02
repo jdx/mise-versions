@@ -2,6 +2,10 @@ import { useState, useEffect } from "preact/hooks";
 import { useDownloadDetails } from "../hooks/useDownloadDetails";
 import { LockMark } from "./LockMark";
 import { SignInPrompt } from "./SignInPrompt";
+import {
+  incompleteLogpushDays,
+  isLogpushDayIncomplete,
+} from "../../../src/analytics/logpush-gaps";
 
 // Version colors for stacked chart
 const VERSION_COLORS = [
@@ -55,7 +59,10 @@ function DailyBarChart({
     return <div class="text-gray-500 text-sm py-4">No download data yet</div>;
   }
 
-  const maxCount = Math.max(...daily.map((d) => d.count), 1);
+  const maxCount = Math.max(
+    ...daily.filter((d) => !isLogpushDayIncomplete(d.date)).map((d) => d.count),
+    1,
+  );
 
   // Fill in missing days for the last 30 days (excluding today since it's incomplete)
   const today = new Date();
@@ -84,6 +91,7 @@ function DailyBarChart({
         aria-label="Daily downloads by date. Use the left and right arrow keys to inspect days."
       >
         {days.map((d, index) => {
+          const incomplete = isLogpushDayIncomplete(d.date);
           const height = maxCount > 0 ? (d.count / maxCount) * 100 : 0;
           const dateObj = new Date(d.date);
           const label = dateObj.toLocaleDateString("en-US", {
@@ -91,19 +99,24 @@ function DailyBarChart({
             day: "numeric",
             timeZone: "UTC",
           });
+          const text = incomplete
+            ? `${label}: incomplete, request logs are missing`
+            : `${label}: ${d.count.toLocaleString()} downloads`;
           return (
             <div
               key={d.date}
               class="flex-1 h-full flex items-end group relative outline-none"
-              aria-label={`${label}: ${d.count.toLocaleString()} downloads`}
+              aria-label={text}
               data-daily-bar
               tabIndex={index === days.length - 1 ? 0 : -1}
               onKeyDown={moveDailyBarFocus}
             >
-              <div
-                class="w-full bg-neon-purple hover:bg-neon-pink transition-colors rounded-t"
-                style={{ height: `${Math.max(height, 2)}%` }}
-              />
+              {!incomplete && (
+                <div
+                  class="w-full bg-neon-purple hover:bg-neon-pink transition-colors rounded-t"
+                  style={{ height: `${Math.max(height, 2)}%` }}
+                />
+              )}
               <div
                 class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-2 py-1 bg-dark-700 rounded text-xs text-gray-300 opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10"
                 style={
@@ -114,7 +127,7 @@ function DailyBarChart({
                       : undefined
                 }
               >
-                {label}: {d.count.toLocaleString()} downloads
+                {text}
               </div>
             </div>
           );
@@ -218,6 +231,8 @@ function MonthlyLineChart({
                     timeZone: "UTC",
                   })}
                   : {p.count.toLocaleString()}
+                  {incompleteLogpushDays(`${p.month}-01`, `${p.month}-31`)
+                    .length > 0 && " (too low, some request logs are missing)"}
                 </title>
               </circle>
             ))}
@@ -247,7 +262,7 @@ interface VersionTrendData {
     share: number;
     trend: "growing" | "declining" | "stable";
   }>;
-  timeline: Array<{ date: string; [version: string]: number | string }>;
+  timeline: Array<{ date: string; [version: string]: number | string | null }>;
 }
 
 function VersionTrendsChart({
@@ -305,7 +320,17 @@ function VersionTrendsChart({
       cumulative += count;
     }
 
-    return { date: day.date as string, values, total: cumulative };
+    // A day with incomplete logs has null counts and is left blank.
+    const known = versionKeys.every((version) => day[version] !== null);
+    return { date: day.date as string, values, total: cumulative, known };
+  });
+
+  // The stretches of known days between the blank ones, as indexes.
+  const stretches: number[][] = [];
+  stackedData.forEach((day, i) => {
+    if (!day.known) return;
+    if (i > 0 && stackedData[i - 1].known) stretches.at(-1)!.push(i);
+    else stretches.push([i]);
   });
 
   const maxTotal = Math.max(...stackedData.map((d) => d.total), 1);
@@ -342,26 +367,31 @@ function VersionTrendsChart({
               const color = VERSION_COLORS[idx % VERSION_COLORS.length];
 
               // Build area path
-              let path = "";
-              for (let i = 0; i < stackedData.length; i++) {
-                const x = xScale(i);
+              const point = (i: number, edge: "y0" | "y1", dx = 0) => {
                 const versionData = stackedData[i].values.find(
                   (v) => v.version === version,
                 );
-                const y = versionData ? yScale(versionData.y1) : chartHeight;
-                path += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`;
-              }
-
-              // Complete the area by going back along y0
-              for (let i = stackedData.length - 1; i >= 0; i--) {
-                const x = xScale(i);
-                const versionData = stackedData[i].values.find(
-                  (v) => v.version === version,
-                );
-                const y = versionData ? yScale(versionData.y0) : chartHeight;
-                path += ` L ${x} ${y}`;
-              }
-              path += " Z";
+                const y = versionData ? yScale(versionData[edge]) : chartHeight;
+                return `${xScale(i) + dx} ${y}`;
+              };
+              // Each stretch runs along y1 and back along y0. A day on its own
+              // would have no width, so it gets a narrow bar.
+              const half = xScale(1) / 4;
+              const path = stretches
+                .map((days) => {
+                  const ends =
+                    days.length > 1
+                      ? days.map((i) => [i, 0])
+                      : [
+                          [days[0], -half],
+                          [days[0], half],
+                        ];
+                  return `M ${[
+                    ...ends.map(([i, dx]) => point(i, "y1", dx)),
+                    ...ends.toReversed().map(([i, dx]) => point(i, "y0", dx)),
+                  ].join(" L ")} Z`;
+                })
+                .join(" ");
 
               return (
                 <path key={version} d={path} fill={color} opacity={0.8}>

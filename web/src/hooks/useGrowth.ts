@@ -8,6 +8,7 @@ export interface GrowthData {
     lastWeek: number;
     thisMonth: number;
     lastMonth: number;
+    incompleteDays: string[];
   };
   topGrowing: Array<{
     tool: string;
@@ -53,7 +54,7 @@ export function useGrowth() {
 export interface ToolGrowthData {
   wow: number | null;
   mom: number | null;
-  sparkline: number[];
+  sparkline: Array<number | null>;
   thisWeek: number;
   lastWeek: number;
   thisMonth: number;

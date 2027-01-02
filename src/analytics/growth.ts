@@ -2,6 +2,12 @@
 import type { drizzle } from "drizzle-orm/d1";
 import { sql, and } from "drizzle-orm";
 import { tools, dailyStats, dailyToolStats } from "./schema.js";
+import {
+  completeDaysSum,
+  incompleteDaysIn,
+  isComparable,
+  periodGrowth,
+} from "./period-growth.js";
 
 export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
   return {
@@ -30,10 +36,20 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
         .toISOString()
         .split("T")[0];
 
+      const thisWeekPeriod = { start: thisWeekStart, end: today };
+      const lastWeekPeriod = { start: lastWeekStart, end: thisWeekStart };
+      const thisMonthPeriod = { start: thisMonthStart, end: today };
+      const lastMonthPeriod = { start: lastMonthStart, end: thisMonthStart };
+
       // Global stats for this week
       const thisWeekGlobal = await db
         .select({
           total: sql<number>`coalesce(sum(${dailyStats.total_downloads}), 0)`,
+          complete: completeDaysSum(
+            dailyStats.total_downloads,
+            dailyStats.date,
+            thisWeekPeriod,
+          ),
         })
         .from(dailyStats)
         .where(
@@ -48,6 +64,11 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
       const lastWeekGlobal = await db
         .select({
           total: sql<number>`coalesce(sum(${dailyStats.total_downloads}), 0)`,
+          complete: completeDaysSum(
+            dailyStats.total_downloads,
+            dailyStats.date,
+            lastWeekPeriod,
+          ),
         })
         .from(dailyStats)
         .where(
@@ -62,6 +83,11 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
       const thisMonthGlobal = await db
         .select({
           total: sql<number>`coalesce(sum(${dailyStats.total_downloads}), 0)`,
+          complete: completeDaysSum(
+            dailyStats.total_downloads,
+            dailyStats.date,
+            thisMonthPeriod,
+          ),
         })
         .from(dailyStats)
         .where(
@@ -76,6 +102,11 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
       const lastMonthGlobal = await db
         .select({
           total: sql<number>`coalesce(sum(${dailyStats.total_downloads}), 0)`,
+          complete: completeDaysSum(
+            dailyStats.total_downloads,
+            dailyStats.date,
+            lastMonthPeriod,
+          ),
         })
         .from(dailyStats)
         .where(
@@ -92,14 +123,18 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
       const thisMonthTotal = thisMonthGlobal?.total ?? 0;
       const lastMonthTotal = lastMonthGlobal?.total ?? 0;
 
-      const wowGrowth =
-        lastWeekTotal > 0
-          ? ((thisWeekTotal - lastWeekTotal) / lastWeekTotal) * 100
-          : null;
-      const momGrowth =
-        lastMonthTotal > 0
-          ? ((thisMonthTotal - lastMonthTotal) / lastMonthTotal) * 100
-          : null;
+      const wowGrowth = periodGrowth(
+        thisWeekPeriod,
+        thisWeekGlobal?.complete ?? 0,
+        lastWeekPeriod,
+        lastWeekGlobal?.complete ?? 0,
+      );
+      const momGrowth = periodGrowth(
+        thisMonthPeriod,
+        thisMonthGlobal?.complete ?? 0,
+        lastMonthPeriod,
+        lastMonthGlobal?.complete ?? 0,
+      );
 
       // Get per-tool growth for this week vs last week
       const thisWeekByTool = await db
@@ -160,6 +195,10 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
         wow: number | null;
       }> = [];
 
+      // A lost day would rank every tool as declining.
+      const weeksComparable =
+        isComparable(thisWeekPeriod) && isComparable(lastWeekPeriod);
+
       for (const toolId of allToolIds) {
         const thisWeek = thisWeekMap.get(toolId) ?? 0;
         const lastWeek = lastWeekMap.get(toolId) ?? 0;
@@ -170,8 +209,9 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
         // Only include tools with significant activity
         if (thisWeek < 10 && lastWeek < 10) continue;
 
-        const wow =
-          lastWeek > 0
+        const wow = !weeksComparable
+          ? null
+          : lastWeek > 0
             ? ((thisWeek - lastWeek) / lastWeek) * 100
             : thisWeek > 0
               ? 100
@@ -204,6 +244,8 @@ export function createGrowthFunctions(db: ReturnType<typeof drizzle>) {
           lastWeek: lastWeekTotal,
           thisMonth: thisMonthTotal,
           lastMonth: lastMonthTotal,
+          // Days in the last 30 whose downloads are absent or too low.
+          incompleteDays: incompleteDaysIn(thisMonthPeriod),
         },
         topGrowing: growingTools,
         topDeclining: decliningTools,

@@ -12,6 +12,7 @@ import {
   toolVersionDownloadSummaries,
 } from "./schema.js";
 import { LOGPUSH_MAU_WINDOW_DAYS, currentMau } from "./daily-series.js";
+import { isLogpushDayIncomplete } from "./logpush-gaps.js";
 
 export function createStatsFunctions(db: ReturnType<typeof drizzle>) {
   async function getToolId(tool: string): Promise<number | null> {
@@ -60,7 +61,14 @@ export function createStatsFunctions(db: ReturnType<typeof drizzle>) {
         .orderBy(dailyToolStats.date)
         .all();
 
-      return { total, daily };
+      // A count from a day with incomplete logs is too low; a day without any
+      // logs has no row at all.
+      return {
+        total,
+        daily: daily.map((day) =>
+          isLogpushDayIncomplete(day.date) ? { ...day, incomplete: true } : day,
+        ),
+      };
     },
 
     // The breakdowns shown to signed-in visitors only: per version, per

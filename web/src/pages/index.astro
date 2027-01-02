@@ -50,7 +50,7 @@ let trendingTools: Array<{
   downloads_30d: number;
   trendingScore: number;
   dailyBoost: number;
-  sparkline: number[];
+  sparkline: Array<number | null>;
   description?: string;
   backends?: string[];
   security?: Array<{ type: string; algorithm?: string }>;

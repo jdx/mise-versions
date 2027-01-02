@@ -66,7 +66,10 @@ import {
 } from "./lib/mise-release-downloads.js";
 import { R2Client } from "./lib/r2-s3.js";
 import { registryRepoTools } from "./lib/tool-lookups.js";
-import { isLogpushDayMissing } from "../src/analytics/logpush-gaps.js";
+import {
+  LOGPUSH_GAPS,
+  isLogpushDayMissing,
+} from "../src/analytics/logpush-gaps.js";
 import {
   decodeUserHashes,
   encodeUserHashes,
@@ -89,6 +92,10 @@ const DEFAULT_STATE_PREFIX = "rollups/mise-users/v1";
 const DEFAULT_MARKED_STATE_PREFIX = "rollups/mise-ci-marked-users/v1";
 const MAU_WINDOW_DAYS = 30;
 const DOWNLOAD_CONCURRENCY = 8;
+// The longest hole in a usage zone's logs that a day's usage numbers are still
+// stored with. Objects arrive every minute, so an hour without any is an
+// outage, not a quiet hour.
+const MAX_USAGE_GAP_MS = 60 * 60 * 1000;
 
 function usage() {
   console.error(`Usage: node scripts/refresh-logpush-analytics-direct.js [--date=YYYY-MM-DD] [--days=N] [--dry-run]
@@ -726,7 +733,11 @@ async function refreshUsage(config, date, aggregator, userSets, started) {
 // A day with objects only in release zones (such as en.dev) still gets its
 // release download counts, but no usage numbers: writing them would store an
 // empty user set and zero DAU for a day whose usage logs are missing.
-// A day listed as missing in src/analytics/logpush-gaps.js is left alone.
+// The same goes for a day with a hole in its usage logs: it would be stored as
+// a complete day that is too low. Both fail the run once the other days are
+// done (runRollup), unless src/analytics/logpush-gaps.js lists the hole: then
+// what is left of the day is stored, and readers show it as incomplete. A day
+// that is missing entirely and listed is left alone.
 export async function refreshDate(config, date, userSets) {
   if (isLogpushDayMissing(date)) {
     console.warn(`${date}: Logpush logs are known to be missing; skipping`);
@@ -739,7 +750,13 @@ export async function refreshDate(config, date, userSets) {
     );
     return { date, skipped: true };
   }
-  const hasUsage = objects.some((object) => config.zones.includes(object.zone));
+  const coverage = dayCoverage(objects, config.zones, date, {
+    maxGapMs: MAX_USAGE_GAP_MS,
+    knownGaps: LOGPUSH_GAPS,
+  });
+  const hasUsage =
+    coverage.complete &&
+    objects.some((object) => config.zones.includes(object.zone));
   console.log(`${date}: reading ${objects.length} Logpush object(s)`);
   const started = Date.now();
   const releases = new MiseReleaseDayAggregator({ date });
@@ -754,7 +771,7 @@ export async function refreshDate(config, date, userSets) {
     };
   } else {
     console.warn(
-      `${date}: no Logpush objects under ${config.prefix}/{${config.zones.join(",")}}; counting mise release downloads only`,
+      `${date}: Logpush objects under ${config.prefix}/{${config.zones.join(",")}} are missing or leave a hole; counting mise release downloads only: ${JSON.stringify(coverage.zones)}`,
     );
     result.usageSkipped = true;
   }
@@ -871,13 +888,12 @@ export async function runRollup(config, dates, userSets, results) {
   console.log(
     JSON.stringify({ success: true, results, recomputedMau }, null, 2),
   );
-  const expected = results.filter((result) => !result.knownMissing);
-  if (
-    expected.length > 0 &&
-    expected.every((result) => result.skipped || result.usageSkipped)
-  ) {
+  const incomplete = results.filter(
+    (result) => (result.skipped && !result.knownMissing) || result.usageSkipped,
+  );
+  if (incomplete.length > 0) {
     throw new Error(
-      "No Logpush objects found in the usage zones (LOGPUSH_ZONES) for any requested date; check the bucket, prefix, zones, and credentials",
+      `No complete Logpush logs in the usage zones (LOGPUSH_ZONES) for ${incomplete.map((result) => result.date).join(", ")}; check the bucket, prefix, zones, credentials and the Logpush job. If the logs are lost for good, add the gap to src/analytics/logpush-gaps.js and run this again`,
     );
   }
 }
