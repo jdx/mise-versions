@@ -8,6 +8,7 @@ import {
   parseArgs,
   recomputeLaterMau,
   refreshDate,
+  runRollup,
   trailingMau,
 } from "./refresh-logpush-analytics-direct.js";
 import { decodeUserHashes, encodeUserHashes } from "./lib/user-hash-set.js";
@@ -387,6 +388,52 @@ describe("refresh-logpush-analytics-direct", () => {
     assert.deepEqual(
       await refreshDate(config(fakeR2({})), "2026-10-13", new Map()),
       { date: "2026-10-13", skipped: true },
+    );
+  });
+
+  it("gets past a day whose logs are known to be missing", async () => {
+    const r2 = fakeR2({
+      "http_requests/jdx.dev/20270102/20270102T094800Z_20270102T235900Z_a.log.gz":
+        gzipSync(line({ EdgeStartTimestamp: "2027-01-02T12:00:00Z" })),
+    });
+    const writes = fakeD1();
+    const results = [];
+    await runRollup(
+      config(r2),
+      ["2027-01-01", "2027-01-02"],
+      new Map(),
+      results,
+    );
+    assert.deepEqual(results[0], {
+      date: "2027-01-01",
+      skipped: true,
+      knownMissing: true,
+    });
+    assert.equal(results[1].dau, 1);
+    assert.ok(!r2.store.has("rollups/mise-users/v1/2027-01-01.bin.gz"));
+    assert.ok(
+      !writes.some(
+        ({ sql, params }) =>
+          !sql.startsWith("SELECT") && params.flat().includes("2027-01-01"),
+      ),
+    );
+  });
+
+  it("does not fail a run that only asks for known missing days", async () => {
+    fakeD1();
+    await runRollup(config(fakeR2({})), ["2027-01-01"], new Map(), []);
+  });
+
+  it("still fails when an unexpected day has no logs", async () => {
+    fakeD1();
+    await assert.rejects(
+      runRollup(
+        config(fakeR2({})),
+        ["2027-01-01", "2026-10-13"],
+        new Map(),
+        [],
+      ),
+      /No Logpush objects found/,
     );
   });
 

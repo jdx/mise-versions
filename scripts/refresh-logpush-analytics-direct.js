@@ -66,6 +66,7 @@ import {
 } from "./lib/mise-release-downloads.js";
 import { R2Client } from "./lib/r2-s3.js";
 import { registryRepoTools } from "./lib/tool-lookups.js";
+import { isLogpushDayMissing } from "../src/analytics/logpush-gaps.js";
 import {
   decodeUserHashes,
   encodeUserHashes,
@@ -725,7 +726,12 @@ async function refreshUsage(config, date, aggregator, userSets, started) {
 // A day with objects only in release zones (such as en.dev) still gets its
 // release download counts, but no usage numbers: writing them would store an
 // empty user set and zero DAU for a day whose usage logs are missing.
+// A day listed as missing in src/analytics/logpush-gaps.js is left alone.
 export async function refreshDate(config, date, userSets) {
+  if (isLogpushDayMissing(date)) {
+    console.warn(`${date}: Logpush logs are known to be missing; skipping`);
+    return { date, skipped: true, knownMissing: true };
+  }
   const objects = await listDayObjects(config, date);
   if (objects.length === 0) {
     console.warn(
@@ -854,7 +860,7 @@ async function main() {
   }
 }
 
-async function runRollup(config, dates, userSets, results) {
+export async function runRollup(config, dates, userSets, results) {
   for (const date of dates) {
     results.push(await refreshDate(config, date, userSets));
   }
@@ -865,7 +871,11 @@ async function runRollup(config, dates, userSets, results) {
   console.log(
     JSON.stringify({ success: true, results, recomputedMau }, null, 2),
   );
-  if (results.every((result) => result.skipped || result.usageSkipped)) {
+  const expected = results.filter((result) => !result.knownMissing);
+  if (
+    expected.length > 0 &&
+    expected.every((result) => result.skipped || result.usageSkipped)
+  ) {
     throw new Error(
       "No Logpush objects found in the usage zones (LOGPUSH_ZONES) for any requested date; check the bucket, prefix, zones, and credentials",
     );
