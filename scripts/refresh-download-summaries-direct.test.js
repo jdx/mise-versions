@@ -320,4 +320,28 @@ describe("refresh-download-summaries-direct", () => {
     }));
     assert.deepEqual(trendingRows(rows, NOW), []);
   });
+
+  it("does not read days with lost logs as a slump", () => {
+    const now = Date.UTC(2027, 0, 3, 12) / 1000;
+    const rows = Array.from({ length: 30 }, (_, i) => ({
+      tool_id: 1,
+      downloads_30d: 2800,
+      date: new Date((now - (i + 1) * 86400) * 1000).toISOString().slice(0, 10),
+      downloads: 100 + (i % 2),
+    }))
+      .filter((row) => row.date !== "2027-01-01")
+      .map((row) =>
+        row.date === "2027-01-02" || row.date === "2026-12-31"
+          ? { ...row, downloads: 10 }
+          : row,
+      );
+    const [row] = trendingRows(rows, now);
+    assert.ok(Math.abs(row.dailyBoost) < 1, String(row.dailyBoost));
+    assert.deepEqual(JSON.parse(row.sparkline).slice(-4), [
+      101,
+      null,
+      null,
+      null,
+    ]);
+  });
 });

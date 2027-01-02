@@ -7,3 +7,8 @@ export declare function isLogpushDayMissing(
   date: string,
   gaps?: LogpushGap[],
 ): boolean;
+
+export declare function isLogpushDayIncomplete(
+  date: string,
+  gaps?: LogpushGap[],
+): boolean;

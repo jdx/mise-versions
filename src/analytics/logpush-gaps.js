@@ -24,3 +24,14 @@ export function isLogpushDayMissing(date, gaps = LOGPUSH_GAPS) {
       Date.parse(gap.end) >= dayStart + DAY_MS,
   );
 }
+
+// Whether logs are missing for the UTC day `date` or any part of it, so its
+// counts are too low or absent.
+export function isLogpushDayIncomplete(date, gaps = LOGPUSH_GAPS) {
+  const dayStart = Date.parse(`${date}T00:00:00Z`);
+  return gaps.some(
+    (gap) =>
+      Date.parse(gap.start) < dayStart + DAY_MS &&
+      Date.parse(gap.end) > dayStart,
+  );
+}

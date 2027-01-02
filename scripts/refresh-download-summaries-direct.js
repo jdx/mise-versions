@@ -6,6 +6,7 @@ import {
   queryD1,
   requiredEnv,
 } from "./refresh-download-rollups-direct.js";
+import { isLogpushDayIncomplete } from "../src/analytics/logpush-gaps.js";
 
 /**
  * Rebuild the download summary tables directly from GitHub Actions.
@@ -213,6 +214,10 @@ export function trendingRows(dailyData, now) {
   const sparklineDates = lookupDates
     .slice(0, TRENDING_SPARKLINE_DAYS)
     .reverse();
+  // A day with incomplete logs would read as a slump of every tool.
+  const completeDates = lookupDates.filter(
+    (date) => !isLogpushDayIncomplete(date),
+  );
 
   const toolData = new Map();
   for (const row of dailyData) {
@@ -228,7 +233,8 @@ export function trendingRows(dailyData, now) {
 
   const rows = [];
   for (const [toolId, data] of toolData) {
-    const dailyValues = lookupDates.map((date) => data.daily.get(date) ?? 0);
+    const dailyValues = completeDates.map((date) => data.daily.get(date) ?? 0);
+    if (dailyValues.length < 3) continue;
     const mean =
       dailyValues.reduce((sum, value) => sum + value, 0) / dailyValues.length;
     const variance =
@@ -239,7 +245,9 @@ export function trendingRows(dailyData, now) {
 
     const recentAvg = (dailyValues[0] + dailyValues[1] + dailyValues[2]) / 3;
     const dailyBoost = (recentAvg - mean) / stddev;
-    const sparkline = sparklineDates.map((date) => data.daily.get(date) ?? 0);
+    const sparkline = sparklineDates.map((date) =>
+      isLogpushDayIncomplete(date) ? null : (data.daily.get(date) ?? 0),
+    );
     rows.push({
       toolId,
       downloads30d: data.total,
