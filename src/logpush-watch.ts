@@ -64,8 +64,19 @@ export async function watchLogpush(
 ): Promise<void> {
   const since = new Date(now.getTime() - SILENCE_MS);
   const silent: string[] = [];
+  const arriving: string[] = [];
   for (const zone of LOG_ZONES) {
-    if (!(await hasLogsSince(env.LOG_BUCKET, zone, since))) silent.push(zone);
+    try {
+      const found = await hasLogsSince(env.LOG_BUCKET, zone, since);
+      (found ? arriving : silent).push(zone);
+    } catch (error) {
+      // Neither silent nor back: the next check looks again. The other zone is
+      // still judged now.
+      console.error("logpush_list_failed", {
+        zone,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
   if (silent.length > 0) console.error("logpush_silent", { zones: silent });
   if (!canSendMail(env)) return;
@@ -95,7 +106,7 @@ export async function watchLogpush(
     );
   }
 
-  const back = [...alerts.keys()].filter((zone) => !silent.includes(zone));
+  const back = [...alerts.keys()].filter((zone) => arriving.includes(zone));
   if (back.length > 0) {
     // First, so that if this mail fails and the logs stop again, that counts as
     // a new stop and is mailed at once.
