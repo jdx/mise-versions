@@ -335,11 +335,11 @@
 "1.48.0" = { created_at = 2026-11-24T15:38:16.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.48.0" }
 "1.48.1-rc.1" = { created_at = 2026-12-09T22:08:12.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.48.1-rc.1", prerelease = true }
 "1.48.1" = { created_at = 2026-12-09T22:33:16.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.48.1" }
-"1.49.0-nightly.20261228" = { created_at = 2026-12-28T07:17:14.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20261228", prerelease = true }
 "1.49.0-nightly.20261229" = { created_at = 2026-12-29T07:16:08.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20261229", prerelease = true }
 "1.49.0-nightly.20261230" = { created_at = 2026-12-30T07:32:20.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20261230", prerelease = true }
 "1.49.0-nightly.20261231" = { created_at = 2026-12-31T07:33:01.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20261231", prerelease = true }
 "1.49.0-nightly.20270101" = { created_at = 2027-01-01T07:27:48.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20270101", prerelease = true }
+"1.49.0-nightly.20270102" = { created_at = 2027-01-02T07:30:03.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v1.49.0-nightly.20270102", prerelease = true }
 "2.0.0-nightly.20261228" = { created_at = 2026-12-28T07:49:28.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261228", prerelease = true }
 "2.0.0-nightly.20261229" = { created_at = 2026-12-29T07:48:05.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261229", prerelease = true }
 "2.0.0-nightly.20261230" = { created_at = 2026-12-30T07:44:29.000Z, release_url = "https://github.com/astronomer/astro-cli/releases/tag/v2.0.0-nightly.20261230", prerelease = true }
