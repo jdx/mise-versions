@@ -80,7 +80,7 @@ mise run deploy            # builds, copies python-precompiled lists (needs CLOU
 - `scripts/sync-versions-to-d1.js`: Syncs version data to D1
 - `scripts/fetch-metadata.js`: Fetches external metadata (license, homepage) and syncs to D1
 - `scripts/generate-toml.js`: TOML file generation with timestamp preservation
-- `web/cloudflare.config.ts`: Cloudflare Workers configuration (D1, R2, KV bindings, routes, crons), read by the Astro adapter's Vite plugin and `cf deploy`. The build writes to `web/.cloudflare/output/v1/` (static assets under `workers/default/assets`), which the deploy scripts add to before `cf deploy --prebuilt`. `src/worker.ts` is the Worker entrypoint and wraps the Astro handler. Bindings types are generated into `web/.cloudflare/types` (`mise run types`). The archive-list consumer still uses `wrangler.archive-list.jsonc` and Wrangler
+- `web/cloudflare.config.ts`: Cloudflare Workers configuration (D1, R2, KV bindings, routes, crons), read by the Astro adapter's Vite plugin and `cf deploy`. The build writes to `web/.cloudflare/output/v1/` (static assets under `workers/default/assets`), which the deploy scripts add to before `cf deploy --prebuilt`. `src/worker.ts` is the Worker entrypoint and wraps the Astro handler. Bindings types are generated into `web/.cloudflare/types` (`mise run types`). The archive-list consumer has its own config, `archive-list/cloudflare.config.ts`
 
 ### D1 Database Schema
 
