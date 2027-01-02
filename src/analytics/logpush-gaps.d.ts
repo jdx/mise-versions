@@ -12,3 +12,15 @@ export declare function isLogpushDayIncomplete(
   date: string,
   gaps?: LogpushGap[],
 ): boolean;
+
+export declare function incompleteLogpushDays(
+  start: string,
+  end: string,
+  gaps?: LogpushGap[],
+): string[];
+
+export declare function logpushMauWindow(
+  date: string,
+  windowDays?: number,
+  gaps?: LogpushGap[],
+): { incomplete: boolean; missingDays: number };

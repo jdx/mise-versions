@@ -1,0 +1,11 @@
+---
+import { incompleteLogpushDays } from '../../../src/analytics/logpush-gaps';
+import { forecastDate } from '../lib/stats-display';
+import { formatUtcDate } from '../lib/mau-forecast';
+// Says which of the last `days` days have incomplete request logs; the slot
+// says what that means for the numbers on the page. Nothing without any.
+interface Props { days: number }
+const day = (ago: number) => formatUtcDate(Date.now() - ago * 86400000);
+const dates = incompleteLogpushDays(day(Astro.props.days), day(1));
+---
+{dates.length > 0 && <p class="inline-notice">Cloudflare's request logs are incomplete for {dates.map(forecastDate).join('; ')}. <slot /></p>}

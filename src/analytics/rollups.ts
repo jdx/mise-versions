@@ -10,6 +10,7 @@ import {
   queryAnalyticsEngine,
   type AnalyticsEngineSqlConfig,
 } from "./analytics-engine.js";
+import { isLogpushDayIncomplete } from "./logpush-gaps.js";
 
 interface RollupOptions {
   analyticsEngine?: AnalyticsEngineSqlConfig;
@@ -1028,6 +1029,10 @@ export function createRollupFunctions(
           .split("T")[0],
     );
     const sparklineDates = lookupDates.slice(0, SPARKLINE_DAYS).reverse();
+    // A day with incomplete logs would read as a slump of every tool.
+    const completeDates = lookupDates.filter(
+      (date) => !isLogpushDayIncomplete(date),
+    );
 
     const dailyData = await db.all<{
       tool_id: number;
@@ -1085,7 +1090,10 @@ export function createRollupFunctions(
     }> = [];
 
     for (const [toolId, data] of toolData) {
-      const dailyValues = lookupDates.map((date) => data.daily.get(date) ?? 0);
+      const dailyValues = completeDates.map(
+        (date) => data.daily.get(date) ?? 0,
+      );
+      if (dailyValues.length < 3) continue;
 
       const mean =
         dailyValues.reduce((sum, value) => sum + value, 0) / dailyValues.length;
@@ -1100,7 +1108,9 @@ export function createRollupFunctions(
 
       const recentAvg = (dailyValues[0] + dailyValues[1] + dailyValues[2]) / 3;
       const dailyBoost = (recentAvg - mean) / stddev;
-      const sparkline = sparklineDates.map((date) => data.daily.get(date) ?? 0);
+      const sparkline = sparklineDates.map((date) =>
+        isLogpushDayIncomplete(date) ? null : (data.daily.get(date) ?? 0),
+      );
 
       rows.push({
         tool_id: toolId,

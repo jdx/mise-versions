@@ -1,4 +1,5 @@
 // Badge utilities for generating SVG download badges
+import { incompleteLogpushDays } from "../../../src/analytics/logpush-gaps";
 
 // Format number for badge display
 export function formatCount(count: number): string {
@@ -9,6 +10,19 @@ export function formatCount(count: number): string {
     return `${(count / 1000).toFixed(1)}k`;
   }
   return count.toString();
+}
+
+// The downloads of the last `days` complete UTC days. With a "+" when the logs
+// of one of them are incomplete, since the real number is higher.
+export function recentCount(
+  count: number,
+  days: number,
+  now = Date.now(),
+): string {
+  const day = (ago: number) =>
+    new Date(now - ago * 86_400_000).toISOString().slice(0, 10);
+  const incomplete = incompleteLogpushDays(day(days), day(1)).length > 0;
+  return `${formatCount(count)}${incomplete ? "+" : ""}`;
 }
 
 // Calculate text width (approximate, based on character count)

@@ -1,6 +1,7 @@
 ---
 import YearGrid from "../../components/YearGrid.astro";
 import StatsNav from "../../components/StatsNav.astro";
+import LogGapNote from "../../components/LogGapNote.astro";
 import EcosystemInsights from "../../components/EcosystemInsights.astro";
 import DataFreshness from "../../components/DataFreshness.astro";
 import Layout from '../../layouts/Layout.astro';
@@ -153,6 +154,8 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, stale-while-re
         <p class="mt-1 text-sm text-gray-500">Daily analytics through {formattedLatestStatsDate}</p>
       )}
     </div>
+
+    <LogGapNote days={60}>Download totals that include these days are too low. Month-over-month growth compares the average complete day, and week-over-week growth is left out while either week includes one of them.</LogGapNote>
 
     <!-- Overview cards -->
     <div class="metric-grid grid grid-cols-1 md:grid-cols-4 gap-4">

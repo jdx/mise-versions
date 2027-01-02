@@ -3,6 +3,7 @@ import { ImageResponse } from "workers-og";
 import { drizzle } from "drizzle-orm/d1";
 import { setupAnalytics } from "../../../../../src/analytics";
 import { loadToolsJson } from "../../../lib/data-loader";
+import { sparklinePath } from "../../../lib/sparkline";
 
 import { env } from "cloudflare:workers";
 interface TrendingTool {
@@ -10,7 +11,7 @@ interface TrendingTool {
   downloads_30d: number;
   trendingScore: number;
   dailyBoost: number;
-  sparkline: number[];
+  sparkline: Array<number | null>;
   description?: string;
   backends?: string[];
   version_count?: number;
@@ -37,25 +38,6 @@ function formatDownloads(count: number): string {
   return count.toString();
 }
 
-// Generate sparkline SVG path
-function generateSparklinePath(
-  data: number[],
-  width: number,
-  height: number,
-): string {
-  if (!data || data.length === 0) return "";
-  const max = Math.max(...data, 1);
-  const padding = 2;
-
-  return data
-    .map((value, i) => {
-      const x = padding + (i / (data.length - 1)) * (width - padding * 2);
-      const y = height - padding - (value / max) * (height - padding * 2);
-      return `${i === 0 ? "M" : "L"} ${x} ${y}`;
-    })
-    .join(" ");
-}
-
 function generateToolCard(tool: TrendingTool, index: number): string {
   const description = tool.description
     ? tool.description.length > 60
@@ -65,7 +47,7 @@ function generateToolCard(tool: TrendingTool, index: number): string {
 
   const backend =
     tool.backends && tool.backends[0] ? cleanBackend(tool.backends[0]) : "";
-  const sparklinePath = generateSparklinePath(tool.sparkline || [], 60, 20);
+  const trendPath = sparklinePath(tool.sparkline || [], 60, 20);
 
   // Indicator for trending
   const indicator =
@@ -97,10 +79,10 @@ function generateToolCard(tool: TrendingTool, index: number): string {
           ${tool.version_count ? `<span style="font-size: 11px; color: #6b7280;">${tool.version_count} versions</span>` : ""}
         </div>
         ${
-          sparklinePath
+          trendPath
             ? `
           <svg width="60" height="20" style="opacity: 0.7;">
-            <path d="${sparklinePath}" fill="none" stroke="#B026FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="${trendPath}" fill="none" stroke="#B026FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         `
             : ""

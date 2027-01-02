@@ -648,3 +648,29 @@ test("the digest day follows the rollup run, not a late start", () => {
   assert.equal(digestDay("2026-12-20T00:00:00Z", now), "2026-12-13");
   assert.throws(() => digestDay("yesterday", now), /Invalid DIGEST_AS_OF/);
 });
+
+test("a day with lost request logs is a gap, not a slump", () => {
+  const day = "2027-01-02";
+  const rows = (value) =>
+    Array.from({ length: 30 }, (_, i) => ({ date: dateStrAgo(day, i), value }))
+      .filter((r) => r.date !== "2027-01-01")
+      .map((r) => (r.date === day ? { ...r, value: value / 2 } : r));
+  const digest = digestFromData(
+    fullData({
+      day,
+      dau: rows(1000),
+      downloads: rows(5000),
+      toolDaily: rows(5000),
+    }),
+    Date.parse("2027-01-03T10:00:00Z"),
+  );
+  assert.match(
+    digest.text,
+    /Request logs are incomplete for 2026-12-31, 2027-01-01, 2027-01-02/,
+  );
+  assert.match(digest.text, /DAU: no data/);
+  assert.match(digest.text, /Tool downloads: no data/);
+  assert.match(digest.text, /tool movers omitted/);
+  assert.doesNotMatch(digest.text, /(DAU|Tool downloads) rollup is stale/);
+  assert.doesNotMatch(digest.subject, /downloads/);
+});

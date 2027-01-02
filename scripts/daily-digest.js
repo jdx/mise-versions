@@ -18,6 +18,10 @@ import { dateStrAgo, lastCompleteUtcDate } from "./lib/rollup-dates.js";
 import { fetchWithRetry } from "./lib/fetch-with-retry.js";
 import { writeOutputs } from "./lib/github-output.js";
 import { mergeAudienceRows } from "../src/analytics/audience.js";
+import {
+  incompleteLogpushDays,
+  isLogpushDayIncomplete,
+} from "../src/analytics/logpush-gaps.js";
 
 const DEFAULT_ANALYTICS_DB_ID = "21a8b89a-c2cc-4a8a-9805-b4bcfcd4f6c8";
 const STAR_MILESTONES = [
@@ -178,7 +182,9 @@ export function toolCoverage(toolDaily, totals, day) {
   for (let i = 0; i < 14; i++) {
     const date = dateStrAgo(day, i);
     const total = totalByDate.get(date);
-    if (total === undefined) {
+    if (isLogpushDayIncomplete(date)) {
+      problems.push(`${date} has incomplete request logs`);
+    } else if (total === undefined) {
       problems.push(`${date} has no daily total`);
     } else if (total === 0 && toolByDate.get(date) > 0) {
       // A re-refresh does not delete tool rows it no longer writes, so rows
@@ -764,10 +770,24 @@ export function audienceSeries(legacy, logpush, starts = {}) {
   return { dau: series(merged.dau), mau: series(merged.mau) };
 }
 
-export function digestFromData(data, now = Date.now()) {
-  const { day } = data;
+export function digestFromData(collected, now = Date.now()) {
+  const { day } = collected;
+  // DAU and downloads of a day with incomplete request logs are too low, so
+  // the day is a gap here. MAU barely moves and is kept.
+  const complete = (rows) =>
+    rows.filter((r) => !isLogpushDayIncomplete(r.date));
+  const data = {
+    ...collected,
+    dau: complete(collected.dau),
+    downloads: complete(collected.downloads),
+  };
   const projects = projectsSection(data.projects, day);
   const warnings = [];
+  const gaps = incompleteLogpushDays(dateStrAgo(day, 2 * WEEK - 1), day);
+  if (gaps.length)
+    warnings.push(
+      `Request logs are incomplete for ${gaps.join(", ")}; DAU and downloads leave those days out, and MAU is slightly low`,
+    );
   for (const [label, rows] of [
     ["MAU", data.mau],
     ["DAU", data.dau],
@@ -777,7 +797,7 @@ export function digestFromData(data, now = Date.now()) {
       .map((r) => r.date)
       .sort()
       .at(-1);
-    if (latest !== day)
+    if (latest !== day && !(label !== "MAU" && gaps.includes(day)))
       warnings.push(
         `${label} rollup is stale (latest ${latest ?? "none"}, expected ${day})`,
       );

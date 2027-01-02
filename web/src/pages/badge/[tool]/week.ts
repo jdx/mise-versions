@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { drizzle } from "drizzle-orm/d1";
 import { setupAnalytics } from "../../../../../src/analytics";
-import { formatCount, generateBadgeSvg, svgResponse } from "../../../lib/badge";
+import { generateBadgeSvg, recentCount, svgResponse } from "../../../lib/badge";
 
 import { env } from "cloudflare:workers";
 // GET /badge/:tool/week - 7-day downloads badge
@@ -27,7 +27,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
 
     const svg = generateBadgeSvg(
       "mise/week",
-      count > 0 ? `${formatCount(count)} downloads` : "no downloads",
+      count > 0 ? `${recentCount(count, 7)} downloads` : "no downloads",
       "#555",
       count > 0 ? "#97ca00" : "#9f9f9f",
     );

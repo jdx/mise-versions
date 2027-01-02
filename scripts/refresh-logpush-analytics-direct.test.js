@@ -182,7 +182,7 @@ describe("refresh-logpush-analytics-direct", () => {
   it("rolls a day of logs into the shadow tables and stores the user set", async () => {
     const day = "http_requests/jdx.dev/20261013";
     const r2 = fakeR2({
-      [`${day}/20261013T000000Z_20261013T120000Z_a.log.gz`]: gzipSync(
+      [`${day}/20261013T000000Z_20261013T235959Z_a.log.gz`]: gzipSync(
         [
           line({}),
           line({
@@ -419,6 +419,42 @@ describe("refresh-logpush-analytics-direct", () => {
     );
   });
 
+  it("stores what is left of a day listed as partial", async () => {
+    const r2 = fakeR2({
+      "http_requests/jdx.dev/20261231/20261231T000000Z_20261231T184300Z_a.log.gz":
+        gzipSync(line({ EdgeStartTimestamp: "2026-12-31T12:00:00Z" })),
+    });
+    fakeD1();
+    const results = [];
+    await runRollup(config(r2), ["2026-12-31"], new Map(), results);
+    assert.equal(results[0].dau, 1);
+    assert.equal(results[0].miseReleases.complete, false);
+  });
+
+  it("refuses an unexpected partial day but finishes the others", async () => {
+    const r2 = fakeR2({
+      "http_requests/jdx.dev/20261013/20261013T000000Z_20261013T184300Z_a.log.gz":
+        gzipSync(line({})),
+      "http_requests/jdx.dev/20261014/20261014T000000Z_20261014T235959Z_b.log.gz":
+        gzipSync(line({ EdgeStartTimestamp: "2026-10-14T12:00:00Z" })),
+    });
+    const writes = fakeD1();
+    const results = [];
+    await assert.rejects(
+      runRollup(config(r2), ["2026-10-13", "2026-10-14"], new Map(), results),
+      /No complete Logpush logs .* for 2026-10-13;/,
+    );
+    assert.equal(results[0].usageSkipped, true);
+    assert.equal(results[1].dau, 1);
+    assert.ok(!r2.store.has("rollups/mise-users/v1/2026-10-13.bin.gz"));
+    assert.ok(
+      !writes.some(
+        ({ sql, params }) =>
+          /INTO logpush_/.test(sql) && params.flat().includes("2026-10-13"),
+      ),
+    );
+  });
+
   it("does not fail a run that only asks for known missing days", async () => {
     fakeD1();
     await runRollup(config(fakeR2({})), ["2027-01-01"], new Map(), []);
@@ -433,7 +469,7 @@ describe("refresh-logpush-analytics-direct", () => {
         new Map(),
         [],
       ),
-      /No Logpush objects found/,
+      /No complete Logpush logs .* for 2026-10-13;/,
     );
   });
 
@@ -619,7 +655,7 @@ describe("refresh-logpush-analytics-direct", () => {
 
   it("keeps a day's stored MAU when refreshing it with fewer user sets", async () => {
     const r2 = fakeR2({
-      "http_requests/jdx.dev/20261013/20261013T000000Z_20261013T120000Z_a.log.gz":
+      "http_requests/jdx.dev/20261013/20261013T000000Z_20261013T235959Z_a.log.gz":
         gzipSync(line({})),
     });
     const writes = fakeD1({ mauRows: { "2026-10-13": { days_covered: 5 } } });
